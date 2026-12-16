@@ -227,3 +227,23 @@ table.timetable { border-collapse: collapse; }
 .diary-entry textarea { width: 100%; resize: vertical; }
 .tag.ok { background: #e7f5e8; border-color: #7cbf80; }
 .crit-grid thead tr:first-child th { height: 42px; }
+
+/* ---------- Planificador: vista de un día ---------- */
+.day-title { display: inline-block; }
+.day-title::first-letter { text-transform: uppercase; }
+.day-view { max-width: 720px; }
+.dv-item { display: flex; gap: 8px; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; background: #fff; }
+.dv-item.done { box-shadow: inset 4px 0 0 #2e7d32; }
+.dv-item.empty .p-subj { color: #8a96a3; font-weight: normal; }
+.dv-time { width: 52px; flex: none; text-align: center; font-size: 12px; color: #5b6773; padding: 8px 0; border-right: 1px solid rgba(0,0,0,.08); }
+.dv-body { flex: 1; padding: 8px 4px; cursor: pointer; min-height: 52px; }
+.dv-body .p-subj { font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.dv-plan { white-space: pre-wrap; margin-top: 2px; }
+.dv-diary { font-size: 13px; color: #2e7d32; margin-top: 4px; white-space: pre-wrap; }
+.dv-att { align-self: center; margin-right: 8px; font-size: 13px; }
+.dv-break { text-align: center; font-size: 12px; color: #5b6773; background: #eef3f8; border-radius: 6px; padding: 4px; margin: 6px 0; }
+.day-off { text-align: center; padding: 24px; }
+.navgrp { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 600px) {
+  .navgrp { order: -1; width: 100%; justify-content: space-between; }
+}

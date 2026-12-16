@@ -3,7 +3,7 @@ import { live } from '../model/grading';
 import { exportWeekPdf, notebookLabel } from '../model/export';
 import {
   addDays, addPeriod, createDefaultPeriods, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, removePeriod,
-  saveSession, sessionAt, setSlot, shiftPlans, shortDate, slotAt, toggleDayOff, updatePeriod, weekStart,
+  saveSession, sessionAt, setSlot, shiftPlans, shortDate, slotAt, toggleDayOff, updatePeriod, weekStart, weekday,
 } from '../model/planner';
 import type { Doc } from '../model/types';
 import { today } from './Attendance';
@@ -29,8 +29,21 @@ export function allNotebooks(doc: Doc) {
 interface Nav { onOpenNotebook: (id: string) => void; onAttendance: (groupId: string, date: string) => void }
 
 /** Planificador semanal: horario de lunes a viernes con lo que toca en cada sesión. */
+type Mode = 'day' | 'week';
+const loadMode = (): Mode => {
+  try { const m = localStorage.getItem('cuaderno-planner-mode'); if (m === 'day' || m === 'week') return m; } catch { /* sin almacenamiento */ }
+  return typeof window !== 'undefined' && window.innerWidth < 700 ? 'day' : 'week';
+};
+/** Siguiente (dir 1) o anterior (dir -1) día de lunes a viernes. */
+const schoolDay = (d: string, dir: 1 | -1) => { let x = addDays(d, dir); while (weekday(x) > 5) x = addDays(x, dir); return x; };
+/** Si cae en fin de semana, el lunes siguiente. */
+const toSchoolDay = (d: string) => (weekday(d) > 5 ? schoolDay(d, 1) : d);
+
 export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
-  const [monday, setMonday] = useState(() => weekStart(today()));
+  const [mode, setModeRaw] = useState<Mode>(loadMode);
+  const setMode = (m: Mode) => { setModeRaw(m); try { localStorage.setItem('cuaderno-planner-mode', m); } catch { /* sin almacenamiento */ } };
+  const [date, setDate] = useState(() => toSchoolDay(today()));
+  const monday = weekStart(date);
   const [editTimetable, setEditTimetable] = useState(false);
   const [open, setOpen] = useState<{ date: string; periodId: string } | null>(null);
   const [offFor, setOffFor] = useState<string | null>(null);
@@ -56,15 +69,27 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
   return (
     <>
       <div className="toolbar">
-        <button onClick={() => setMonday(addDays(monday, -7))} aria-label="Semana anterior">◀</button>
-        <b>{shortDate(days[0])} – {shortDate(days[4])}</b>
-        <button onClick={() => setMonday(addDays(monday, 7))} aria-label="Semana siguiente">▶</button>
-        <button onClick={() => setMonday(weekStart(t))} disabled={monday === weekStart(t)}>Hoy</button>
-        <input type="date" aria-label="Ir a la fecha" onChange={(e) => e.target.value && setMonday(weekStart(e.target.value))} />
+        <div className="seg">
+          <button className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>Día</button>
+          <button className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>Semana</button>
+        </div>
+        <div className="navgrp">{mode === 'week' ? <>
+          <button onClick={() => setDate(addDays(date, -7))} aria-label="Semana anterior">◀</button>
+          <b>{shortDate(days[0])} – {shortDate(days[4])}</b>
+          <button onClick={() => setDate(addDays(date, 7))} aria-label="Semana siguiente">▶</button>
+        </> : <>
+          <button onClick={() => setDate(schoolDay(date, -1))} aria-label="Día anterior">◀</button>
+          <b className="day-title">{longDate(date)}</b>
+          <button onClick={() => setDate(schoolDay(date, 1))} aria-label="Día siguiente">▶</button>
+        </>}</div>
+        <button onClick={() => setDate(toSchoolDay(t))} disabled={mode === 'week' ? monday === weekStart(t) : date === toSchoolDay(t)}>Hoy</button>
+        <input type="date" aria-label="Ir a la fecha" value={date} onChange={(e) => e.target.value && setDate(toSchoolDay(e.target.value))} />
         <span className="spacer" />
         <button onClick={() => setEditTimetable(true)}>🕘 Horario</button>
         <button onClick={() => exportWeekPdf(doc, monday).catch((e) => notify('No se pudo exportar: ' + (e as Error).message))}>PDF de la semana</button>
       </div>
+      {mode === 'day' ? <DayView doc={doc} date={date} onOpen={(periodId) => setOpen({ date, periodId })}
+        onAttendance={nav.onAttendance} onDayOff={() => setOffFor(date)} /> : <>
       <div className="grid-wrap">
         <table className="planner">
           <thead>
@@ -72,8 +97,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
               <th className="p-time" />
               {days.map((d, i) => (
                 <th key={d} className={d === t ? 'today' : ''}>
-                  <button className="day-head" title="Marcar o desmarcar como no lectivo" onClick={() =>
-                    isDayOff(doc, d) ? ask(`¿Volver a hacer lectivo el ${longDate(d)}?`).then((ok) => ok && toggleDayOff(d)) : setOffFor(d)}>
+                  <button className="day-head" title="Ver este día" onClick={() => { setDate(d); setMode('day'); }}>
                     {DAY_NAMES[i]} <small>{shortDate(d)}</small>
                   </button>
                 </th>
@@ -110,7 +134,8 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
           </tbody>
         </table>
       </div>
-      <p className="hint">Toca una sesión para planificarla o escribir lo que se hizo. Toca el nombre de un día para marcarlo como no lectivo (festivo, excursión…).</p>
+      <p className="hint">Toca una sesión para planificarla o escribir lo que se hizo. Toca el nombre de un día para verlo solo (y marcarlo como no lectivo si hace falta).</p>
+      </>}
 
       {editTimetable && <TimetableEditor doc={doc} onClose={() => setEditTimetable(false)} />}
       {open && <SessionEditor doc={doc} {...open} {...nav} onClose={() => setOpen(null)} />}
@@ -239,5 +264,46 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
         <button onClick={() => { save(); onClose(); onOpenNotebook(nb.id); }}>Abrir cuaderno de notas</button>
       </div>}
     </Modal>
+  );
+}
+
+/** Un solo día: las franjas en vertical, cómodo en el móvil. */
+function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
+  doc: Doc; date: string; onOpen: (periodId: string) => void;
+  onAttendance: (groupId: string, date: string) => void; onDayOff: () => void;
+}) {
+  const periods = periodsOf(doc);
+  const off = isDayOff(doc, date);
+  const wd = weekday(date);
+  return (
+    <div className="day-view">
+      {off ? (
+        <div className="card p-off day-off">
+          <b>No lectivo</b>{doc.days[date]?.note ? ` · ${doc.days[date].note}` : ''}
+          <div><button onClick={() => ask(`¿Volver a hacer lectivo el ${longDate(date)}?`).then((ok) => ok && toggleDayOff(date))}>Volver a hacerlo lectivo</button></div>
+        </div>
+      ) : periods.map((p) => {
+        if (p.label) return <div key={p.id} className="dv-break">{p.start}–{p.end} · {p.label}</div>;
+        const nbId = notebookAt(doc, date, p.id);
+        const slot = slotAt(doc, wd, p.id);
+        const s = sessionAt(doc, date, p.id);
+        const nb = nbId ? doc.notebooks[nbId] : undefined;
+        const label = nbId ? notebookLabel(doc, nbId) : slot?.text;
+        return (
+          <div key={p.id} className={`dv-item${s?.done ? ' done' : ''}${label ? '' : ' empty'}`} style={{ background: notebookColor(doc, nbId) }}>
+            <div className="dv-time">{p.start}<br />{p.end}</div>
+            <div className="dv-body" role="button" tabIndex={0} onClick={() => onOpen(p.id)}
+              onKeyDown={(e) => e.key === 'Enter' && onOpen(p.id)}>
+              <div className="p-subj">{label || 'Libre'}{s?.done && <span className="tag ok">dada</span>}</div>
+              {s?.plan ? <div className="dv-plan">{s.plan}</div> : nb && <div className="hint">Sin planificar · toca para escribir</div>}
+              {s?.homework && <div className="p-hw">📝 Deberes: {s.homework}</div>}
+              {s?.diary && <div className="dv-diary">✓ {s.diary}</div>}
+            </div>
+            {nb && <button className="dv-att" onClick={() => onAttendance(nb.groupId, date)}>Pasar lista</button>}
+          </div>
+        );
+      })}
+      {!off && <div className="row"><button onClick={onDayOff}>Marcar este día como no lectivo</button></div>}
+    </div>
   );
 }
