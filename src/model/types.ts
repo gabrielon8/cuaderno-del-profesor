@@ -199,6 +199,8 @@ export interface Slot extends Meta {
  * id = `${date}|${periodId}`; las sesiones añadidas a mano fuera del horario
  * usan periodId = `nb:${notebookId}`.
  */
+export interface SessionLink { url: string; title?: string }
+
 export interface Session extends Meta {
   id: string;
   date: string; // AAAA-MM-DD
@@ -210,6 +212,8 @@ export interface Session extends Meta {
   diary?: string;
   /** Deberes o tareas para casa. */
   homework?: string;
+  /** Recursos de la sesión: vídeos, presentaciones, fichas en Drive… */
+  links?: SessionLink[];
   done?: boolean;
 }
 

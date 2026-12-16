@@ -328,3 +328,9 @@ label.inline input { width: 52px; }
 .team b { display: block; margin-bottom: 4px; color: #1f4e79; }
 @media (max-width: 700px) { .seat { min-height: 60px; font-size: 11px; } .seat-photo, .seat-ini { width: 28px; height: 28px; } .plan-grid { gap: 4px; } }
 @media (max-width: 700px) { .seat-name { white-space: normal; word-break: break-word; font-size: 10px; } .seat-name small { display: none; } .seat { padding: 2px; } }
+.bad-row { background: #fdf3f3; } .bad { color: #b71c1c; }
+ul.links { list-style: none; padding: 0; margin: 0 0 6px; }
+ul.links li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
+.p-links { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; margin-top: 4px; }
+.p-links a { color: #1f4e79; }
+.modal-bg.top { z-index: 1000; }

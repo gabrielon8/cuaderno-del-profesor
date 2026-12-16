@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-export function Modal({ title, onClose, children, actions, wide }: {
-  title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean;
+export function Modal({ title, onClose, children, actions, wide, top }: {
+  title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean; top?: boolean;
 }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -9,7 +9,7 @@ export function Modal({ title, onClose, children, actions, wide }: {
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={top ? 'modal-bg top' : 'modal-bg'} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-label={title}>
         <h3>{title}</h3>
         <div className="modal-body">{children}</div>

@@ -22,7 +22,7 @@ export function DialogHost() {
   if (!cur) return null;
   const done = (ok: boolean) => { cur.resolve(ok); queue = queue.slice(1); emit(); };
   return (
-    <Modal title={cur.kind === 'ask' ? '¿Seguro?' : 'Aviso'} onClose={() => done(false)} actions={
+    <Modal top title={cur.kind === 'ask' ? '¿Seguro?' : 'Aviso'} onClose={() => done(false)} actions={
       cur.kind === 'ask'
         ? <><button onClick={() => done(false)}>Cancelar</button><button className="primary" autoFocus onClick={() => done(true)}>Sí, seguir</button></>
         : <button className="primary" autoFocus onClick={() => done(true)}>Entendido</button>

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import {
   addNode, COLOR_PRESET, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
 } from '../model/actions';
-import { CALC_MODES, fmt, live, parseGradeInput, weightPercent } from '../model/grading';
+import { CALC_MODES, fmt, gradeId, live, parseGradeInput, weightPercent } from '../model/grading';
+import { applyPasted, parsePasted, type PastedRow } from '../model/pasteGrades';
 import type { CalcMode, ColumnType, Doc, Node, ScaleOption } from '../model/types';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
@@ -29,6 +30,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [newRubric, setNewRubric] = useState<ReturnType<typeof newRubricTemplate> | null>(null);
   const [aiRubric, setAiRubric] = useState(false);
   const [fill, setFill] = useState('');
+  const [pasting, setPasting] = useState(false);
   const [criteria, setCriteria] = useState<string[]>(node.criteria ?? []);
   const [pickCriteria, setPickCriteria] = useState(false);
 
@@ -138,7 +140,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
           <small>Las notas de esta columna cuentan como evidencia de esos criterios en la pestaña «Competencias».</small>
         </div>
         {(type === 'number' || type === 'text') && <fieldset className="field">
-          <legend>Rellenar las celdas vacías</legend>
+          <legend>Rellenar o pegar notas</legend>
           <div className="row">
             <input value={fill} inputMode={type === 'number' ? 'decimal' : 'text'} placeholder={type === 'number' ? 'p. ej. 10 o NP' : 'Texto'} onChange={(e) => setFill(e.target.value)} />
             <button disabled={!fill.trim()} onClick={() => {
@@ -148,7 +150,10 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
               fillEmpty(node.id, notebook.groupId, res.value); setFill('');
             }}>Rellenar</button>
           </div>
+          <div className="row"><button onClick={() => setPasting(true)}>📋 Pegar notas de Excel…</button></div>
         </fieldset>}
+        {pasting && <PasteGradesModal doc={doc} node={node} groupId={notebook.groupId} max={type === 'number' && num(max) > 0 ? num(max) : 10}
+          type={type === 'text' ? 'text' : 'number'} onClose={() => setPasting(false)} />}
       </>}
 
       <label className="field"><span>Descripción (opcional)</span>
@@ -316,4 +321,50 @@ export function ScaleHint({ max }: { max: number }) {
   }
   const half = Math.round(max / 2 * 2) / 2;
   return <small>Escribes los aciertos (de 0 a {fmt(max)}) y la app calcula la nota: {fmt(half)} de {fmt(max)} → <b>{fmt(Math.round(half / max * 1000) / 100)}</b>, {fmt(max)} de {fmt(max)} → <b>10</b>. NP = no presentado (cuenta 0).</small>;
+}
+
+/** Pegar una columna de notas copiada de Excel, Google Sheets o una lista. */
+export function PasteGradesModal({ doc, node, groupId, max, type, onClose }: {
+  doc: Doc; node: Node; groupId: string; max: number; type: 'number' | 'text'; onClose: () => void;
+}) {
+  const list = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
+  const [text, setText] = useState('');
+  const [overwrite, setOverwrite] = useState(false);
+  const rows = text.trim() ? parsePasted(text, list, { max, type }) : [];
+  const ok = rows.filter((r) => r.studentId && !r.error && r.value !== undefined);
+  const bad = rows.filter((r) => r.error);
+  const has = (id: string) => { const g = doc.grades[gradeId(node.id, id)]; return !!g && !g._del && g.value !== null && g.value !== ''; };
+  const show = (v: PastedRow['value']) => (v === null ? '(vacía)' : typeof v === 'number' ? fmt(v, 2) : String(v));
+  return (
+    <Modal wide title={`Pegar notas en «${node.name}»`} onClose={onClose} actions={<>
+      <span className="spacer" />
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" disabled={!ok.length} onClick={() => {
+        const n = applyPasted(node.id, rows, overwrite);
+        onClose();
+        notify(`Puestas ${n} nota(s).${bad.length ? ` ${bad.length} línea(s) no se han podido usar.` : ''} Puedes deshacerlo con ↶.`);
+      }}>Poner {ok.length} nota(s)</button>
+    </>}>
+      <p className="hint">
+        Copia la columna en Excel, Google Sheets o Additio y pégala aquí. Si solo pegas las notas, van en el orden de lista ({list.length} alumnos).
+        Si copias dos columnas (nombre y nota), se busca a cada alumno por su nombre.
+        {type === 'number' && max !== 10 && ` Esta columna es sobre ${fmt(max)}: también vale «aciertos/total» o «%».`}
+      </p>
+      <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder={'7,5\n8\nNP\n…\n\no bien\n\nAlonso Gil, Lucía\t7,5\nBenítez Mora, Hugo\t8'} style={{ width: '100%', boxSizing: 'border-box' }} />
+      <label className="check"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Sustituir las notas que ya hay (si no, solo se rellenan las vacías)</label>
+      {!!rows.length && (
+        <div className="scroll-x" style={{ maxHeight: 260 }}><table className="list">
+          <thead><tr><th>Línea pegada</th><th>Alumno</th><th>Nota</th><th /></tr></thead>
+          <tbody>{rows.map((r, i) => (
+            <tr key={i} className={r.error ? 'bad-row' : ''}>
+              <td><code>{r.line}</code></td>
+              <td>{r.name ?? ''}</td>
+              <td>{r.error ? '' : r.value === undefined ? <small className="hint">cabecera</small> : show(r.value)}</td>
+              <td>{r.error ? <small className="bad">{r.error}</small> : r.studentId && has(r.studentId) ? <small className="hint">{overwrite ? 'sustituye la que hay' : 'ya tiene nota: no se toca'}</small> : null}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </Modal>
+  );
 }

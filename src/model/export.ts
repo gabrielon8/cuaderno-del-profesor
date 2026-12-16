@@ -193,7 +193,7 @@ export async function exportWeekPdf(doc: Doc, monday: string) {
       const slot = slotAt(doc, i + 1, p.id);
       const s = sessionAt(doc, d, p.id);
       const title = nbId ? notebookLabel(doc, nbId) : slot?.text ?? '';
-      return [title, s?.plan, s?.homework ? `Deberes: ${s.homework}` : ''].filter(Boolean).join('\n');
+      return [title, s?.plan, s?.homework ? `Deberes: ${s.homework}` : '', ...(s?.links ?? []).map((l) => `· ${l.title || l.url}`)].filter(Boolean).join('\n');
     })];
   });
   autoTable(pdf, {

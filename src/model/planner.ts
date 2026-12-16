@@ -131,10 +131,10 @@ export function setSlot(day: number, periodId: string, value: { notebookId?: str
 
 // ---------- Sesiones ----------
 
-type SessionData = Partial<Pick<Session, 'plan' | 'diary' | 'homework' | 'done' | 'notebookId'>>;
+type SessionData = Partial<Pick<Session, 'plan' | 'diary' | 'homework' | 'links' | 'done' | 'notebookId'>>;
 
 const clean = (v: SessionData): SessionData =>
-  Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' && !x.trim() ? undefined : x])) as SessionData;
+  Object.fromEntries(Object.entries(v).map(([k, x]) => [k, (typeof x === 'string' && !x.trim()) || (Array.isArray(x) && !x.length) ? undefined : x])) as SessionData;
 
 export function saveSession(date: string, periodId: string, data: SessionData, label = 'Editar sesión') {
   const doc = getDoc();
@@ -172,23 +172,50 @@ export function shiftPlans(notebookId: string, date: string, periodId: string, d
   const occ = occurrences(doc, notebookId, date, addDays(schoolYear(date).end, 366))
     .filter((o) => o.date > date || (order.get(o.periodId) ?? 0) >= (order.get(periodId) ?? 0));
   if (!occ.length) return 0;
-  const cur = occ.map((o) => { const s = sessionAt(doc, o.date, o.periodId); return { plan: s?.plan, homework: s?.homework }; });
-  const last = cur.reduce((i, c, k) => (c.plan || c.homework ? k : i), -1);
+  const cur = occ.map((o) => { const s = sessionAt(doc, o.date, o.periodId); return { plan: s?.plan, homework: s?.homework, links: s?.links }; });
+  const last = cur.reduce((i, c, k) => (c.plan || c.homework || c.links?.length ? k : i), -1);
   if (last < 0) return 0;
   const n = Math.min(occ.length, last + 2);
   const next = dir === 1
-    ? [{ plan: undefined, homework: undefined }, ...cur.slice(0, n - 1)]
-    : [...cur.slice(1, n), { plan: undefined, homework: undefined }];
+    ? [{ plan: undefined, homework: undefined, links: undefined }, ...cur.slice(0, n - 1)]
+    : [...cur.slice(1, n), { plan: undefined, homework: undefined, links: undefined }];
   let changed = 0;
   transact(dir === 1 ? 'Retrasar planificación' : 'Adelantar planificación', (tx) => {
     for (let k = 0; k < n; k++) {
       const a = cur[k], b = next[k];
-      if (a.plan === b.plan && a.homework === b.homework) continue;
+      if (a.plan === b.plan && a.homework === b.homework && a.links === b.links) continue;
       changed++;
       const id = sessionId(occ[k].date, occ[k].periodId);
-      if (tx.get('sessions', id)) tx.patch('sessions', id, { plan: b.plan, homework: b.homework });
-      else tx.put('sessions', { id, date: occ[k].date, periodId: occ[k].periodId, notebookId, plan: b.plan, homework: b.homework });
+      if (tx.get('sessions', id)) tx.patch('sessions', id, { plan: b.plan, homework: b.homework, links: b.links });
+      else tx.put('sessions', { id, date: occ[k].date, periodId: occ[k].periodId, notebookId, plan: b.plan, homework: b.homework, links: b.links });
     }
   });
   return changed;
+}
+
+/** Arregla una dirección pegada («www.…» → «https://www.…»); null si no parece un enlace. */
+export function normalizeUrl(raw: string): string | null {
+  const t = raw.trim();
+  if (!t || /\s/.test(t)) return null;
+  const u = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`;
+  try {
+    const x = new URL(u);
+    if (!['http:', 'https:'].includes(x.protocol) || !x.hostname.includes('.')) return null;
+    return x.href;
+  } catch { return null; }
+}
+
+/** Título corto para un enlace sin título: «YouTube», «Drive», o el dominio. */
+export function linkLabel(l: { url: string; title?: string }): string {
+  if (l.title?.trim()) return l.title.trim();
+  try {
+    const h = new URL(l.url).hostname.replace(/^www\./, '');
+    if (/youtube\.com|youtu\.be/.test(h)) return 'Vídeo de YouTube';
+    if (/docs\.google\.com|drive\.google\.com/.test(h)) return 'Archivo de Google Drive';
+    if (/genial\.ly/.test(h)) return 'Genially';
+    if (/canva\.com/.test(h)) return 'Canva';
+    if (/wordwall\.net/.test(h)) return 'Wordwall';
+    if (/liveworksheets\.com/.test(h)) return 'Liveworksheets';
+    return h;
+  } catch { return l.url; }
 }

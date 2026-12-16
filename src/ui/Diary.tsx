@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { live } from '../model/grading';
 import { exportDiaryPdf } from '../model/export';
-import { addDays, addManualSession, diaryEntries, longDate, saveSession } from '../model/planner';
+import { addDays, addManualSession, diaryEntries, linkLabel, longDate, saveSession } from '../model/planner';
 import type { Doc, Notebook } from '../model/types';
 import { today } from './Attendance';
 import { notify } from './dialogs';
@@ -58,6 +58,7 @@ export function Diary({ doc, nb, onOpenPlanner, onAttendance, onOpenNotebook }: 
               </div>
               {s?.plan && <p className="d-plan"><small>Planificado:</small> {s.plan}</p>}
               {s?.homework && <p className="d-hw"><small>Deberes:</small> {s.homework}</p>}
+              {!!s?.links?.length && <p className="p-links">{s.links.map((l, i) => <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">🔗 {linkLabel(l)}</a>)}</p>}
               {future && !s?.plan && !s?.homework && <p className="hint">Sin planificar</p>}
               {(!future || s?.diary) && <textarea key={`${s?._ts ?? 0}`} rows={2} defaultValue={s?.diary ?? ''} aria-label="Qué se hizo"
                 placeholder="Qué se hizo, cómo fue, qué quedó pendiente…"

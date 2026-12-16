@@ -157,3 +157,14 @@ describe('planificador y cuaderno de clase', () => {
     expect(sessionAt(getDoc(), '2026-12-14', p1.id)?.diary).toBe('Repaso');
   });
 });
+
+import { linkLabel, normalizeUrl } from './planner';
+describe('enlaces de sesión', () => {
+  it('normaliza y pone título', () => {
+    expect(normalizeUrl('www.youtube.com/watch?v=abc')).toBe('https://www.youtube.com/watch?v=abc');
+    expect(normalizeUrl('hola que tal')).toBeNull();
+    expect(normalizeUrl('javascript:alert(1)')).toBeNull();
+    expect(linkLabel({ url: 'https://youtu.be/x' })).toBe('Vídeo de YouTube');
+    expect(linkLabel({ url: 'https://example.org/a', title: ' Ficha ' })).toBe('Ficha');
+  });
+});

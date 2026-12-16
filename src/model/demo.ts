@@ -122,18 +122,18 @@ function demoPlanner(mat: string, ing: string) {
   ];
   for (const [day, pi, v] of tt) if (ps[pi]) setSlot(day, ps[pi].id, typeof v === 'string' ? { notebookId: v } : v);
   const mon = weekStart(new Date().toISOString().slice(0, 10));
-  const plans: [number, number, string, string?, string?][] = [
+  const plans: [number, number, string, string?, string?, { url: string; title?: string }[]?][] = [
     [-7, 0, 'Unidad 3: repaso de la suma con llevadas.', 'Ficha 8', 'Bien en general. Tres alumnos siguen fallando la llevada.'],
     [-6, 0, 'Resta con llevadas: explicación con material manipulativo.', undefined, 'Nos dio tiempo a la mitad; seguimos mañana.'],
     [0, 0, 'Unidad 4: las tablas del 6 y el 7. Pág. 52-53.', 'Ficha 12'],
     [1, 0, 'Problemas de multiplicar (pág. 54).'],
-    [2, 0, 'Cálculo mental + juego de tablas por parejas.'],
+    [2, 0, 'Cálculo mental + juego de tablas por parejas.', undefined, undefined, [{ url: 'https://wordwall.net/', title: 'Juego de tablas (Wordwall)' }]],
     [3, 0, 'Repaso de la unidad 4.', 'Estudiar tablas 6 y 7'],
     [4, 0, 'Control de tablas.'],
     [0, 1, 'Unit 3: colours and clothes. Song + flashcards.', undefined, 'Les encantó la canción.'],
     [2, 1, 'Speaking por parejas: What are you wearing?'],
   ];
-  for (const [d, pi, plan, homework, diary] of plans) {
-    if (ps[pi]) saveSession(addDays(mon, d), ps[pi].id, { plan, homework, diary, done: d < 0 || undefined }, 'Planificación de ejemplo');
+  for (const [d, pi, plan, homework, diary, links] of plans) {
+    if (ps[pi]) saveSession(addDays(mon, d), ps[pi].id, { plan, homework, diary, links, done: d < 0 || undefined }, 'Planificación de ejemplo');
   }
 }

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { live } from '../model/grading';
 import { exportWeekPdf, notebookLabel } from '../model/export';
 import {
+  linkLabel, normalizeUrl,
   addDays, addPeriod, createDefaultPeriods, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, removePeriod,
   saveSession, sessionAt, setSlot, shiftPlans, shortDate, slotAt, toggleDayOff, updatePeriod, weekStart, weekday,
 } from '../model/planner';
-import type { Doc } from '../model/types';
+import type { Doc, SessionLink } from '../model/types';
 import { today } from './Attendance';
 import { ask, notify } from './dialogs';
 import { Modal, PromptModal } from './Modal';
@@ -125,6 +126,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
                       {label && <div className="p-subj">{label}</div>}
                       {s?.plan && <div className="p-plan">{s.plan}</div>}
                       {s?.homework && <div className="p-hw">📝 {s.homework}</div>}
+                      {!!s?.links?.length && <div className="p-hw">🔗 {s.links.length}</div>}
                       {s?.diary && <div className="p-diary" title={s.diary}>✓ Diario</div>}
                     </td>
                   );
@@ -215,10 +217,13 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
   const [diary, setDiary] = useState(s?.diary ?? '');
   const [homework, setHomework] = useState(s?.homework ?? '');
   const [done, setDone] = useState(!!s?.done);
+  const [links, setLinks] = useState<SessionLink[]>(s?.links ?? []);
+  const [newUrl, setNewUrl] = useState('');
+  const [newTitle, setNewTitle] = useState('');
   const nb = nbId ? doc.notebooks[nbId] : undefined;
-  const dirty = plan !== (s?.plan ?? '') || diary !== (s?.diary ?? '') || homework !== (s?.homework ?? '') || done !== !!s?.done
+  const dirty = JSON.stringify(links) !== JSON.stringify(s?.links ?? []) || plan !== (s?.plan ?? '') || diary !== (s?.diary ?? '') || homework !== (s?.homework ?? '') || done !== !!s?.done
     || nbId !== (notebookAt(doc, date, periodId) ?? '');
-  const save = () => { if (dirty) saveSession(date, periodId, { plan, diary, homework, done, notebookId: nbId || undefined }); };
+  const save = () => { if (dirty) saveSession(date, periodId, { plan, diary, homework, links, done, notebookId: nbId || undefined }); };
 
   const shift = async (dir: 1 | -1) => {
     if (!nbId) return;
@@ -247,6 +252,23 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
       <label className="field"><span>Deberes</span>
         <input value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="p. ej. Ficha 12" />
       </label>
+      <fieldset className="field"><legend>Recursos y enlaces</legend>
+        <ul className="links">
+          {links.map((l, i) => (
+            <li key={i}><a href={l.url} target="_blank" rel="noopener noreferrer">🔗 {linkLabel(l)}</a>
+              <button className="small" onClick={() => setLinks(links.filter((_, k) => k !== i))} title="Quitar">✕</button></li>
+          ))}
+        </ul>
+        <div className="row wrap">
+          <input value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="Pega un enlace (YouTube, Drive, Genially…)" style={{ flex: 2, minWidth: 180 }} />
+          <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Título (opcional)" style={{ flex: 1, minWidth: 120 }} />
+          <button disabled={!newUrl.trim()} onClick={() => {
+            const url = normalizeUrl(newUrl);
+            if (!url) return notify('Eso no parece un enlace. Copia la dirección completa, por ejemplo https://www.youtube.com/…');
+            setLinks([...links, { url, ...(newTitle.trim() ? { title: newTitle.trim() } : {}) }]); setNewUrl(''); setNewTitle('');
+          }}>Añadir</button>
+        </div>
+      </fieldset>
       <label className="field"><span>Qué se hizo (cuaderno de clase)</span>
         <textarea rows={4} value={diary} onChange={(e) => setDiary(e.target.value)} placeholder="Cómo fue la sesión, qué quedó pendiente, incidencias…" />
       </label>
@@ -257,7 +279,7 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
           <button onClick={() => void shift(1)} title="Esta sesión queda libre y todo lo planificado pasa a la sesión siguiente">Retrasar una sesión ⟶</button>
           <button onClick={() => void shift(-1)} title="Lo de la sesión siguiente pasa a esta, y así sucesivamente">⟵ Adelantar una sesión</button>
         </div>
-        <small>Mueve lo que toca y los deberes de todas las sesiones siguientes de {nb.subject}. El diario no se mueve.</small>
+        <small>Mueve lo que toca, los deberes y los enlaces de todas las sesiones siguientes de {nb.subject}. El diario no se mueve.</small>
       </fieldset>}
       {nb && <div className="row wrap">
         <button onClick={() => { save(); onClose(); onAttendance(nb.groupId, date); }}>Pasar lista</button>
@@ -297,6 +319,7 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
               <div className="p-subj">{label || 'Libre'}{s?.done && <span className="tag ok">dada</span>}</div>
               {s?.plan ? <div className="dv-plan">{s.plan}</div> : nb && <div className="hint">Sin planificar · toca para escribir</div>}
               {s?.homework && <div className="p-hw">📝 Deberes: {s.homework}</div>}
+              {!!s?.links?.length && <div className="p-links" onClick={(e) => e.stopPropagation()}>{s.links.map((l, i) => <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">🔗 {linkLabel(l)}</a>)}</div>}
               {s?.diary && <div className="dv-diary">✓ {s.diary}</div>}
             </div>
             {nb && <button className="dv-att" onClick={() => onAttendance(nb.groupId, date)}>Pasar lista</button>}
