@@ -19,6 +19,16 @@ export interface Group extends Meta {
   name: string; // "3.º A"
   course?: string; // "3.º Primaria"
   order: number;
+  /** Plano de clase: filas × columnas de pupitres; seats["fila,col"] = id del alumno. */
+  seating?: Seating;
+}
+
+export interface Seating {
+  rows: number;
+  cols: number;
+  seats: Record<string, string>;
+  /** Huecos sin pupitre (pasillos), mismas claves "fila,col". */
+  gaps?: string[];
 }
 
 export interface Student extends Meta {

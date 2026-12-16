@@ -291,3 +291,40 @@ a.link { color: var(--blue, #1f4e79); cursor: pointer; text-decoration: underlin
 .sf-add textarea { width: 100%; box-sizing: border-box; }
 .scroll-x { overflow-x: auto; }
 button.small { padding: 2px 8px; font-size: 12px; }
+
+/* Plano de clase y azar */
+.plan .toolbar { flex-wrap: wrap; gap: 6px; align-items: center; }
+label.inline { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
+label.inline input { width: 52px; }
+.plan-board { background: #f6f7f9; border-radius: 10px; padding: 10px; max-width: 1000px; }
+.teacher-desk { text-align: center; background: #2f4f3f; color: #fff; border-radius: 6px; padding: 6px; margin: 0 auto 14px; max-width: 60%; font-size: 13px; }
+.plan-grid { display: grid; gap: 8px; }
+.seat { min-height: 74px; border-radius: 8px; border: 1px solid #c9d3de; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; position: relative; font-size: 12px; cursor: pointer; }
+.seat.empty { border-style: dashed; background: transparent; }
+.seat.gap { border: none; background: transparent; min-height: 74px; }
+.seat.gap.editable { outline: 1px dotted #ccd; cursor: pointer; }
+.seat.sel { outline: 3px solid #f0a020; }
+.seat.hl { outline: 3px solid #2e7d32; background: #e8f5e9; animation: pulse 1s 2; }
+.seat.absent { opacity: .45; }
+.seat-photo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.seat-ini { width: 36px; height: 36px; border-radius: 50%; background: #dbe8fb; color: #1d4f91; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.seat-name { text-align: center; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
+.seat-cnt { position: absolute; top: 2px; right: 4px; font-size: 10px; display: flex; gap: 3px; }
+.seat-cnt .p { color: #1b5e20; } .seat-cnt .n { color: #b71c1c; }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.unseated { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.chip { border-radius: 14px; padding: 3px 10px; font-size: 13px; }
+.chip.on { background: #f0a020; color: #fff; }
+.big-btns { gap: 8px; margin: 10px 0; }
+.big-btns button { font-size: 18px; padding: 10px 16px; flex: 1; }
+.big-btns .pos { background: #e8f5e9; } .big-btns .neg { background: #fdecec; }
+.rnd { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.rnd-ini { width: 80px; height: 80px; border-radius: 50%; background: #dbe8fb; color: #1d4f91; font-size: 32px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.rnd-name { font-size: 30px; font-weight: 700; text-align: center; }
+.rnd-name span { font-weight: 400; color: #555; }
+.rnd.rolling .rnd-name { color: #999; }
+.teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; }
+.team { background: #f6f7f9; border-radius: 8px; padding: 8px; }
+.team b { display: block; margin-bottom: 4px; color: #1f4e79; }
+@media (max-width: 700px) { .seat { min-height: 60px; font-size: 11px; } .seat-photo, .seat-ini { width: 28px; height: 28px; } .plan-grid { gap: 4px; } }
+@media (max-width: 700px) { .seat-name { white-space: normal; word-break: break-word; font-size: 10px; } .seat-name small { display: none; } .seat { padding: 2px; } }

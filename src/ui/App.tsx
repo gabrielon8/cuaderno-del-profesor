@@ -17,6 +17,7 @@ import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
 import { StudentFileHost } from './StudentFile';
+import { ClassroomPlan } from './Seating';
 import { loadDemo } from '../model/demo';
 import { CriteriaGrid, CurriculumBrowser } from './Curriculum';
 import { Diary } from './Diary';
@@ -32,7 +33,7 @@ type View =
   | { k: 'rubrics' }
   | { k: 'planner' }
   | { k: 'curriculum' }
-  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta'; date?: string }
+  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
 
 const loadView = (): View => {
@@ -115,12 +116,13 @@ export function App() {
         <div className="tabs">
           <button className={v.tab === 'students' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'students' })}>Alumnos</button>
           <button className={v.tab === 'attendance' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'attendance' })}>Asistencia</button>
+          <button className={v.tab === 'plano' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'plano' })}>Plano y azar</button>
           <button className={v.tab === 'junta' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'junta' })}>Hoja de junta</button>
           <span className="spacer" />
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
           <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
-        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
+        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
       </>
     );
   } else if (v.k === 'planner') {
@@ -185,6 +187,7 @@ export function App() {
               ))}
               <button onClick={() => setView({ k: 'group', groupId: g.id, tab: 'students' })}>Alumnos</button>
               <button onClick={() => setView({ k: 'group', groupId: g.id, tab: 'attendance' })}>Asistencia</button>
+              <button onClick={() => setView({ k: 'group', groupId: g.id, tab: 'plano' })}>Plano y azar</button>
             </div>
           ))}
           <hr />

@@ -1,4 +1,6 @@
 import { addAnnotation } from './student';
+import { fillSeats, saveSeating } from './seating';
+import type { Seating } from './types';
 import { addNode, addStudents, createGroup, createNotebook, newRubricTemplate, saveRubric, setComment, setGrade, setRubricGrade, updateNode } from './actions';
 import { childrenOf, live } from './grading';
 import { getDoc, transact } from './store';
@@ -102,6 +104,9 @@ export function loadDemo() {
     [7, -20, 'nota', 'Va al refuerzo de compensatoria martes y jueves.'],
   ];
   for (const [i, d, kind, text, nb] of notes) addAnnotation({ studentId: students[i].id, date: day(d), kind, text, notebookId: nb });
+  // Plano: 3 filas de parejas (pasillos en las columnas 3 y 6).
+  const base: Seating = { rows: 3, cols: 8, seats: {}, gaps: ['0,2', '1,2', '2,2', '0,5', '1,5', '2,5'] };
+  saveSeating(g, fillSeats(getDoc(), g, base, 'list'), 'Plano de ejemplo');
   demoPlanner(mat, ing);
   return mat;
 }
