@@ -224,3 +224,76 @@ describe('modos de cálculo y rúbricas', () => {
     expect(courseValue(getDoc(), nb, ana.id)).toBeCloseTo(8);
   });
 });
+
+describe('rúbricas creadas con Claude', () => {
+  it('petición sin datos de alumnos y respuesta pegada', async () => {
+    const { buildRubricPrompt, parseRubricReply, claudeLink } = await import('./rubricAI');
+    const p = buildRubricPrompt({ description: 'Speaking sobre el verbo to be', subject: 'Inglés', course: '3.º de Primaria', levels: 4 });
+    expect(p).toContain('verbo to be');
+    expect(p).toContain('Insuficiente, Suficiente, Bien, Excelente');
+    expect(claudeLink(p)).toMatch(/^https:\/\/claude\.ai\/new\?q=/);
+    const reply = `¡Claro! Aquí la tienes:
+
+\`\`\`json
+{
+  "name": "Speaking: verb to be",
+  "subject": "Inglés",
+  "description": "Expresión oral (CE 2.1)",
+  "levels": [{"label":"Insuficiente","score":1},{"label":"Suficiente","score":2},{"label":"Bien","score":3},{"label":"Excelente","score":4}],
+  "criteria": [
+    {"name":"Uso de am/is/are","weight":2,"descriptors":["No lo usa","Con muchos errores","Pocos errores","Siempre correcto"]},
+    {"name":"Pronunciación","weight":1,"descriptors":["Cuesta entenderle","Con esfuerzo","Se entiende","Muy clara"],},
+  ]
+}
+\`\`\`
+Espero que te sirva.`;
+    const r = parseRubricReply(reply);
+    expect(r.name).toBe('Speaking: verb to be');
+    expect(r.levels.map((l) => l.score)).toEqual([1, 2, 3, 4]);
+    expect(r.criteria).toHaveLength(2);
+    expect(r.criteria[0].weight).toBe(2);
+    expect(r.criteria[1].descriptors[r.levels[3].id]).toBe('Muy clara');
+    expect(() => parseRubricReply('Hola, no tengo rúbrica')).toThrow(/No encuentro/);
+  });
+});
+
+describe('importar rúbricas de Excel', () => {
+  it('cabecera con puntos, peso en % y título', async () => {
+    const { rowsToRubric } = await import('./rubricImport');
+    const r = rowsToRubric([
+      ['Expresión escrita', null, null],
+      [],
+      ['Criterio', 'Peso', 'Insuficiente (1)', 'Suficiente (2)', 'Bien (3)', 'Excelente (4)'],
+      ['Ortografía', '40 %', 'Muchas faltas', 'Bastantes', 'Pocas', 'Ninguna'],
+      ['Presentación', 20, 'Sucio', 'Regular', 'Limpio', 'Muy cuidado'],
+      ['', '', '', '', '', ''],
+    ], 'Hoja1');
+    expect(r.name).toBe('Expresión escrita');
+    expect(r.levels.map((l) => `${l.label}:${l.score}`)).toEqual(['Insuficiente:1', 'Suficiente:2', 'Bien:3', 'Excelente:4']);
+    expect(r.criteria.map((c) => c.weight)).toEqual([40, 20]);
+    expect(r.criteria[0].descriptors[r.levels[3].id]).toBe('Ninguna');
+  });
+
+  it('niveles de mayor a menor sin puntos, y fila «Puntos»', async () => {
+    const { rowsToRubric } = await import('./rubricImport');
+    const a = rowsToRubric([
+      ['Aspectos', 'Excelente', 'Bien', 'Mejorable'],
+      ['Lectura', 'Fluida', 'Con pausas', 'Silabea'],
+    ], 'Lectura');
+    expect(a.name).toBe('Lectura');
+    expect(a.levels.map((l) => l.label)).toEqual(['Mejorable', 'Bien', 'Excelente']);
+    expect(a.criteria[0].descriptors[a.levels[0].id]).toBe('Silabea');
+    const b = rowsToRubric([
+      ['Criterio', 'A', 'B', 'C'],
+      ['Puntos', 0, 5, 10],
+      ['Orden', 'x', 'y', 'z'],
+    ], 'Cuaderno');
+    expect(b.levels.map((l) => l.score)).toEqual([0, 5, 10]);
+    expect(b.criteria).toHaveLength(1);
+  });
+
+  it('avisa si no hay tabla', async () => {
+    const { rowsToRubric } = await import('./rubricImport');
+    expect(() => rowsToRubric([['Solo un título']], 'X')).toThrow(/no encuentro la tabla/);
+  });
+});

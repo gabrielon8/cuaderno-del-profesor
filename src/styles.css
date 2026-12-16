@@ -167,3 +167,10 @@ button.ask { border-color: #b39ddb; color: #4527a0; }
 .req.fail { border-left: 4px solid var(--red); }
 .req p { margin: 4px 0; }
 .req .answer { background: #f3f0fa; padding: 6px; border-radius: 6px; }
+.steps { padding-left: 20px; }
+.steps > li { margin-bottom: 14px; }
+.steps > li > b { display: block; margin-bottom: 6px; }
+a.btn { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; min-height: 34px; text-decoration: none; color: inherit; background: #fff; }
+a.btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+a.btn.disabled { opacity: .4; pointer-events: none; }
+pre.prompt { white-space: pre-wrap; font-size: 12px; background: #f6f7f9; padding: 8px; border-radius: 6px; max-height: 220px; overflow: auto; }

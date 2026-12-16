@@ -6,7 +6,7 @@ import { CALC_MODES, live, weightPercent } from '../model/grading';
 import type { CalcMode, ColumnType, Doc, Node, ScaleOption } from '../model/types';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
-import { RubricEditor } from './Rubrics';
+import { RubricAIModal, RubricEditor } from './Rubrics';
 
 const KIND_LABEL = { folder: 'Carpeta', category: 'Categoría', column: 'Columna' };
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
@@ -26,6 +26,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [options, setOptions] = useState<ScaleOption[]>(node.options ?? []);
   const [rubricId, setRubricId] = useState(node.rubricId ?? '');
   const [newRubric, setNewRubric] = useState<ReturnType<typeof newRubricTemplate> | null>(null);
+  const [aiRubric, setAiRubric] = useState(false);
   const [fill, setFill] = useState('');
 
   const term = doc.terms[node.termId];
@@ -113,7 +114,10 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
             <option value="">— Elige —</option>
             {rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}{r.subject ? ` · ${r.subject}` : ''}</option>)}
           </select>
-          <button onClick={() => setNewRubric(newRubricTemplate(name.trim() || 'Nueva rúbrica'))}>+ Crear rúbrica nueva</button>
+          <div className="row wrap">
+            <button className="ask" onClick={() => setAiRubric(true)}>✦ Crear con Claude</button>
+            <button onClick={() => setNewRubric(newRubricTemplate(name.trim() || 'Nueva rúbrica'))}>+ Crear a mano</button>
+          </div>
           <small>Para evaluar, toca la celda del alumno. Si luego cambias la rúbrica, las notas ya puestas no cambian.</small>
         </label>}
         {(type === 'icon' || type === 'color') && <OptionsEditor type={type} options={options} onChange={setOptions} />}
@@ -161,6 +165,8 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         <button onClick={() => moveNode(node.id, 1)}>Mover después →</button>
       </div>
       {newRubric && <RubricEditor draft={newRubric} onClose={() => setNewRubric(null)} onSaved={(id) => { setRubricId(id); setType('rubric'); }} />}
+      {aiRubric && <RubricAIModal subject={notebook.subject} course={courseOf(doc, notebook.groupId)} onClose={() => setAiRubric(false)}
+        onSaved={(id) => { setRubricId(id); setType('rubric'); }} />}
     </Modal>
   );
 }
@@ -204,7 +210,9 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
   const [weight, setWeight] = useState('1');
   const [rubricId, setRubricId] = useState('');
   const [newRubric, setNewRubric] = useState<ReturnType<typeof newRubricTemplate> | null>(null);
+  const [aiRubric, setAiRubric] = useState(false);
   const [added, setAdded] = useState('');
+  const nb = doc.terms[termId] ? doc.notebooks[doc.terms[termId].notebookId] : undefined;
   const rubrics = live(doc.rubrics).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   const parent = parentId ? doc.nodes[parentId] : undefined;
   const parentMode = parent?.calc ?? 'weighted';
@@ -262,7 +270,10 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
               <option value="">— Elige —</option>
               {rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
-            <button onClick={() => setNewRubric(newRubricTemplate(name.trim() || 'Nueva rúbrica'))}>+ Crear rúbrica nueva</button>
+            <div className="row wrap">
+              <button className="ask" onClick={() => setAiRubric(true)}>✦ Crear con Claude</button>
+              <button onClick={() => setNewRubric(newRubricTemplate(name.trim() || 'Nueva rúbrica'))}>+ Crear a mano</button>
+            </div>
           </label>}
         </div>
       )}
@@ -272,6 +283,13 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
         {added && <span className="hint">✓ Añadido «{added}». Puedes seguir añadiendo.</span>}
       </div>
       {newRubric && <RubricEditor draft={newRubric} onClose={() => setNewRubric(null)} onSaved={(id) => setRubricId(id)} />}
+      {aiRubric && <RubricAIModal subject={nb?.subject} course={nb ? courseOf(doc, nb.groupId) : undefined} onClose={() => setAiRubric(false)} onSaved={(id) => setRubricId(id)} />}
     </div>
   );
+}
+
+/** «3.º Primaria» o, si no hay, el nombre del grupo. */
+function courseOf(doc: Doc, groupId: string): string | undefined {
+  const g = doc.groups[groupId];
+  return g?.course || g?.name || undefined;
 }

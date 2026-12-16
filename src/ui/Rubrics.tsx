@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { parseRubricFile, rubricTemplateXlsx } from '../model/rubricImport';
+import { downloadBlob } from '../model/export';
 import { duplicateRubric, newRubricTemplate, removeRubric, saveRubric, setRubricGrade } from '../model/actions';
 import { fmt, gradeId, live, rubricScore } from '../model/grading';
-import { uid } from '../model/store';
+import { getDoc, uid } from '../model/store';
+import { buildRubricPrompt, claudeLink, parseRubricReply } from '../model/rubricAI';
 import type { Doc, Node, Rubric, Student } from '../model/types';
-import { ask } from './dialogs';
+import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
 
 type Draft = Omit<Rubric, '_ts' | '_dev' | '_del'>;
@@ -12,6 +15,9 @@ type Draft = Omit<Rubric, '_ts' | '_dev' | '_del'>;
 export function RubricLibrary({ doc }: { doc: Doc }) {
   const rubrics = live(doc.rubrics).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   const [editing, setEditing] = useState<Draft | null>(null);
+  const [ai, setAi] = useState(false);
+  const [imported, setImported] = useState<{ rubrics: Draft[]; warnings: string[] } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const uses = (id: string) => live(doc.nodes).filter((n) => n.rubricId === id).length;
   const shown = rubrics.filter((r) => `${r.name} ${r.subject ?? ''}`.toLowerCase().includes(q.toLowerCase()));
@@ -22,7 +28,20 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
       <p className="hint">Las rúbricas se guardan aquí y se pueden usar en tantas columnas como quieras, en cualquier cuaderno.
         Para usarlas, crea una columna de tipo «Rúbrica» y elígela.</p>
       <div className="toolbar">
+        <button className="ask" onClick={() => setAi(true)}>✦ Crear con Claude</button>
         <button className="primary" onClick={() => setEditing(newRubricTemplate())}>+ Nueva rúbrica</button>
+        <button onClick={() => fileRef.current?.click()}>Importar de Excel / CSV…</button>
+        <input ref={fileRef} type="file" accept=".xlsx,.csv" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          try {
+            const res = await parseRubricFile(f, rubrics.length);
+            if (res.rubrics.length === 1 && !res.warnings.length) setEditing(res.rubrics[0]);
+            else setImported(res);
+          } catch (err) { notify('No se pudo leer el archivo: ' + (err as Error).message); }
+        }} />
+        <button onClick={() => rubricTemplateXlsx().then((b) => downloadBlob(b, 'plantilla-rubrica.xlsx'))}>Plantilla de Excel</button>
         <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {shown.map((r) => (
@@ -43,6 +62,27 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
       ))}
       {!rubrics.length && <p>Aún no hay rúbricas. Crea la primera con «+ Nueva rúbrica».</p>}
       {editing && <RubricEditor draft={editing} onClose={() => setEditing(null)} />}
+      {ai && <RubricAIModal onClose={() => setAi(false)} />}
+      {imported && (
+        <Modal title="Importar rúbricas" onClose={() => setImported(null)} actions={<>
+          <button onClick={() => setImported(null)}>Cancelar</button>
+          <button className="primary" disabled={!imported.rubrics.length} onClick={() => {
+            imported.rubrics.forEach((r) => saveRubric(r));
+            notify(`${imported.rubrics.length} rúbrica(s) guardadas en la biblioteca.`);
+            setImported(null);
+          }}>Guardar todas</button>
+        </>}>
+          {imported.rubrics.length > 0 && <p>Se han encontrado {imported.rubrics.length} rúbrica(s), una por hoja:</p>}
+          <ul className="backups">
+            {imported.rubrics.map((r) => (
+              <li key={r.id}><b>{r.name}</b> <span className="hint">· {r.criteria.length} criterios · {r.levels.map((l) => l.label).join(' / ')}</span>
+                <button onClick={() => { setImported({ ...imported, rubrics: imported.rubrics.filter((x) => x.id !== r.id) }); setEditing(r); }}>Revisar</button></li>
+            ))}
+          </ul>
+          {imported.warnings.map((w) => <p key={w} className="err">{w}</p>)}
+          <p className="hint">Formato: una fila de cabecera «Criterio | Peso | nivel 1 | nivel 2 …» y debajo un criterio por fila. El título puede ir encima. Descarga la plantilla para ver un ejemplo.</p>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -161,6 +201,77 @@ export function RubricEval({ doc, col, students, start, onClose }: {
           </tbody>
         </table>
       </div>
+    </Modal>
+  );
+}
+
+/**
+ * Crear una rúbrica con Claude, en dos pasos:
+ *  1. se abre un chat nuevo de Claude con la petición ya escrita (o se copia);
+ *  2. se pega aquí la respuesta, se revisa en el editor y se guarda en la biblioteca.
+ * No se envía ningún dato de alumnos.
+ */
+export function RubricAIModal({ subject, course, onClose, onSaved }: {
+  subject?: string; course?: string; onClose: () => void; onSaved?: (id: string) => void;
+}) {
+  const [desc, setDesc] = useState('');
+  const [subj, setSubj] = useState(subject ?? '');
+  const [crs, setCrs] = useState(course ?? '');
+  const [levels, setLevels] = useState(4);
+  const [reply, setReply] = useState('');
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const prompt = buildRubricPrompt({ description: desc, subject: subj.trim() || undefined, course: crs.trim() || undefined, levels });
+  const ready = desc.trim().length > 5;
+
+  if (draft) {
+    return <RubricEditor draft={draft} onClose={onClose} onSaved={(id) => { onSaved?.(id); notify(`Rúbrica «${draft.name}» guardada en la biblioteca.`); }} />;
+  }
+  return (
+    <Modal wide title="✦ Crear rúbrica con Claude" onClose={onClose} actions={<button onClick={onClose}>Cancelar</button>}>
+      <ol className="steps">
+        <li>
+          <b>Describe la rúbrica</b>
+          <label className="field">
+            <textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} autoFocus
+              placeholder="Ej.: Speaking sobre el verbo to be: presentarse y describir a un compañero (nombre, edad, cómo es)." />
+          </label>
+          <div className="row wrap">
+            <label className="field grow"><span>Asignatura</span><input value={subj} onChange={(e) => setSubj(e.target.value)} /></label>
+            <label className="field grow"><span>Curso</span><input value={crs} onChange={(e) => setCrs(e.target.value)} placeholder="3.º de Primaria" /></label>
+            <label className="field"><span>Niveles</span>
+              <select value={levels} onChange={(e) => setLevels(Number(e.target.value))}>
+                <option value={3}>3</option><option value={4}>4</option><option value={5}>5</option>
+              </select>
+            </label>
+          </div>
+        </li>
+        <li>
+          <b>Pídesela a Claude</b>
+          <div className="row wrap">
+            <a className={`btn primary${ready ? '' : ' disabled'}`} href={ready ? claudeLink(prompt) : undefined} target="_blank" rel="noreferrer"
+              aria-disabled={!ready}>Abrir Claude con la petición ↗</a>
+            <button disabled={!ready} onClick={() => {
+              navigator.clipboard?.writeText(prompt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); })
+                .catch(() => notify('No se pudo copiar. Selecciona el texto de «Ver la petición» y cópialo a mano.'));
+            }}>{copied ? '✓ Copiada' : 'Copiar petición'}</button>
+          </div>
+          <details><summary className="hint">Ver la petición</summary><pre className="prompt">{prompt}</pre></details>
+          <small className="hint">Se abre un chat nuevo de Claude. Si no se abre, copia la petición y pégala en Claude. Puedes pedirle cambios allí antes de copiar la respuesta.</small>
+        </li>
+        <li>
+          <b>Pega aquí la respuesta de Claude</b>
+          <label className="field">
+            <textarea rows={5} value={reply} onChange={(e) => { setReply(e.target.value); setError(''); }}
+              placeholder="Copia la respuesta entera de Claude (con el bloque de código) y pégala aquí." />
+          </label>
+          {error && <p className="err">{error}</p>}
+          <button className="primary" disabled={!reply.trim()} onClick={() => {
+            try { setDraft(parseRubricReply(reply, live(getDoc().rubrics).length)); } catch (e) { setError((e as Error).message); }
+          }}>Revisar rúbrica</button>
+        </li>
+      </ol>
     </Modal>
   );
 }
