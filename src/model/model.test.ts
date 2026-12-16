@@ -157,3 +157,70 @@ describe('importar alumnos', () => {
     ]);
   });
 });
+
+describe('modos de cálculo y rúbricas', () => {
+  it('media aritmética ignora pesos; máximo; mínimo', async () => {
+    const { term, ana } = setup();
+    const { updateNode } = await import('./actions');
+    const f = addNode(term.id, null, 'folder', 'Tema 1');
+    const a = addNode(term.id, f, 'column', 'A', { weight: 90 });
+    const b = addNode(term.id, f, 'column', 'B', { weight: 10 });
+    setGrade(a, ana.id, 10);
+    setGrade(b, ana.id, 4);
+    expect(termValue(getDoc(), term.id, ana.id)).toBeCloseTo(9.4);
+    updateNode(f, { calc: 'mean' });
+    expect(termValue(getDoc(), term.id, ana.id)).toBeCloseTo(7);
+    updateNode(f, { calc: 'max' });
+    expect(termValue(getDoc(), term.id, ana.id)).toBeCloseTo(10);
+    updateNode(f, { calc: 'min' });
+    expect(termValue(getDoc(), term.id, ana.id)).toBeCloseTo(4);
+  });
+
+  it('suma de puntos con tope', async () => {
+    const { term, ana } = setup();
+    const { updateNode } = await import('./actions');
+    const f = addNode(term.id, null, 'category', 'Puntos', { calc: 'sum', max: 10 });
+    const a = addNode(term.id, f, 'column', 'Pregunta 1', { max: 4 });
+    const b = addNode(term.id, f, 'column', 'Pregunta 2', { max: 6 });
+    setGrade(a, ana.id, 3);
+    setGrade(b, ana.id, 4.5);
+    expect(nodeValue(getDoc(), getDoc().nodes[f], ana.id)).toBeCloseTo(7.5);
+    updateNode(a, { max: 10 });
+    setGrade(a, ana.id, 8);
+    expect(nodeValue(getDoc(), getDoc().nodes[f], ana.id)).toBeCloseTo(10); // tope
+  });
+
+  it('rúbrica: nota según niveles y pesos, reutilizable', async () => {
+    const { term, ana, luis } = setup();
+    const { newRubricTemplate, saveRubric, setRubricGrade } = await import('./actions');
+    const r = newRubricTemplate('Speaking');
+    r.criteria[0].weight = 3; // pronunciación pesa 3
+    saveRubric(r);
+    const c1 = addNode(term.id, null, 'column', 'Speaking T1', { type: 'rubric', rubricId: r.id });
+    const c2 = addNode(term.id, null, 'column', 'Speaking T2', { type: 'rubric', rubricId: r.id });
+    // Ana: Excelente (4/4) en el criterio 1 y Suficiente (2/4) en el 2 → (10*3 + 5*1)/4 = 8,75
+    setRubricGrade(c1, ana.id, { [r.criteria[0].id]: r.levels[3].id, [r.criteria[1].id]: r.levels[1].id });
+    expect(getDoc().grades[`${c1}|${ana.id}`].value).toBeCloseTo(8.75);
+    setRubricGrade(c2, luis.id, { [r.criteria[1].id]: r.levels[2].id });
+    expect(getDoc().grades[`${c2}|${luis.id}`].value).toBeCloseTo(7.5);
+    setComment(c1, ana.id, 'Muy buena');
+    expect(getDoc().grades[`${c1}|${ana.id}`].rubric).toBeTruthy();
+  });
+
+  it('nota final del curso y copiar estructura', async () => {
+    const { nb, ana } = setup();
+    const { copyTermStructure, updateTerm } = await import('./actions');
+    const { courseValue, childrenOf: ch } = await import('./grading');
+    const terms = live(getDoc().terms).filter((t) => t.notebookId === nb).sort((a, b) => a.order - b.order);
+    const c1 = addNode(terms[0].id, null, 'column', 'Examen');
+    setGrade(c1, ana.id, 6);
+    copyTermStructure(terms[0].id, terms[1].id);
+    const c2 = ch(getDoc(), terms[1].id, null)[0];
+    expect(c2.name).toBe('Examen');
+    expect(getDoc().grades[`${c2.id}|${ana.id}`]).toBeUndefined();
+    setGrade(c2.id, ana.id, 9);
+    expect(courseValue(getDoc(), nb, ana.id)).toBeCloseTo(7.5);
+    updateTerm(terms[1].id, { weight: 2 });
+    expect(courseValue(getDoc(), nb, ana.id)).toBeCloseTo(8);
+  });
+});

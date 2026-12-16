@@ -1,6 +1,6 @@
-import { childrenOf, gradeId, live } from './grading';
+import { childrenOf, gradeId, live, rubricScore } from './grading';
 import { getDoc, transact, uid, type Tx } from './store';
-import type { AttendanceStatus, ColumnType, Node, ScaleOption } from './types';
+import type { AttendanceStatus, ColumnType, Node, Rubric, ScaleOption } from './types';
 
 export const DEFAULT_CATEGORIES: Record<string, string[]> = {
   'Matemáticas': ['Trabajo', 'Exámenes', 'Cálculo mental', 'Participación'],
@@ -68,7 +68,7 @@ export function addNode(
   parentId: string | null,
   kind: Node['kind'],
   name: string,
-  extra: Partial<Pick<Node, 'type' | 'max' | 'options' | 'weight' | 'date'>> = {},
+  extra: Partial<Pick<Node, 'type' | 'max' | 'options' | 'weight' | 'date' | 'calc' | 'rubricId'>> = {},
 ): string {
   const id = uid('n_');
   const siblings = childrenOf(getDoc(), termId, parentId);
@@ -81,7 +81,9 @@ export function addNode(
   transact(`Añadir ${name}`, (tx) =>
     tx.put('nodes', {
       id, termId, parentId, kind, name, weight: extra.weight ?? 1, order: nextOrder(siblings),
-      ...(kind === 'column' ? { type, max: extra.max ?? 10, options, date: extra.date } : {}),
+      ...(kind === 'column'
+        ? { type, max: extra.max ?? 10, options, date: extra.date, rubricId: extra.rubricId }
+        : { calc: extra.calc ?? 'weighted', ...(extra.max ? { max: extra.max } : {}) }),
     }));
   return id;
 }
@@ -126,7 +128,12 @@ export function setGrade(columnId: string, studentId: string, value: number | st
     const cur = tx.get('grades', id);
     const c = comment !== undefined ? comment : cur?.comment;
     if ((value === null || value === '') && !c) tx.remove('grades', id);
-    else tx.put('grades', { id, columnId, studentId, value: value === '' ? null : value, ...(c ? { comment: c } : {}) });
+    else tx.put('grades', {
+      id, columnId, studentId, value: value === '' ? null : value,
+      ...(c ? { comment: c } : {}),
+      // Un comentario no borra los niveles de la rúbrica.
+      ...(cur?.rubric && value === cur.value ? { rubric: cur.rubric } : {}),
+    });
   });
 }
 
@@ -155,7 +162,166 @@ export function allPresent(groupId: string, date: string) {
 
 export const COLUMN_TYPES: { value: ColumnType; label: string }[] = [
   { value: 'number', label: 'Número' },
+  { value: 'rubric', label: 'Rúbrica' },
   { value: 'icon', label: 'Iconos' },
   { value: 'color', label: 'Colores' },
   { value: 'text', label: 'Texto' },
 ];
+
+// ---------- Copiar estructura ----------
+
+/** Copia un nodo con todo lo que contiene (sin notas) a otra pestaña o carpeta. */
+export function copyNode(id: string, targetTermId: string, targetParentId: string | null): string | undefined {
+  const doc = getDoc();
+  const src = doc.nodes[id];
+  if (!src || src._del) return;
+  const newRoot = uid('n_');
+  transact(`Copiar ${src.name}`, (tx) => {
+    const rec = (n: Node, newId: string, parentId: string | null, order: number) => {
+      const { _ts, _dev, _del, id: _old, ...rest } = n;
+      tx.put('nodes', { ...rest, id: newId, termId: targetTermId, parentId, order });
+      childrenOf(doc, n.termId, n.id).forEach((ch) => rec(ch, uid('n_'), newId, ch.order));
+    };
+    rec(src, newRoot, targetParentId, nextOrder(childrenOf(doc, targetTermId, targetParentId)));
+  });
+  return newRoot;
+}
+
+/** Copia toda la estructura de una pestaña (sin notas) al final de otra. */
+export function copyTermStructure(fromTermId: string, toTermId: string) {
+  const doc = getDoc();
+  const top = childrenOf(doc, fromTermId, null);
+  transact('Copiar estructura', (tx) => {
+    let order = nextOrder(childrenOf(doc, toTermId, null));
+    const rec = (n: Node, parentId: string | null, ord: number) => {
+      const newId = uid('n_');
+      const { _ts, _dev, _del, id: _old, ...rest } = n;
+      tx.put('nodes', { ...rest, id: newId, termId: toTermId, parentId, order: ord });
+      childrenOf(doc, n.termId, n.id).forEach((ch) => rec(ch, newId, ch.order));
+    };
+    for (const n of top) rec(n, null, order++);
+  });
+}
+
+/** Pone `value` en las celdas vacías de una columna. */
+export function fillEmpty(columnId: string, groupId: string, value: number | string) {
+  const doc = getDoc();
+  const students = live(doc.students).filter((s) => s.groupId === groupId);
+  transact('Rellenar columna', (tx) => {
+    for (const s of students) {
+      const id = gradeId(columnId, s.id);
+      const cur = tx.get('grades', id);
+      if (cur && cur.value !== null && cur.value !== '') continue;
+      tx.put('grades', { id, columnId, studentId: s.id, value, ...(cur?.comment ? { comment: cur.comment } : {}) });
+    }
+  });
+}
+
+// ---------- Grupos, cuadernos y pestañas ----------
+
+export function renameGroup(id: string, name: string) {
+  transact('Renombrar grupo', (tx) => tx.patch('groups', id, { name }));
+}
+
+/** Borra el grupo con sus alumnos, cuadernos y asistencia (se puede deshacer). */
+export function removeGroup(id: string) {
+  const doc = getDoc();
+  const nbs = live(doc.notebooks).filter((n) => n.groupId === id);
+  transact('Borrar grupo', (tx) => {
+    for (const nb of nbs) removeNotebookTx(tx, nb.id);
+    for (const s of live(doc.students)) if (s.groupId === id) tx.remove('students', s.id);
+    for (const a of live(doc.attendance)) if (a.groupId === id) tx.remove('attendance', a.id);
+    tx.remove('groups', id);
+  });
+}
+
+function removeNotebookTx(tx: Tx, id: string) {
+  const doc = getDoc();
+  for (const t of live(doc.terms)) {
+    if (t.notebookId !== id) continue;
+    for (const n of live(doc.nodes)) {
+      if (n.termId !== t.id) continue;
+      if (n.kind === 'column') for (const g of live(doc.grades)) if (g.columnId === n.id) tx.remove('grades', g.id);
+      tx.remove('nodes', n.id);
+    }
+    tx.remove('terms', t.id);
+  }
+  tx.remove('notebooks', id);
+}
+
+export function removeNotebook(id: string) {
+  transact('Borrar cuaderno', (tx) => removeNotebookTx(tx, id));
+}
+
+export function updateNotebook(id: string, partial: { subject?: string; rounding?: 'half-up' | 'floor' }) {
+  transact('Editar cuaderno', (tx) => tx.patch('notebooks', id, partial));
+}
+
+export function addTerm(notebookId: string, name: string): string {
+  const id = uid('t_');
+  const terms = live(getDoc().terms).filter((t) => t.notebookId === notebookId);
+  transact(`Añadir ${name}`, (tx) => tx.put('terms', { id, notebookId, name, order: nextOrder(terms) }));
+  return id;
+}
+
+export function updateTerm(id: string, partial: { name?: string; weight?: number }) {
+  transact('Editar pestaña', (tx) => tx.patch('terms', id, partial));
+}
+
+export function removeTerm(id: string) {
+  const doc = getDoc();
+  transact('Borrar pestaña', (tx) => {
+    for (const n of live(doc.nodes)) {
+      if (n.termId !== id) continue;
+      if (n.kind === 'column') for (const g of live(doc.grades)) if (g.columnId === n.id) tx.remove('grades', g.id);
+      tx.remove('nodes', n.id);
+    }
+    tx.remove('terms', id);
+  });
+}
+
+// ---------- Rúbricas ----------
+
+export function newRubricTemplate(name = 'Nueva rúbrica'): Omit<Rubric, '_ts' | '_dev' | '_del'> {
+  const levels = [
+    { id: uid('l_'), label: 'Insuficiente', score: 1 },
+    { id: uid('l_'), label: 'Suficiente', score: 2 },
+    { id: uid('l_'), label: 'Bien', score: 3 },
+    { id: uid('l_'), label: 'Excelente', score: 4 },
+  ];
+  const crit = (n: string) => ({ id: uid('c_'), name: n, weight: 1, descriptors: {} as Record<string, string> });
+  return { id: uid('r_'), name, levels, criteria: [crit('Criterio 1'), crit('Criterio 2')], order: nextOrder(live(getDoc().rubrics)) };
+}
+
+export function saveRubric(r: Omit<Rubric, '_ts' | '_dev' | '_del'>) {
+  transact(`Guardar rúbrica ${r.name}`, (tx) => tx.put('rubrics', r));
+}
+
+export function duplicateRubric(id: string): string | undefined {
+  const r = getDoc().rubrics[id];
+  if (!r || r._del) return;
+  const { _ts, _dev, _del, ...rest } = r;
+  const copy = { ...structuredClone(rest), id: uid('r_'), name: `${r.name} (copia)`, order: nextOrder(live(getDoc().rubrics)) };
+  transact('Duplicar rúbrica', (tx) => tx.put('rubrics', copy));
+  return copy.id;
+}
+
+export function removeRubric(id: string) {
+  transact('Borrar rúbrica', (tx) => tx.remove('rubrics', id));
+}
+
+/** Evalúa a un alumno con la rúbrica de la columna. Guarda los niveles y la nota resultante. */
+export function setRubricGrade(columnId: string, studentId: string, sel: Record<string, string>) {
+  const doc = getDoc();
+  const col = doc.nodes[columnId];
+  const r = col?.rubricId ? doc.rubrics[col.rubricId] : undefined;
+  if (!r) return;
+  const id = gradeId(columnId, studentId);
+  const clean = Object.fromEntries(Object.entries(sel).filter(([, v]) => v));
+  const value = rubricScore(r, clean);
+  transact('Evaluar con rúbrica', (tx) => {
+    const cur = tx.get('grades', id);
+    if (value === null && !cur?.comment) tx.remove('grades', id);
+    else tx.put('grades', { id, columnId, studentId, value, rubric: clean, ...(cur?.comment ? { comment: cur.comment } : {}) });
+  });
+}

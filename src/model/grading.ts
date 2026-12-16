@@ -1,4 +1,4 @@
-import type { Doc, Grade, Node, RoundingMode } from './types';
+import type { CalcMode, Doc, Grade, Node, RoundingMode, Rubric } from './types';
 
 export const live = <T extends { _del?: true }>(m: Record<string, T>): T[] =>
   Object.values(m).filter((r) => !r._del);
@@ -12,54 +12,109 @@ export function childrenOf(doc: Doc, termId: string, parentId: string | null): N
     .sort((a, b) => a.order - b.order);
 }
 
-/** Valor numérico 0-10 de una nota, o null si no cuenta para la media. */
-export function numericValue(col: Node, g: Grade | undefined): number | null {
+/** Valor de la nota en la escala propia de la columna (p. ej. 15 sobre 20), o null si no cuenta. */
+export function rawValue(col: Node, g: Grade | undefined): number | null {
   if (!g || g._del || g.value === null || g.value === '') return null;
   switch (col.type ?? 'number') {
-    case 'number': {
+    case 'number':
+    case 'rubric': {
       const v = typeof g.value === 'number' ? g.value : parseFloat(String(g.value).replace(',', '.'));
-      if (!Number.isFinite(v)) return null;
-      const max = col.max && col.max > 0 ? col.max : 10;
-      return (v / max) * 10;
+      return Number.isFinite(v) ? v : null;
     }
     case 'icon':
-    case 'color': {
-      const opt = col.options?.find((o) => o.key === g.value);
-      return opt?.value ?? null;
-    }
+    case 'color':
+      return col.options?.find((o) => o.key === g.value)?.value ?? null;
     case 'text':
       return null;
   }
 }
 
+/** Valor numérico 0-10 de una nota, o null si no cuenta para la media. */
+export function numericValue(col: Node, g: Grade | undefined): number | null {
+  const v = rawValue(col, g);
+  if (v === null) return null;
+  if ((col.type ?? 'number') !== 'number') return v;
+  const max = col.max && col.max > 0 ? col.max : 10;
+  return (v / max) * 10;
+}
+
+export const CALC_MODES: { value: CalcMode; label: string; help: string }[] = [
+  { value: 'weighted', label: 'Media ponderada', help: 'Cada elemento cuenta según su peso.' },
+  { value: 'mean', label: 'Media aritmética', help: 'Todos cuentan igual; se ignoran los pesos.' },
+  { value: 'sum', label: 'Suma', help: 'Suma las notas tal cual (puntos: 2 + 3 + 1,5 = 6,5). Puedes poner un tope.' },
+  { value: 'max', label: 'Nota más alta', help: 'Se queda con la mejor nota (p. ej. examen y recuperación).' },
+  { value: 'min', label: 'Nota más baja', help: 'Se queda con la peor nota.' },
+];
+
 /**
- * Media ponderada de un nodo para un alumno. Los hijos sin valor (celda en
- * blanco, columnas de texto, carpetas vacías) se ignoran y los pesos de los
- * demás se reparten: una celda vacía NO es un 0.
+ * Nota de un nodo para un alumno, en escala 0-10 (en modo suma, puntos).
+ * Lo que está vacío (celda en blanco, columna de texto, carpeta sin notas)
+ * no cuenta: una celda vacía NO es un 0.
  */
 export function nodeValue(doc: Doc, node: Node, studentId: string): number | null {
   if (node.kind === 'column') {
     return numericValue(node, doc.grades[gradeId(node.id, studentId)]);
   }
-  return weightedAverage(doc, childrenOf(doc, node.termId, node.id), studentId);
+  return combine(doc, childrenOf(doc, node.termId, node.id), studentId, node.calc ?? 'weighted', node.max);
 }
 
-function weightedAverage(doc: Doc, nodes: Node[], studentId: string): number | null {
-  let sum = 0;
-  let wsum = 0;
+function combine(doc: Doc, nodes: Node[], studentId: string, mode: CalcMode, cap?: number): number | null {
+  const vals: { v: number; w: number }[] = [];
   for (const n of nodes) {
     if (!(n.weight > 0)) continue;
-    const v = nodeValue(doc, n, studentId);
-    if (v === null) continue;
-    sum += v * n.weight;
-    wsum += n.weight;
+    // En la suma, las columnas aportan su nota en su propia escala (puntos).
+    const v = mode === 'sum' && n.kind === 'column'
+      ? rawValue(n, doc.grades[gradeId(n.id, studentId)])
+      : nodeValue(doc, n, studentId);
+    if (v !== null) vals.push({ v, w: n.weight });
   }
-  return wsum > 0 ? sum / wsum : null;
+  if (!vals.length) return null;
+  switch (mode) {
+    case 'mean': return vals.reduce((s, x) => s + x.v, 0) / vals.length;
+    case 'max': return Math.max(...vals.map((x) => x.v));
+    case 'min': return Math.min(...vals.map((x) => x.v));
+    case 'sum': {
+      const t = vals.reduce((s, x) => s + x.v, 0);
+      return cap && cap > 0 ? Math.min(t, cap) : t;
+    }
+    default: {
+      const ws = vals.reduce((s, x) => s + x.w, 0);
+      return vals.reduce((s, x) => s + x.v * x.w, 0) / ws;
+    }
+  }
 }
 
-/** Nota final de una pestaña (trimestre), en decimal. */
+/** Nota final de una pestaña (trimestre), en decimal: media ponderada de lo que cuelga de ella. */
 export function termValue(doc: Doc, termId: string, studentId: string): number | null {
-  return weightedAverage(doc, childrenOf(doc, termId, null), studentId);
+  return combine(doc, childrenOf(doc, termId, null), studentId, 'weighted');
+}
+
+/** Nota final del curso: media ponderada de los trimestres con nota (peso del trimestre, por defecto 1). */
+export function courseValue(doc: Doc, notebookId: string, studentId: string): number | null {
+  let sum = 0, ws = 0;
+  for (const t of live(doc.terms).filter((t) => t.notebookId === notebookId)) {
+    const w = t.weight ?? 1;
+    if (!(w > 0)) continue;
+    const v = termValue(doc, t.id, studentId);
+    if (v === null) continue;
+    sum += v * w; ws += w;
+  }
+  return ws > 0 ? sum / ws : null;
+}
+
+/** Nota 0-10 de una rúbrica según los niveles elegidos. Criterios sin elegir no cuentan. */
+export function rubricScore(r: Rubric, sel: Record<string, string> | undefined): number | null {
+  if (!sel || !r.levels.length) return null;
+  const top = Math.max(...r.levels.map((l) => l.score));
+  if (!(top > 0)) return null;
+  let sum = 0, ws = 0;
+  for (const c of r.criteria) {
+    const lv = r.levels.find((l) => l.id === sel[c.id]);
+    if (!lv || !(c.weight > 0)) continue;
+    sum += (lv.score / top) * 10 * c.weight;
+    ws += c.weight;
+  }
+  return ws > 0 ? Math.round((sum / ws) * 100) / 100 : null;
 }
 
 /** Redondeo de la nota final. Se limpia el error de coma flotante antes (4,4999999 -> 4,5). */

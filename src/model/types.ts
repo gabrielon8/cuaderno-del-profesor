@@ -53,9 +53,21 @@ export interface Term extends Meta {
   notebookId: string;
   name: string;
   order: number;
+  /** Peso del trimestre en la nota final del curso (por defecto 1). */
+  weight?: number;
 }
 
-export type ColumnType = 'number' | 'icon' | 'text' | 'color';
+export type ColumnType = 'number' | 'icon' | 'text' | 'color' | 'rubric';
+
+/**
+ * Cómo calcula una carpeta o categoría su nota a partir de lo que contiene.
+ *  - weighted: media ponderada por `weight` (por defecto).
+ *  - mean: media aritmética (ignora los pesos).
+ *  - sum: suma de las notas tal cual (puntos), con tope en `max` si se indica.
+ *  - max / min: la nota más alta / más baja.
+ * En todos los modos, lo que está vacío o tiene peso 0 no cuenta.
+ */
+export type CalcMode = 'weighted' | 'mean' | 'sum' | 'max' | 'min';
 
 /** Opción de una columna de iconos o colores. value = null => no cuenta. */
 export interface ScaleOption {
@@ -77,9 +89,14 @@ export interface Node extends Meta {
   name: string;
   weight: number;
   order: number;
+  /** Solo carpetas y categorías. Por defecto 'weighted'. */
+  calc?: CalcMode;
   // Solo columnas:
   type?: ColumnType;
-  max?: number; // nota máxima de la columna (por defecto 10)
+  /** Columnas: nota máxima (por defecto 10). Carpetas en modo suma: tope (vacío = sin tope). */
+  max?: number;
+  /** Columnas de tipo rubric: rúbrica de la biblioteca. */
+  rubricId?: string;
   options?: ScaleOption[];
   date?: string; // AAAA-MM-DD
   description?: string;
@@ -93,6 +110,28 @@ export interface Grade extends Meta {
   /** number para tipo number; key de la opción para icon/color; texto libre para text. */
   value: number | string | null;
   comment?: string;
+  /** Columnas de rúbrica: nivel elegido en cada criterio (criterionId -> levelId). value guarda la nota resultante. */
+  rubric?: Record<string, string>;
+}
+
+export interface RubricLevel { id: string; label: string; score: number }
+export interface RubricCriterion {
+  id: string;
+  name: string;
+  weight: number;
+  /** Descriptor de cada nivel: levelId -> texto. */
+  descriptors: Record<string, string>;
+}
+
+/** Rúbrica de la biblioteca: se reutiliza en tantas columnas como se quiera. */
+export interface Rubric extends Meta {
+  id: string;
+  name: string;
+  subject?: string;
+  description?: string;
+  levels: RubricLevel[]; // de menor a mayor
+  criteria: RubricCriterion[];
+  order: number;
 }
 
 export type AttendanceStatus = 'P' | 'F' | 'FJ' | 'R'; // presente, falta, falta justificada, retraso
@@ -115,11 +154,12 @@ export interface Collections {
   nodes: Record<string, Node>;
   grades: Record<string, Grade>;
   attendance: Record<string, Attendance>;
+  rubrics: Record<string, Rubric>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
-  'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance',
+  'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics',
 ];
 
 export interface Doc extends Collections {
@@ -130,7 +170,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {},
   };
 }
 

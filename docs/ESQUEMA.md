@@ -16,7 +16,8 @@ escribe para hacer cambios de golpe.
   "terms":      { "<id>": { … } },
   "nodes":      { "<id>": { … } },
   "grades":     { "<id>": { … } },
-  "attendance": { "<id>": { … } }
+  "attendance": { "<id>": { … } },
+  "rubrics":    { "<id>": { … } }
 }
 ```
 
@@ -58,7 +59,7 @@ el `_dev` mayor alfabéticamente). Por eso:
 `groupId`, `subject` («Matemáticas»), `order`, `rounding` (`"half-up"`: 4,5 → 5; `"floor"`: trunca).
 
 ### `terms`: pestañas
-`notebookId`, `name` («1.º trimestre»), `order`.
+`notebookId`, `name` («1.º trimestre»), `order`, `weight?` (peso en la nota final del curso; por defecto 1).
 
 ### `nodes`: carpetas, categorías y columnas
 Árbol dentro de cada pestaña. `parentId: null` significa que cuelga directamente de la pestaña.
@@ -71,8 +72,10 @@ el `_dev` mayor alfabéticamente). Por eso:
 | `name` | Texto visible. |
 | `weight` | Peso **relativo entre hermanos**. 60 y 40 equivalen a 3 y 2. `0` = no cuenta. |
 | `order` | Orden entre hermanos. |
-| `type` | Solo columnas: `"number"`, `"icon"`, `"color"` o `"text"`. |
-| `max` | Solo `number`: nota máxima (por defecto 10). La nota se pasa a escala de 10. |
+| `calc` | Solo carpetas y categorías: `"weighted"` (media ponderada, por defecto), `"mean"` (media aritmética), `"sum"` (suma), `"max"` (nota más alta) o `"min"` (más baja). |
+| `type` | Solo columnas: `"number"`, `"rubric"`, `"icon"`, `"color"` o `"text"`. |
+| `max` | Columnas `number`: nota máxima (por defecto 10); para la media se pasa a escala de 10. Carpetas en modo `sum`: tope de la suma. |
+| `rubricId` | Solo columnas `rubric`: id de la rúbrica de la biblioteca. |
 | `options` | Solo `icon` y `color`: `[{ "key": "😀", "label": "Muy bien", "value": 10 }]`. `value: null` = no cuenta. En `color`, `key` es el color (`"#2e7d32"`). |
 | `date?`, `description?` | Opcionales. |
 
@@ -84,19 +87,34 @@ el `_dev` mayor alfabéticamente). Por eso:
 | `columnId`, `studentId` | |
 | `value` | Número en columnas `number`; la `key` de la opción en `icon`/`color`; texto en `text`; `null` si solo hay comentario. |
 | `comment?` | Comentario de la celda («No vino y no se pudo evaluar»). |
+| `rubric?` | Columnas `rubric`: nivel elegido por criterio, `{ "<criterionId>": "<levelId>" }`. `value` guarda la nota 0-10 resultante. |
 
 ### `attendance`: asistencia
 `id` = `"<groupId>|<AAAA-MM-DD>|<studentId>"`. `status`: `"P"` presente, `"F"` falta,
 `"FJ"` falta justificada, `"R"` retraso. `comment?`.
 
+### `rubrics`: biblioteca de rúbricas
+Se reutilizan en cualquier columna de cualquier cuaderno.
+
+| Campo | Notas |
+| --- | --- |
+| `name`, `subject?`, `description?`, `order` | |
+| `levels` | `[{ "id", "label": "Excelente", "score": 4 }]`, de menor a mayor. |
+| `criteria` | `[{ "id", "name": "Pronunciación", "weight": 1, "descriptors": { "<levelId>": "Pronuncia con claridad" } }]` |
+
+Nota de una rúbrica: en cada criterio elegido, `score / score máximo × 10`; luego media
+ponderada por `weight`. Los criterios sin elegir no cuentan.
+
 ## Cómo se calcula la nota
 
 1. Cada columna da un valor de 0 a 10, o **nada** si la celda está vacía, es de texto
    o la opción no tiene valor. **Vacío no es 0.**
-2. Una categoría o carpeta vale la media ponderada de los hijos **que tienen valor**;
-   los pesos se reparten entre ellos.
+2. Una carpeta o categoría combina los hijos **que tienen valor** (y peso > 0) según `calc`:
+   media ponderada (los pesos se reparten entre los que tienen nota), media aritmética,
+   suma (las columnas aportan su nota tal cual, en sus puntos, con tope `max`), máxima o mínima.
 3. La nota final de la pestaña es la media ponderada de lo que cuelga directamente de ella.
-4. La nota redondeada aplica `rounding` del cuaderno sobre la decimal.
+4. La nota final del curso es la media ponderada (por `weight` de cada pestaña) de las pestañas con nota.
+5. La nota redondeada aplica `rounding` del cuaderno sobre la decimal.
 
 Ejemplo: Tema 1 con Exámenes (60) y Trabajo (40). Un alumno sin ningún examen
 puntuado tiene como nota del tema su media de Trabajo, no un 0 ponderado.

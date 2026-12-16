@@ -1,17 +1,21 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { setComment, setGrade } from '../model/actions';
-import { childrenOf, fmt, gradeId, live, numericValue, roundGrade, termValue, weightPercent } from '../model/grading';
-import type { Doc, Node, Notebook, Student } from '../model/types';
+import { setComment, setGrade, updateTerm } from '../model/actions';
+import {
+  childrenOf, courseValue, fmt, gradeId, live, nodeValue, numericValue, roundGrade, termValue, weightPercent,
+} from '../model/grading';
+import type { CalcMode, Doc, Node, Notebook, Student } from '../model/types';
 import { PromptModal } from './Modal';
 import { notify } from './dialogs';
+import { RubricEval } from './Rubrics';
 
-type Leaf = { col: Node } | { empty: Node };
-interface HeadCell { node: Node; span: number; depth: number; leaf: boolean }
+type Leaf = { col: Node } | { empty: Node } | { avg: Node };
+interface HeadCell { node: Node; span: number; leaf: boolean; avg?: boolean; rowSpan?: number }
 
-function leafCount(doc: Doc, n: Node): number {
+function leafCount(doc: Doc, n: Node, avg: boolean): number {
   if (n.kind === 'column') return 1;
   const ch = childrenOf(doc, n.termId, n.id);
-  return Math.max(1, ch.reduce((s, c) => s + leafCount(doc, c), 0));
+  if (!ch.length) return 1;
+  return ch.reduce((s, c) => s + leafCount(doc, c, avg), 0) + (avg ? 1 : 0);
 }
 function depthOf(doc: Doc, n: Node): number {
   if (n.kind === 'column') return 1;
@@ -20,7 +24,7 @@ function depthOf(doc: Doc, n: Node): number {
 }
 
 /** Calcula filas de cabecera (carpetas › categorías › columnas) y la lista de hojas. */
-function layout(doc: Doc, termId: string) {
+function layout(doc: Doc, termId: string, avg: boolean) {
   const top = childrenOf(doc, termId, null);
   const maxDepth = Math.max(1, ...top.map((n) => depthOf(doc, n)));
   const rows: HeadCell[][] = Array.from({ length: maxDepth }, () => []);
@@ -28,26 +32,89 @@ function layout(doc: Doc, termId: string) {
   const walk = (n: Node, d: number) => {
     const ch = n.kind === 'column' ? [] : childrenOf(doc, termId, n.id);
     const leaf = n.kind === 'column' || ch.length === 0;
-    rows[d].push({ node: n, span: leafCount(doc, n), depth: d, leaf });
+    rows[d].push({ node: n, span: leafCount(doc, n, avg), leaf, rowSpan: leaf ? maxDepth - d : 1 });
     if (n.kind === 'column') leaves.push({ col: n });
     else if (!ch.length) leaves.push({ empty: n });
-    else ch.forEach((c) => walk(c, d + 1));
+    else {
+      ch.forEach((c) => walk(c, d + 1));
+      if (avg) {
+        rows[d + 1].push({ node: n, span: 1, leaf: true, avg: true, rowSpan: maxDepth - d - 1 });
+        leaves.push({ avg: n });
+      }
+    }
   };
   top.forEach((n) => walk(n, 0));
   return { rows, leaves, maxDepth };
 }
 
+const MODE_SHORT: Record<CalcMode, string> = { weighted: 'ponderada', mean: 'media', sum: 'suma', max: 'máxima', min: 'mínima' };
+
+/** Texto pequeño bajo el nombre: peso en %, o cómo cuenta según el modo del padre. */
+function subLabel(doc: Doc, n: Node): string {
+  const parent = n.parentId ? doc.nodes[n.parentId] : undefined;
+  const pm = parent?.calc ?? 'weighted';
+  const parts: string[] = [];
+  if (!(n.weight > 0)) parts.push('no cuenta');
+  else if (pm === 'weighted') parts.push(`${Math.round(weightPercent(doc, n))} %`);
+  else if (pm === 'sum' && n.kind === 'column' && (n.type ?? 'number') === 'number') parts.push(`${fmt(n.max ?? 10)} pt`);
+  if (n.kind !== 'column' && n.calc && n.calc !== 'weighted') parts.push(n.calc === 'sum' && n.max ? `suma (máx. ${fmt(n.max)})` : MODE_SHORT[n.calc]);
+  if (n.kind === 'column') {
+    if (n.type === 'rubric') parts.push(`rúbrica${n.rubricId && doc.rubrics[n.rubricId] ? '' : ' ⚠'}`);
+    else if (n.type && n.type !== 'number') parts.push(typeLabel(n));
+    else if (pm !== 'sum' && n.max && n.max !== 10) parts.push(`/${fmt(n.max)}`);
+  }
+  return parts.join(' · ');
+}
+
 export const fullName = (s: Student) => `${s.lastName}, ${s.firstName}`;
+type SortMode = 'list' | 'name' | 'grade';
+const SORT_LABEL: Record<SortMode, string> = { list: 'Orden de lista', name: 'Apellidos A-Z', grade: 'Nota (de mayor a menor)' };
+
+function useStudents(doc: Doc, groupId: string, sort: SortMode, gradeOf: (s: Student) => number | null) {
+  const base = live(doc.students).filter((s) => s.groupId === groupId);
+  if (sort === 'name') return base.sort((a, b) => a.lastName.localeCompare(b.lastName, 'es') || a.firstName.localeCompare(b.firstName, 'es'));
+  if (sort === 'grade') return base.sort((a, b) => (gradeOf(b) ?? -1) - (gradeOf(a) ?? -1));
+  return base.sort((a, b) => a.order - b.order);
+}
+
+function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
+  return (
+    <th className="sticky-col name-cell">
+      {s.photo && <img src={s.photo} alt="" className="avatar" />}
+      <span>{fullName(s)}</span>
+      {s.dea && <span className="tag" title="DEA">DEA</span>}
+      {s.compensatoria?.includes(notebook.id) && <span className="tag comp" title="Compensatoria">C</span>}
+    </th>
+  );
+}
+
+function GridOptions({ sort, setSort, avg, setAvg }: { sort: SortMode; setSort: (s: SortMode) => void; avg?: boolean; setAvg?: (v: boolean) => void }) {
+  return (
+    <div className="toolbar small">
+      <label className="check">Ordenar:
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortMode)}>
+          {(Object.keys(SORT_LABEL) as SortMode[]).map((k) => <option key={k} value={k}>{SORT_LABEL[k]}</option>)}
+        </select>
+      </label>
+      {setAvg && <label className="check"><input type="checkbox" checked={!!avg} onChange={(e) => setAvg(e.target.checked)} /> Ver medias de temas y categorías</label>}
+    </div>
+  );
+}
+
+const pref = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const savePref = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
 export function Grid({ doc, notebook, termId, onEditNode }: {
   doc: Doc; notebook: Notebook; termId: string; onEditNode: (n: Node) => void;
 }) {
-  const students = useMemo(
-    () => live(doc.students).filter((s) => s.groupId === notebook.groupId).sort((a, b) => a.order - b.order),
-    [doc.students, notebook.groupId],
-  );
-  const { rows, leaves, maxDepth } = useMemo(() => layout(doc, termId), [doc.nodes, termId]);
+  const [sort, setSortRaw] = useState<SortMode>(() => pref('cuaderno-sort', 'list'));
+  const [avg, setAvgRaw] = useState<boolean>(() => pref('cuaderno-avg', false));
+  const setSort = (v: SortMode) => { setSortRaw(v); savePref('cuaderno-sort', v); };
+  const setAvg = (v: boolean) => { setAvgRaw(v); savePref('cuaderno-avg', v); };
+  const students = useStudents(doc, notebook.groupId, sort, (s) => termValue(doc, termId, s.id));
+  const { rows, leaves, maxDepth } = useMemo(() => layout(doc, termId, avg), [doc.nodes, termId, avg]);
   const [commentFor, setCommentFor] = useState<{ col: Node; s: Student } | null>(null);
+  const [rubricFor, setRubricFor] = useState<{ col: Node; i: number } | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
 
   const focusCell = (r: number, c: number) => {
@@ -58,24 +125,18 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
   const headRows: ReactNode[] = rows.map((cells, d) => (
     <tr key={d}>
       {d === 0 && <th rowSpan={maxDepth} className="sticky-col name-head">Alumno</th>}
-      {cells.map(({ node, span, leaf }) => (
-        <th
-          key={node.id}
-          colSpan={span}
-          rowSpan={leaf ? maxDepth - d : 1}
-          className={`h-${node.kind}`}
-          onClick={() => onEditNode(node)}
-          title="Pulsa para editar"
-        >
+      {cells.map(({ node, span, avg: isAvg, rowSpan }) => isAvg ? (
+        <th key={node.id + '-avg'} rowSpan={rowSpan} className="h-avg" title={`Nota de «${node.name}»`}>
+          <div className="h-name">Nota {node.name}</div>
+        </th>
+      ) : (
+        <th key={node.id} colSpan={span} rowSpan={rowSpan} className={`h-${node.kind}`} onClick={() => onEditNode(node)} title="Pulsa para editar">
           <div className="h-name">{node.name}</div>
-          <div className="h-weight">{Math.round(weightPercent(doc, node))} %
-            {node.kind === 'column' && node.type !== 'number' ? ` · ${typeLabel(node)}` : ''}
-            {node.kind === 'column' && node.type === 'number' && node.max && node.max !== 10 ? ` · /${node.max}` : ''}
-          </div>
+          <div className="h-weight">{subLabel(doc, node)}</div>
         </th>
       ))}
       {d === 0 && <>
-        <th rowSpan={maxDepth} className="final-head">Nota final<br />(decimal)</th>
+        <th rowSpan={maxDepth} className="final-head">Nota final<br />{doc.terms[termId]?.name}</th>
         <th rowSpan={maxDepth} className="final-head">Nota final<br />redondeada</th>
       </>}
     </tr>
@@ -83,6 +144,7 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
 
   return (
     <>
+    <GridOptions sort={sort} setSort={setSort} avg={avg} setAvg={setAvg} />
     {!students.length && <p className="hint">Este grupo no tiene alumnos todavía. Añádelos en «Alumnos».</p>}
     {!leaves.length && <p className="hint">Esta pestaña está vacía. Usa «+ Carpeta / columna».</p>}
     <div className="grid-wrap">
@@ -93,24 +155,23 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
             const fin = termValue(doc, termId, s.id);
             return (
               <tr key={s.id}>
-                <th className="sticky-col name-cell">
-                  {s.photo && <img src={s.photo} alt="" className="avatar" />}
-                  <span>{fullName(s)}</span>
-                  {s.dea && <span className="tag" title="DEA">DEA</span>}
-                  {s.compensatoria?.includes(notebook.id) && <span className="tag comp" title="Compensatoria">C</span>}
-                </th>
+                <NameCell s={s} notebook={notebook} />
                 {leaves.map((lf, c) => 'empty' in lf
                   ? <td key={lf.empty.id} className="empty-slot" />
-                  : <Cell key={lf.col.id} doc={doc} col={lf.col} s={s} r={r} c={c}
-                      onComment={() => setCommentFor({ col: lf.col, s })}
-                      onMove={(dr, dc) => focusCell(r + dr, c + dc)} />)}
-                <td className="final">{fmt(fin)}</td>
-                <td className="final rounded">{fmt(roundGrade(fin, notebook.rounding))}</td>
+                  : 'avg' in lf
+                    ? <td key={lf.avg.id + '-avg'} className="avg">{fmt(nodeValue(doc, lf.avg, s.id))}</td>
+                    : <Cell key={lf.col.id} doc={doc} col={lf.col} s={s} r={r} c={c}
+                        onComment={() => setCommentFor({ col: lf.col, s })}
+                        onRubric={() => setRubricFor({ col: lf.col, i: r })}
+                        onMove={(dr, dc) => focusCell(r + dr, c + dc)} />)}
+                <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(fin)}</td>
+                <td className={`final rounded${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(roundGrade(fin, notebook.rounding))}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {rubricFor && <RubricEval doc={doc} col={rubricFor.col} students={students} start={rubricFor.i} onClose={() => setRubricFor(null)} />}
       {commentFor && (
         <PromptModal
           title={`Comentario · ${commentFor.col.name}`}
@@ -134,11 +195,66 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
   );
 }
 
-const typeLabel = (n: Node) => ({ icon: 'iconos', color: 'colores', text: 'texto', number: '' })[n.type ?? 'number'];
+/** Pestaña «Final»: nota de cada trimestre y nota final del curso. */
+export function FinalGrid({ doc, notebook }: { doc: Doc; notebook: Notebook }) {
+  const [sort, setSortRaw] = useState<SortMode>(() => pref('cuaderno-sort', 'list'));
+  const setSort = (v: SortMode) => { setSortRaw(v); savePref('cuaderno-sort', v); };
+  const terms = live(doc.terms).filter((t) => t.notebookId === notebook.id).sort((a, b) => a.order - b.order);
+  const students = useStudents(doc, notebook.groupId, sort, (s) => courseValue(doc, notebook.id, s.id));
+  const tw = terms.reduce((s, t) => s + ((t.weight ?? 1) > 0 ? t.weight ?? 1 : 0), 0);
+  return (
+    <>
+      <GridOptions sort={sort} setSort={setSort} />
+      <div className="grid-wrap">
+        <table className="grid">
+          <thead>
+            <tr>
+              <th className="sticky-col name-head">Alumno</th>
+              {terms.map((t) => (
+                <th key={t.id} className="h-column">
+                  <div className="h-name">{t.name}</div>
+                  <div className="h-weight">
+                    peso <input className="w-in" inputMode="decimal" defaultValue={t.weight ?? 1} aria-label={`Peso de ${t.name}`}
+                      onBlur={(e) => {
+                        const n = parseFloat(e.target.value.replace(',', '.'));
+                        if (Number.isFinite(n) && n >= 0 && n !== (t.weight ?? 1)) updateTerm(t.id, { weight: n });
+                      }} />
+                    {' '}({tw ? Math.round((((t.weight ?? 1) > 0 ? t.weight ?? 1 : 0) / tw) * 100) : 0} %)
+                  </div>
+                </th>
+              ))}
+              <th className="final-head">Nota final<br />del curso</th>
+              <th className="final-head">Final<br />redondeada</th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((s) => {
+              const fin = courseValue(doc, notebook.id, s.id);
+              return (
+                <tr key={s.id}>
+                  <NameCell s={s} notebook={notebook} />
+                  {terms.map((t) => {
+                    const v = termValue(doc, t.id, s.id);
+                    return <td key={t.id} className={`avg${v !== null && v < 5 ? ' fail' : ''}`}>{fmt(v)}</td>;
+                  })}
+                  <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(fin)}</td>
+                  <td className={`final rounded${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(roundGrade(fin, notebook.rounding))}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">La nota final del curso es la media ponderada de los trimestres que tienen nota. Cambia los pesos arriba (p. ej. 1, 1, 2).</p>
+    </>
+  );
+}
 
-function Cell({ doc, col, s, r, c, onComment, onMove }: {
+const typeLabel = (n: Node) => ({ icon: 'iconos', color: 'colores', text: 'texto', number: '', rubric: 'rúbrica' })[n.type ?? 'number'];
+
+function Cell({ doc, col, s, r, c, onComment, onRubric, onMove }: {
   doc: Doc; col: Node; s: Student; r: number; c: number;
-  onComment: () => void; onMove: (dr: number, dc: number) => void;
+  onComment: () => void; onRubric: () => void; onMove: (dr: number, dc: number) => void;
 }) {
   const g = doc.grades[gradeId(col.id, s.id)];
   const live_ = g && !g._del ? g : undefined;
@@ -158,6 +274,27 @@ function Cell({ doc, col, s, r, c, onComment, onMove }: {
   };
   const mark = live_?.comment ? <span className="comment-mark" title={live_.comment} /> : null;
   const cls = `cell${live_?.comment ? ' has-comment' : ''}`;
+
+  const nav = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); onMove(1, 0); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); onMove(-1, 0); }
+    else if (e.key === 'ArrowRight') onMove(0, 1);
+    else if (e.key === 'ArrowLeft') onMove(0, -1);
+  };
+
+  if (type === 'rubric') {
+    const v = live_ && typeof live_.value === 'number' ? live_.value : null;
+    return (
+      <td className={`${cls}${v !== null && v < 5 ? ' low' : ''}`} {...touch} title={live_?.comment ?? 'Pulsa para evaluar con la rúbrica'}>
+        <button className="cell-btn rubric-cell" data-cell={`${r}:${c}`}
+          onClick={() => { if (!longPressed.current) onRubric(); }}
+          onKeyDown={(e) => { if (e.key === 'Delete' || e.key === 'Backspace') setGrade(col.id, s.id, null); else nav(e); }}>
+          {v === null ? <span className="rub-empty">▦</span> : fmt(v)}
+        </button>
+        {mark}
+      </td>
+    );
+  }
 
   if (type === 'icon' || type === 'color') {
     const opts = col.options ?? [];

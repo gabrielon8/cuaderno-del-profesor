@@ -39,6 +39,14 @@ Hecho:
 - Deshacer y rehacer (botones y Ctrl+Z / Ctrl+Y).
 - Guardado local inmediato, copia local diaria (30 días), exportar / fusionar / restaurar JSON.
 
+- Modos de cálculo por carpeta o categoría: media ponderada, media aritmética, suma (con tope), nota más alta y más baja.
+- Biblioteca de rúbricas reutilizables y columnas de tipo rúbrica (se evalúa tocando la celda).
+- Medias de temas y categorías en la tabla (opcional), ordenar por apellidos o por nota.
+- Pestaña «Final» con la nota del curso y pesos por trimestre.
+- Copiar columnas, carpetas o la estructura de una pestaña a otra (sin notas); rellenar las celdas vacías de una columna.
+- Ajustes: renombrar o borrar grupos, cuadernos y pestañas, añadir pestañas, tipo de redondeo.
+- Exportar a Excel (todo el cuaderno) y PDF (una pestaña o la final).
+
 Pendiente en Fase 1:
 - **Copia automática y sincronización con Google Drive.** Necesita un ID de cliente OAuth de Google Cloud (ver abajo).
 - Empaquetado APK con Capacitor y modo sin conexión completo (service worker).

@@ -1,47 +1,68 @@
 import { useState } from 'react';
-import { addNode, COLOR_PRESET, COLUMN_TYPES, ICON_PRESET, moveNode, removeNode, updateNode } from '../model/actions';
-import { weightPercent } from '../model/grading';
-import type { ColumnType, Doc, Node, ScaleOption } from '../model/types';
+import {
+  addNode, COLOR_PRESET, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
+} from '../model/actions';
+import { CALC_MODES, live, weightPercent } from '../model/grading';
+import type { CalcMode, ColumnType, Doc, Node, ScaleOption } from '../model/types';
+import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
-import { ask } from './dialogs';
+import { RubricEditor } from './Rubrics';
 
 const KIND_LABEL = { folder: 'Carpeta', category: 'Categoría', column: 'Columna' };
+const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
 
-/** Editar una carpeta, categoría o columna: nombre, peso, tipo, hijos. */
+/** Editar una carpeta, categoría o columna: nombre, peso, cálculo, tipo, hijos, copiar. */
 export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClose: () => void }) {
+  const isCol = node.kind === 'column';
+  const parent = node.parentId ? doc.nodes[node.parentId] : undefined;
+  const parentMode: CalcMode = parent ? parent.calc ?? 'weighted' : 'weighted';
   const [name, setName] = useState(node.name);
   const [weight, setWeight] = useState(String(node.weight));
+  const [calc, setCalc] = useState<CalcMode>(node.calc ?? 'weighted');
   const [type, setType] = useState<ColumnType>(node.type ?? 'number');
-  const [max, setMax] = useState(String(node.max ?? 10));
+  const [max, setMax] = useState(node.max != null ? String(node.max) : isCol ? '10' : '');
   const [date, setDate] = useState(node.date ?? '');
+  const [description, setDescription] = useState(node.description ?? '');
   const [options, setOptions] = useState<ScaleOption[]>(node.options ?? []);
-  const [childName, setChildName] = useState('');
+  const [rubricId, setRubricId] = useState(node.rubricId ?? '');
+  const [newRubric, setNewRubric] = useState<ReturnType<typeof newRubricTemplate> | null>(null);
+  const [fill, setFill] = useState('');
+
+  const term = doc.terms[node.termId];
+  const notebook = doc.notebooks[term.notebookId];
+  const rubrics = live(doc.rubrics).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const targets = live(doc.terms).map((t) => {
+    const nb = doc.notebooks[t.notebookId];
+    if (!nb || nb._del) return null;
+    return { id: t.id, label: `${doc.groups[nb.groupId]?.name ?? ''} · ${nb.subject} · ${t.name}`, sort: `${nb.order}-${t.order}` };
+  }).filter(Boolean).sort((a, b) => a!.sort.localeCompare(b!.sort)) as { id: string; label: string }[];
+  const [copyTo, setCopyTo] = useState(node.termId);
 
   const save = () => {
-    const w = parseFloat(weight.replace(',', '.'));
-    const patch: Partial<Node> = { name: name.trim() || node.name, weight: Number.isFinite(w) && w >= 0 ? w : node.weight };
-    if (node.kind === 'column') {
+    const w = num(weight);
+    const patch: Partial<Node> = { name: name.trim() || node.name, weight: w >= 0 ? w : node.weight, description: description.trim() || undefined };
+    const m = num(max);
+    if (isCol) {
+      if (type === 'rubric' && !rubricId) return notify('Elige una rúbrica o crea una nueva.');
       patch.type = type;
-      const m = parseFloat(max.replace(',', '.'));
-      patch.max = Number.isFinite(m) && m > 0 ? m : 10;
+      patch.max = m > 0 ? m : 10;
       patch.date = date || undefined;
+      patch.rubricId = type === 'rubric' ? rubricId : undefined;
       if (type === 'icon' || type === 'color') patch.options = options;
+    } else {
+      patch.calc = calc;
+      patch.max = calc === 'sum' && m > 0 ? m : undefined;
     }
     updateNode(node.id, patch);
     onClose();
   };
-  const add = (kind: Node['kind']) => {
-    const n = childName.trim() || (kind === 'column' ? 'Nueva columna' : 'Nueva categoría');
-    addNode(node.termId, node.id, kind, n);
-    setChildName('');
-  };
-  const live = doc.nodes[node.id];
+  const current = doc.nodes[node.id];
+  const children = live(doc.nodes).filter((n) => n.parentId === node.id).length;
 
   return (
-    <Modal title={`${KIND_LABEL[node.kind]}: ${live?.name ?? node.name}`} onClose={onClose} actions={<>
-      <button className="danger" onClick={() => {
-        ask(`¿Borrar «${node.name}» y todo lo que contiene? Se puede deshacer.`).then((ok) => { if (ok) { removeNode(node.id); onClose(); } });
-      }}>Borrar</button>
+    <Modal title={`${KIND_LABEL[node.kind]}: ${current?.name ?? node.name}`} onClose={onClose} actions={<>
+      <button className="danger" onClick={() => ask(`¿Borrar «${node.name}»${children ? ' y todo lo que contiene' : ''}? Se puede deshacer.`)
+        .then((ok) => { if (ok) { removeNode(node.id); onClose(); } })}>Borrar</button>
       <span className="spacer" />
       <button onClick={onClose}>Cancelar</button>
       <button className="primary" onClick={save}>Guardar</button>
@@ -49,47 +70,97 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
       <label className="field"><span>Nombre</span>
         <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </label>
-      <label className="field"><span>Peso (relativo a sus hermanos · ahora {Math.round(weightPercent(doc, node))} %)</span>
-        <input value={weight} inputMode="decimal" onChange={(e) => setWeight(e.target.value)} />
-        <small>Pon 0 para que no cuente. Los pesos se reparten entre los que tienen nota.</small>
-      </label>
 
-      {node.kind === 'column' && <>
+      {parentMode === 'weighted' ? (
+        <label className="field"><span>Peso (ahora {Math.round(weightPercent(doc, node))} % de «{parent?.name ?? term.name}»)</span>
+          <input value={weight} inputMode="decimal" onChange={(e) => setWeight(e.target.value)} />
+          <small>Relativo a sus hermanos: 60 y 40 es lo mismo que 3 y 2. Pon 0 para que no cuente.</small>
+        </label>
+      ) : (
+        <label className="check"><input type="checkbox" checked={num(weight) > 0} onChange={(e) => setWeight(e.target.checked ? '1' : '0')} />
+          Cuenta para «{parent?.name}» ({CALC_MODES.find((m) => m.value === parentMode)?.label.toLowerCase()})</label>
+      )}
+
+      {!isCol && <>
+        <label className="field"><span>Cómo se calcula su nota</span>
+          <select value={calc} onChange={(e) => { const c = e.target.value as CalcMode; setCalc(c); if (c === 'sum' && !max) setMax('10'); }}>
+            {CALC_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
+          <small>{CALC_MODES.find((m) => m.value === calc)?.help} Lo que está vacío no cuenta.</small>
+        </label>
+        {calc === 'sum' && <label className="field"><span>Tope de la suma (vacío = sin tope)</span>
+          <input value={max} inputMode="decimal" onChange={(e) => setMax(e.target.value)} />
+          <small>En la suma, cada columna aporta su nota tal cual: un 3 sobre 4 suma 3 puntos.</small>
+        </label>}
+      </>}
+
+      {isCol && <>
         <label className="field"><span>Tipo de nota</span>
           <select value={type} onChange={(e) => {
             const t = e.target.value as ColumnType;
             setType(t);
-            if ((t === 'icon' || t === 'color') && !options.length) {
-              setOptions(t === 'icon' ? ICON_PRESET : COLOR_PRESET);
-            }
+            if ((t === 'icon' || t === 'color') && !options.length) setOptions(t === 'icon' ? ICON_PRESET : COLOR_PRESET);
           }}>
             {COLUMN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </label>
         {type === 'number' && <label className="field"><span>Nota máxima</span>
           <input value={max} inputMode="decimal" onChange={(e) => setMax(e.target.value)} />
+          <small>Si es sobre 20, pon 20: para la media se pasa a escala de 10.</small>
+        </label>}
+        {type === 'rubric' && <label className="field"><span>Rúbrica (de la biblioteca)</span>
+          <select value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
+            <option value="">— Elige —</option>
+            {rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}{r.subject ? ` · ${r.subject}` : ''}</option>)}
+          </select>
+          <button onClick={() => setNewRubric(newRubricTemplate(name.trim() || 'Nueva rúbrica'))}>+ Crear rúbrica nueva</button>
+          <small>Para evaluar, toca la celda del alumno. Si luego cambias la rúbrica, las notas ya puestas no cambian.</small>
         </label>}
         {(type === 'icon' || type === 'color') && <OptionsEditor type={type} options={options} onChange={setOptions} />}
         {type === 'text' && <p className="hint">Las columnas de texto no cuentan para la media.</p>}
         <label className="field"><span>Fecha</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
+        {(type === 'number' || type === 'text') && <fieldset className="field">
+          <legend>Rellenar las celdas vacías</legend>
+          <div className="row">
+            <input value={fill} inputMode={type === 'number' ? 'decimal' : 'text'} placeholder={type === 'number' ? 'p. ej. 10' : 'Texto'} onChange={(e) => setFill(e.target.value)} />
+            <button disabled={!fill.trim()} onClick={() => {
+              const v = type === 'number' ? num(fill) : fill.trim();
+              if (type === 'number' && !(Number(v) >= 0 && Number(v) <= (num(max) || 10))) return notify('Nota no válida.');
+              fillEmpty(node.id, notebook.groupId, v); setFill('');
+            }}>Rellenar</button>
+          </div>
+        </fieldset>}
       </>}
 
-      {node.kind !== 'column' && (
+      <label className="field"><span>Descripción (opcional)</span>
+        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="p. ej. Unidad 2: el verbo to be" />
+      </label>
+
+      {!isCol && (
         <fieldset className="field">
-          <legend>Añadir dentro</legend>
-          <input placeholder="Nombre (p. ej. Examen unidad 1)" value={childName} onChange={(e) => setChildName(e.target.value)} />
-          <div className="row">
-            <button onClick={() => add('column')}>+ Columna</button>
-            <button onClick={() => add('category')}>+ Categoría</button>
-          </div>
+          <legend>Añadir dentro de «{current?.name ?? node.name}»</legend>
+          <AddNodeForm doc={doc} termId={node.termId} parentId={node.id} defaultKind="column" />
         </fieldset>
       )}
+      <fieldset className="field">
+        <legend>Copiar {isCol ? 'la columna' : 'con todo lo que contiene'} (sin las notas)</legend>
+        <div className="row wrap">
+          <select value={copyTo} onChange={(e) => setCopyTo(e.target.value)}>
+            {targets.map((t) => <option key={t.id} value={t.id}>{t.id === node.termId ? `${t.label} (aquí)` : t.label}</option>)}
+          </select>
+          <button onClick={() => {
+            copyNode(node.id, copyTo, copyTo === node.termId ? node.parentId : null);
+            notify(`Copiado en ${targets.find((t) => t.id === copyTo)?.label}.`);
+          }}>Copiar</button>
+        </div>
+      </fieldset>
       <div className="row">
         <button onClick={() => moveNode(node.id, -1)}>← Mover antes</button>
         <button onClick={() => moveNode(node.id, 1)}>Mover después →</button>
       </div>
+      {newRubric && <RubricEditor draft={newRubric} onClose={() => setNewRubric(null)} onSaved={(id) => { setRubricId(id); setType('rubric'); }} />}
     </Modal>
   );
 }
@@ -118,5 +189,89 @@ function OptionsEditor({ type, options, onChange }: {
       ))}
       <button onClick={() => onChange([...options, { key: type === 'color' ? '#1565c0' : '⭐', value: null }])}>+ Opción</button>
     </fieldset>
+  );
+}
+
+/** Formulario para añadir una carpeta, categoría o columna con sus opciones principales. */
+export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
+  doc: Doc; termId: string; parentId: string | null; defaultKind: Node['kind']; onDone?: () => void;
+}) {
+  const [kind, setKind] = useState<Node['kind']>(defaultKind);
+  const [name, setName] = useState('');
+  const [calc, setCalc] = useState<CalcMode>('weighted');
+  const [type, setType] = useState<ColumnType>('number');
+  const [max, setMax] = useState('10');
+  const [weight, setWeight] = useState('1');
+  const [rubricId, setRubricId] = useState('');
+  const [newRubric, setNewRubric] = useState<ReturnType<typeof newRubricTemplate> | null>(null);
+  const [added, setAdded] = useState('');
+  const rubrics = live(doc.rubrics).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const parent = parentId ? doc.nodes[parentId] : undefined;
+  const parentMode = parent?.calc ?? 'weighted';
+  const KINDS: { k: Node['kind']; label: string }[] = [
+    { k: 'folder', label: 'Carpeta (p. ej. Tema 4)' }, { k: 'category', label: 'Categoría (p. ej. Exámenes)' }, { k: 'column', label: 'Columna de notas' },
+  ];
+  const add = () => {
+    if (kind === 'column' && type === 'rubric' && !rubricId) return notify('Elige una rúbrica o crea una nueva.');
+    const label = name.trim() || (kind === 'column' ? 'Nueva columna' : kind === 'folder' ? 'Nueva carpeta' : 'Nueva categoría');
+    const w = num(weight);
+    const m = num(max);
+    addNode(termId, parentId, kind, label, kind === 'column'
+      ? { type, max: type === 'number' && m > 0 ? m : 10, weight: w >= 0 ? w : 1, rubricId: type === 'rubric' ? rubricId : undefined }
+      : { calc, max: calc === 'sum' && m > 0 ? m : undefined, weight: w >= 0 ? w : 1 });
+    setAdded(label); setName('');
+    onDone?.();
+  };
+  return (
+    <div className="add-form">
+      <div className="seg">
+        {KINDS.map((k) => <button key={k.k} className={kind === k.k ? 'on' : ''} onClick={() => setKind(k.k)}>{k.label}</button>)}
+      </div>
+      <div className="row wrap">
+        <label className="field grow"><span>Nombre</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()}
+            placeholder={kind === 'column' ? 'Examen unidad 1' : kind === 'folder' ? 'Tema 4' : 'Exámenes'} />
+        </label>
+        {parentMode === 'weighted' && <label className="field"><span>Peso</span>
+          <input className="num-in" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} />
+        </label>}
+      </div>
+      {kind !== 'column' ? (
+        <div className="row wrap">
+          <label className="field grow"><span>Cómo se calcula</span>
+            <select value={calc} onChange={(e) => setCalc(e.target.value as CalcMode)}>
+              {CALC_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </label>
+          {calc === 'sum' && <label className="field"><span>Tope</span>
+            <input className="num-in" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
+          </label>}
+        </div>
+      ) : (
+        <div className="row wrap">
+          <label className="field grow"><span>Tipo</span>
+            <select value={type} onChange={(e) => setType(e.target.value as ColumnType)}>
+              {COLUMN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </label>
+          {type === 'number' && <label className="field"><span>{parentMode === 'sum' ? 'Puntos máx.' : 'Nota máx.'}</span>
+            <input className="num-in" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
+          </label>}
+          {type === 'rubric' && <label className="field grow"><span>Rúbrica</span>
+            <select value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
+              <option value="">— Elige —</option>
+              {rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+            <button onClick={() => setNewRubric(newRubricTemplate(name.trim() || 'Nueva rúbrica'))}>+ Crear rúbrica nueva</button>
+          </label>}
+        </div>
+      )}
+      <small className="hint">{kind === 'column' ? '' : CALC_MODES.find((m) => m.value === calc)?.help}</small>
+      <div className="row">
+        <button className="primary" onClick={add}>Añadir</button>
+        {added && <span className="hint">✓ Añadido «{added}». Puedes seguir añadiendo.</span>}
+      </div>
+      {newRubric && <RubricEditor draft={newRubric} onClose={() => setNewRubric(null)} onSaved={(id) => setRubricId(id)} />}
+    </div>
   );
 }

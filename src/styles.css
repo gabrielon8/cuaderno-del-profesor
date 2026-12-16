@@ -124,3 +124,32 @@ fieldset.field { border: 1px solid var(--line); border-radius: 6px; padding: 8px
   .content { padding: 6px; }
 }
 .side-group { display: flex; flex-direction: column; gap: 2px; }
+
+/* v0.2 */
+.modal.wide { width: min(1000px, 100%); }
+.grow { flex: 1; min-width: 160px; }
+.scroll { overflow-x: auto; }
+.toolbar.small { font-size: 13px; margin-bottom: 6px; }
+.toolbar.small select { padding: 3px 6px; }
+.grid .h-avg { background: #fff3d6; cursor: default; font-size: 12px; min-width: 64px; max-width: 90px; }
+.grid .h-avg .h-name { white-space: normal; }
+.grid td.avg { background: #fffaf0; text-align: center; padding: 0 6px; font-weight: 600; color: #6b4e00; }
+.grid td.fail, .grid td.avg.fail { color: var(--red); }
+.final-tab { font-weight: 600; }
+.w-in { width: 42px; padding: 1px 4px; font-size: 12px; text-align: center; }
+.rubric-cell { font-size: 15px; }
+.rub-empty { color: #b8c2cc; font-size: 16px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.seg button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.add-form .field { margin-bottom: 6px; }
+table.rubric-edit, table.rubric-eval { border-collapse: collapse; width: 100%; margin: 8px 0; }
+.rubric-edit th, .rubric-edit td, .rubric-eval th, .rubric-eval td { border: 1px solid var(--line); padding: 4px; vertical-align: top; }
+.rubric-edit thead th { background: var(--category); min-width: 130px; }
+.rubric-edit textarea { width: 100%; min-width: 120px; font-size: 13px; }
+.rubric-edit td:first-child textarea { min-width: 150px; font-weight: 600; }
+.rubric-eval thead th { background: var(--category); }
+.rubric-eval tbody th { text-align: left; min-width: 140px; background: #fafbfc; }
+.lvl { width: 100%; min-height: 64px; text-align: left; font-size: 13px; white-space: normal; background: #fff; }
+.lvl.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.score { font-size: 16px; }
+.grid thead th:has(.w-in) { min-width: 120px; } .grid .h-weight:has(.w-in) { white-space: nowrap; }

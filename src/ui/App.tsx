@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
-import { addNode, createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
+import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
 import { live } from '../model/grading';
 import { localBackup, redo, undo, useStore } from '../model/store';
 import type { Node } from '../model/types';
 import { Attendance } from './Attendance';
 import { Backups } from './Backups';
-import { Grid } from './Grid';
+import { FinalGrid, Grid } from './Grid';
+import { RubricLibrary } from './Rubrics';
+import { GroupSettings, NotebookSettings } from './Settings';
+import { exportNotebookXlsx, exportPdf } from '../model/export';
+import { notify } from './dialogs';
 import { Modal, PromptModal } from './Modal';
-import { NodeEditor } from './NodeEditor';
+import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
 import { loadDemo } from '../model/demo';
@@ -15,6 +19,7 @@ import { loadDemo } from '../model/demo';
 type View =
   | { k: 'home' }
   | { k: 'backups' }
+  | { k: 'rubrics' }
   | { k: 'group'; groupId: string; tab: 'students' | 'attendance' }
   | { k: 'notebook'; notebookId: string; termId?: string };
 
@@ -27,7 +32,7 @@ export function App() {
   const [view, setViewRaw] = useState<View>(loadView);
   const [menu, setMenu] = useState(false);
   const [editNode, setEditNode] = useState<Node | null>(null);
-  const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string }>(null);
+  const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string }>(null);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   useEffect(() => {
@@ -58,7 +63,7 @@ export function App() {
     const nb = doc.notebooks[v.notebookId];
     const g = doc.groups[nb.groupId];
     const terms = live(doc.terms).filter((t) => t.notebookId === nb.id).sort((a, b) => a.order - b.order);
-    const termId = v.termId && doc.terms[v.termId] && !doc.terms[v.termId]._del ? v.termId : terms[0]?.id;
+    const termId = v.termId === 'final' ? 'final' : v.termId && doc.terms[v.termId] && !doc.terms[v.termId]._del ? v.termId : terms[0]?.id;
     title = `${g?.name ?? ''} · ${nb.subject}`;
     body = (
       <>
@@ -66,11 +71,15 @@ export function App() {
           {terms.map((t) => (
             <button key={t.id} className={t.id === termId ? 'tab on' : 'tab'} onClick={() => setView({ ...v, termId: t.id })}>{t.name}</button>
           ))}
+          <button className={termId === 'final' ? 'tab on final-tab' : 'tab final-tab'} onClick={() => setView({ ...v, termId: 'final' })}>Final</button>
           <span className="spacer" />
-          {termId && <button onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
+          {termId && termId !== 'final' && <button className="primary" onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
+          {termId && <button onClick={() => setDialog({ exportFor: nb.id, termId })}>Exportar</button>}
+          <button title="Ajustes del cuaderno" onClick={() => setDialog({ nbSettings: nb.id })}>⚙ Ajustes</button>
         </div>
-        {termId && <Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} />}
-        <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>
+        {termId === 'final' ? <FinalGrid doc={doc} notebook={nb} />
+          : termId && <Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} />}
+        {termId !== 'final' && <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>}
       </>
     );
   } else if (v.k === 'group') {
@@ -81,10 +90,15 @@ export function App() {
         <div className="tabs">
           <button className={v.tab === 'students' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'students' })}>Alumnos</button>
           <button className={v.tab === 'attendance' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'attendance' })}>Asistencia</button>
+          <span className="spacer" />
+          <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
         </div>
         {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : <Attendance doc={doc} groupId={g.id} />}
       </>
     );
+  } else if (v.k === 'rubrics') {
+    title = 'Rúbricas';
+    body = <RubricLibrary doc={doc} />;
   } else if (v.k === 'backups') {
     title = 'Copias de seguridad';
     body = <Backups />;
@@ -138,7 +152,8 @@ export function App() {
             </div>
           ))}
           <hr />
-          <button onClick={() => setView({ k: 'backups' })}>💾 Copias y datos</button>
+          <button className={v.k === 'rubrics' ? 'on' : ''} onClick={() => setView({ k: 'rubrics' })}>▦ Rúbricas</button>
+          <button className={v.k === 'backups' ? 'on' : ''} onClick={() => setView({ k: 'backups' })}>💾 Copias y datos</button>
         </nav>
         <main className="content">{body}</main>
       </div>
@@ -153,6 +168,28 @@ export function App() {
         <NewNotebook groupId={dialog.notebookFor} onClose={() => setDialog(null)}
           onCreated={(id) => setView({ k: 'notebook', notebookId: id })} />
       )}
+      {dialog && typeof dialog === 'object' && 'nbSettings' in dialog && doc.notebooks[dialog.nbSettings] && (
+        <NotebookSettings doc={doc} nb={doc.notebooks[dialog.nbSettings]} onClose={() => setDialog(null)}
+          onDeleted={() => { setDialog(null); setView({ k: 'home' }); }} />
+      )}
+      {dialog && typeof dialog === 'object' && 'groupSettings' in dialog && doc.groups[dialog.groupSettings] && (
+        <GroupSettings g={doc.groups[dialog.groupSettings]} onClose={() => setDialog(null)}
+          onDeleted={() => { setDialog(null); setView({ k: 'home' }); }} />
+      )}
+      {dialog && typeof dialog === 'object' && 'exportFor' in dialog && (() => {
+        const nb = doc.notebooks[dialog.exportFor];
+        const run = (f: () => Promise<void>) => { setDialog(null); f().catch((e) => notify('No se pudo exportar: ' + (e as Error).message)); };
+        const label = dialog.termId === 'final' ? 'la nota final' : doc.terms[dialog.termId]?.name;
+        return (
+          <Modal title={`Exportar · ${nb.subject}`} onClose={() => setDialog(null)}>
+            <div className="row wrap">
+              <button className="primary" onClick={() => run(() => exportNotebookXlsx(doc, nb))}>Excel (todo el cuaderno)</button>
+              <button onClick={() => run(() => exportPdf(doc, nb, dialog.termId))}>PDF de {label}</button>
+            </div>
+            <p className="hint">El Excel lleva una hoja por trimestre con todas las columnas y una hoja «Final».</p>
+          </Modal>
+        );
+      })()}
       {dialog && typeof dialog === 'object' && 'addTop' in dialog && (
         <AddTop termId={dialog.addTop} onClose={() => setDialog(null)} />
       )}
@@ -185,19 +222,10 @@ function NewNotebook({ groupId, onClose, onCreated }: { groupId: string; onClose
 }
 
 function AddTop({ termId, onClose }: { termId: string; onClose: () => void }) {
-  const [name, setName] = useState('');
-  const add = (kind: Node['kind']) => {
-    addNode(termId, null, kind, name.trim() || (kind === 'folder' ? 'Nuevo tema' : kind === 'category' ? 'Nueva categoría' : 'Nueva columna'));
-    onClose();
-  };
+  const { doc } = useStore();
   return (
-    <Modal title="Añadir a la pestaña" onClose={onClose} actions={<button onClick={onClose}>Cancelar</button>}>
-      <label className="field"><span>Nombre</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Tema 4" /></label>
-      <div className="row">
-        <button className="primary" onClick={() => add('folder')}>+ Carpeta</button>
-        <button onClick={() => add('category')}>+ Categoría</button>
-        <button onClick={() => add('column')}>+ Columna</button>
-      </div>
+    <Modal title={`Añadir a «${doc.terms[termId]?.name}»`} onClose={onClose} actions={<button onClick={onClose}>Cerrar</button>}>
+      <AddNodeForm doc={doc} termId={termId} parentId={null} defaultKind="folder" />
     </Modal>
   );
 }
