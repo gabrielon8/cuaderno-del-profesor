@@ -123,3 +123,4 @@ fieldset.field { border: 1px solid var(--line); border-radius: 6px; padding: 8px
   .name-cell .avatar { display: none; }
   .content { padding: 6px; }
 }
+.side-group { display: flex; flex-direction: column; gap: 2px; }

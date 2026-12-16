@@ -13,13 +13,16 @@ const DB_KEY = 'cuaderno-doc';
 const BACKUPS_KEY = 'cuaderno-backups';
 const MAX_UNDO = 200;
 
+let cachedDevice: string | undefined;
 export function deviceId(): string {
-  let id = globalThis.localStorage?.getItem('cuaderno-device');
+  if (cachedDevice) return cachedDevice;
+  let id: string | null = null;
+  try { id = globalThis.localStorage?.getItem('cuaderno-device') ?? null; } catch { /* sin almacenamiento */ }
   if (!id) {
     id = 'dev-' + Math.random().toString(36).slice(2, 10);
-    globalThis.localStorage?.setItem('cuaderno-device', id);
+    try { globalThis.localStorage?.setItem('cuaderno-device', id); } catch { /* sin almacenamiento */ }
   }
-  return id;
+  return (cachedDevice = id);
 }
 
 export const uid = (prefix = '') => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -52,7 +55,7 @@ function emit() {
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 function schedulePersist() {
   clearTimeout(persistTimer);
-  persistTimer = setTimeout(() => void set(DB_KEY, doc), 300);
+  persistTimer = setTimeout(() => set(DB_KEY, doc).catch((e) => console.error('No se pudo guardar', e)), 300);
 }
 
 function writeRaw(changes: Change[], useAfter: boolean) {

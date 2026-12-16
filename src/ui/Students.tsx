@@ -5,6 +5,7 @@ import { parseStudentFile, splitFull, type ParsedStudent } from '../model/import
 import { transact } from '../model/store';
 import type { Doc, Student } from '../model/types';
 import { Modal } from './Modal';
+import { ask } from './dialogs';
 
 export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
@@ -89,9 +90,9 @@ function StudentEditor({ s, notebooks, onClose }: { s: Student; notebooks: Doc['
   return (
     <Modal title="Alumno" onClose={onClose} actions={<>
       <button className="danger" onClick={() => {
-        if (confirm(`¿Dar de baja a ${s.firstName}? Sus notas se conservan y se puede deshacer.`)) {
-          transact('Borrar alumno', (tx) => tx.remove('students', s.id)); onClose();
-        }
+        ask(`¿Dar de baja a ${s.firstName} ${s.lastName}? Sus notas se conservan y se puede deshacer.`).then((ok) => {
+          if (ok) { transact('Borrar alumno', (tx) => tx.remove('students', s.id)); onClose(); }
+        });
       }}>Dar de baja</button>
       <span className="spacer" />
       <button onClick={onClose}>Cancelar</button>

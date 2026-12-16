@@ -3,6 +3,7 @@ import { addNode, COLOR_PRESET, COLUMN_TYPES, ICON_PRESET, moveNode, removeNode,
 import { weightPercent } from '../model/grading';
 import type { ColumnType, Doc, Node, ScaleOption } from '../model/types';
 import { Modal } from './Modal';
+import { ask } from './dialogs';
 
 const KIND_LABEL = { folder: 'Carpeta', category: 'Categoría', column: 'Columna' };
 
@@ -39,7 +40,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   return (
     <Modal title={`${KIND_LABEL[node.kind]}: ${live?.name ?? node.name}`} onClose={onClose} actions={<>
       <button className="danger" onClick={() => {
-        if (confirm(`¿Borrar «${node.name}» y todo lo que contiene? (Se puede deshacer)`)) { removeNode(node.id); onClose(); }
+        ask(`¿Borrar «${node.name}» y todo lo que contiene? Se puede deshacer.`).then((ok) => { if (ok) { removeNode(node.id); onClose(); } });
       }}>Borrar</button>
       <span className="spacer" />
       <button onClick={onClose}>Cancelar</button>

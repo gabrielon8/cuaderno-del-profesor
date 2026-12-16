@@ -4,8 +4,8 @@ import { App } from './ui/App';
 import './styles.css';
 
 loadFromDisk()
-  .catch((e) => alert('No se pudieron cargar los datos guardados: ' + e.message))
+  .catch((e) => console.error('No se pudieron cargar los datos guardados', e))
   .finally(() => createRoot(document.getElementById('root')!).render(<App />));
 
 // Pedir almacenamiento persistente para que el navegador no borre los datos.
-navigator.storage?.persist?.();
+navigator.storage?.persist?.().catch(() => {});

@@ -9,6 +9,8 @@ import { Grid } from './Grid';
 import { Modal, PromptModal } from './Modal';
 import { NodeEditor } from './NodeEditor';
 import { Students } from './Students';
+import { DialogHost } from './dialogs';
+import { loadDemo } from '../model/demo';
 
 type View =
   | { k: 'home' }
@@ -26,7 +28,7 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const [editNode, setEditNode] = useState<Node | null>(null);
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string }>(null);
-  const setView = (v: View) => { setViewRaw(v); localStorage.setItem('cuaderno-view', JSON.stringify(v)); setMenu(false); };
+  const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -104,7 +106,10 @@ export function App() {
             </div>
           </div>
         ))}
-        <button className="primary" onClick={() => setDialog('group')}>+ Nuevo grupo</button>
+        <div className="row wrap">
+          <button className="primary" onClick={() => setDialog('group')}>+ Nuevo grupo</button>
+          {!groups.length && <button onClick={() => setView({ k: 'notebook', notebookId: loadDemo() })}>Cargar ejemplo</button>}
+        </div>
       </div>
     );
   }
@@ -138,6 +143,7 @@ export function App() {
         <main className="content">{body}</main>
       </div>
 
+      <DialogHost />
       {editNode && <NodeEditor key={editNode.id} doc={doc} node={editNode} onClose={() => setEditNode(null)} />}
       {dialog === 'group' && (
         <PromptModal title="Nuevo grupo" label="Nombre del grupo" initial="3.º A"

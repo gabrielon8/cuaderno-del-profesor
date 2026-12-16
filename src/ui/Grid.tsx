@@ -3,6 +3,7 @@ import { setComment, setGrade } from '../model/actions';
 import { childrenOf, fmt, gradeId, live, numericValue, roundGrade, termValue, weightPercent } from '../model/grading';
 import type { Doc, Node, Notebook, Student } from '../model/types';
 import { PromptModal } from './Modal';
+import { notify } from './dialogs';
 
 type Leaf = { col: Node } | { empty: Node };
 interface HeadCell { node: Node; span: number; depth: number; leaf: boolean }
@@ -199,7 +200,7 @@ function Cell({ doc, col, s, r, c, onComment, onMove }: {
     if (!t) return setGrade(col.id, s.id, null);
     const n = parseFloat(t.replace(',', '.'));
     const max = col.max && col.max > 0 ? col.max : 10;
-    if (!Number.isFinite(n) || n < 0 || n > max) { alert(`Nota no válida (0 a ${max}).`); return; }
+    if (!Number.isFinite(n) || n < 0 || n > max) { notify(`«${t}» no es una nota válida en «${col.name}». Tiene que ser un número de 0 a ${fmt(max)}.`); return; }
     setGrade(col.id, s.id, n);
   };
   const value = numericValue(col, live_);

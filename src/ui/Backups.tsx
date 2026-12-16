@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { exportDoc, listLocalBackups, mergeIn, replaceAll } from '../model/store';
 import type { Doc } from '../model/types';
+import { ask } from './dialogs';
 
 export function downloadJson(doc: Doc, name: string) {
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
@@ -40,7 +41,7 @@ export function Backups() {
           try {
             const data = JSON.parse(await f.text());
             if (modeRef.current === 'replace') {
-              if (!confirm('Esto sustituye TODO lo que hay en este dispositivo por el archivo. ¿Seguir?')) return;
+              if (!(await ask('Esto sustituye TODO lo que hay en este dispositivo por el archivo.'))) return;
               replaceAll(data);
               setMsg('Restaurado.');
             } else {
@@ -60,7 +61,7 @@ export function Backups() {
             {new Date(b.day).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
             <button onClick={() => downloadJson(b.doc, `cuaderno-${b.day}.json`)}>Descargar</button>
             <button className="danger" onClick={() => {
-              if (confirm(`¿Volver a la copia del ${b.day}? Se perderá lo hecho después.`)) { replaceAll(b.doc); setMsg('Restaurado.'); }
+              ask(`¿Volver a la copia del ${b.day}? Se perderá lo hecho después.`).then((ok) => { if (ok) { replaceAll(b.doc); setMsg('Restaurado.'); } });
             }}>Restaurar</button>
           </li>
         ))}
