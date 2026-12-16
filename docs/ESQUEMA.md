@@ -46,7 +46,7 @@ el `_dev` mayor alfabéticamente). Por eso:
 ## Colecciones
 
 ### `groups`: grupos de alumnos
-`id`, `name` («3.º A»), `course?` («3.º Primaria»), `order`.
+`id`, `name` («3.º A»), `course?` («3.º Primaria»), `order`, `seating?` (plano de clase: `{ rows, cols, seats: { "fila,col": studentId }, gaps?: ["fila,col"] }`, filas desde la pizarra; `gaps` son pasillos).
 
 ### `students`: alumnos
 | Campo | Notas |
@@ -82,7 +82,7 @@ el `_dev` mayor alfabéticamente). Por eso:
 | `order` | Orden entre hermanos. |
 | `calc` | Solo carpetas y categorías: `"weighted"` (media ponderada, por defecto), `"mean"` (media aritmética), `"sum"` (suma), `"max"` (nota más alta) o `"min"` (más baja). |
 | `type` | Solo columnas: `"number"`, `"rubric"`, `"icon"`, `"color"` o `"text"`. |
-| `max` | Columnas `number`: nota máxima (por defecto 10); para la media se pasa a escala de 10. Carpetas en modo `sum`: tope de la suma. |
+| `max` | Columnas `number`: nota máxima o número de preguntas (por defecto 10). La celda guarda los puntos o aciertos (4 de 8 = `4`) y para la media se pasa a escala de 10 (4/8 → 5). Carpetas en modo `sum`: tope de la suma. |
 | `rubricId` | Solo columnas `rubric`: id de la rúbrica de la biblioteca. |
 | `options` | Solo `icon` y `color`: `[{ "key": "😀", "label": "Muy bien", "value": 10 }]`. `value: null` = no cuenta. En `color`, `key` es el color (`"#2e7d32"`). |
 | `date?`, `description?` | Opcionales. |
@@ -93,7 +93,7 @@ el `_dev` mayor alfabéticamente). Por eso:
 | Campo | Notas |
 | --- | --- |
 | `columnId`, `studentId` | |
-| `value` | Número en columnas `number`; la `key` de la opción en `icon`/`color`; texto en `text`; `null` si solo hay comentario. |
+| `value` | Número en columnas `number` (en la escala de `max`), o `"NP"` (no presentado: cuenta como 0); la `key` de la opción en `icon`/`color`; texto en `text`; `null` si solo hay comentario. |
 | `comment?` | Comentario de la celda («No vino y no se pudo evaluar»). |
 | `rubric?` | Columnas `rubric`: nivel elegido por criterio, `{ "<criterionId>": "<levelId>" }`. `value` guarda la nota 0-10 resultante. |
 
@@ -130,10 +130,22 @@ id = `${day}|${periodId}` (day 1 = lunes … 5 = viernes). `notebookId?` o `text
 
 ### `sessions`: planificador y cuaderno de clase
 id = `${date}|${periodId}`; las sesiones fuera del horario usan `periodId = "nb:<notebookId>"`.
-`date`, `periodId`, `notebookId?`, `plan?` (qué toca), `homework?`, `diary?` (qué se hizo), `done?`.
+`date`, `periodId`, `notebookId?`, `plan?` (qué toca), `homework?`, `links?` (`[{ url, title? }]`, recursos de la sesión), `diary?` (qué se hizo), `done?`. Al retrasar o adelantar se mueven `plan`, `homework` y `links`.
 
 ### `days`: días no lectivos
 id = fecha `AAAA-MM-DD`. `note?` («Fiesta local»).
+
+### `juntas`: junta de evaluación
+`scope`, `ref`, `period` (`"T1"`, `"T2"`… o `"F"` = final del curso), `studentId?`, `grade?`, `text?`.
+- `nb|<notebookId>|<period>|<studentId>`: `grade?` nota de junta puesta a mano (sustituye a la calculada) y `text?` observación.
+- `nb|<notebookId>|<period>`: `text` = valoración de la asignatura para la junta.
+- `group|<groupId>|<period>|<studentId>`: `text` = observación del alumno en la hoja de notas del grupo.
+
+Nota de junta: la manual si existe; si no, 4 para los alumnos de compensatoria en esa
+asignatura (la real se ve tachada) y, si no, la redondeada.
+
+### `annotations`: anotaciones de la ficha del alumno
+`studentId`, `date`, `kind` (`"positivo"`, `"negativo"`, `"familia"` = reunión o contacto con la familia, `"nota"`), `text`, `notebookId?`.
 
 ## Archivos en Google Drive
 

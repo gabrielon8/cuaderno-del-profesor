@@ -26,7 +26,11 @@ npm run build    # genera dist/
 | `src/model/actions.ts` | Operaciones: crear grupo, cuaderno, columnas, notas, asistencia. |
 | `src/model/importStudents.ts` | Importar alumnos de CSV o Excel. |
 | `src/model/curriculum.ts` | Currículo LOMLOE de Madrid (1.º–6.º) y notas por criterio y competencia. |
-| `src/model/planner.ts` | Horario, planificador semanal, adelantar/retrasar y cuaderno de clase. |
+| `src/model/planner.ts` | Horario, planificador semanal, adelantar/retrasar, enlaces y cuaderno de clase. |
+| `src/model/junta.ts` | Junta de evaluación: nota de junta, calificaciones, medias por bloque, borrador de valoración, hoja del grupo. |
+| `src/model/student.ts` | Ficha del alumno y anotaciones. |
+| `src/model/seating.ts` | Plano de clase, alumno al azar y equipos. |
+| `src/model/pasteGrades.ts` | Pegar una columna de notas copiada de Excel. |
 | `src/data/curriculo-madrid-primaria.json` | Competencias específicas y criterios de evaluación; se regenera con `scripts/build-curriculo.py`. |
 | `src/ui/` | Interfaz (React). |
 
@@ -57,6 +61,12 @@ Hecho:
 - Currículo LOMLOE de Primaria de la Comunidad de Madrid (Decreto 61/2022), de 1.º a 6.º y en todas las áreas: consulta, vincular criterios a columnas y pestaña «Competencias» con la nota por criterio y por competencia específica (PDF).
 - Planificador semanal: horario configurable, qué toca y deberes por sesión, días no lectivos, retrasar/adelantar la planificación, PDF de la semana.
 - Cuaderno de clase («Diario» en cada asignatura): qué se hizo en cada sesión, faltas del día, sesiones fuera del horario, PDF.
+
+- Columnas sobre N puntos o N preguntas (4 de 8 → 5), y en la celda vale «4», «4/8», «50%» o «NP» (no presentado, cuenta 0).
+- Junta de evaluación por asignatura (pestaña «Junta»): nota de junta, compensatoria con 4, ajuste manual, observaciones, medias por bloque, valoración con borrador automático, PDF. Hoja de notas del grupo con todas las asignaturas y PDF.
+- Ficha del alumno (tocando su nombre): notas de todas las asignaturas, comentarios, asistencia y anotaciones (👍, 👎, familia/tutoría, nota), PDF.
+- Plano de clase con pasillos, colocar por lista, apellidos o al azar; alumno al azar sin repetir y sin ausentes; equipos al azar.
+- Pegar notas desde Excel en una columna (por orden o por nombre). Enlaces y recursos en cada sesión del planificador.
 
 Pendiente en Fase 1:
 - Probar Drive con el ID de cliente real.
