@@ -352,3 +352,58 @@ export async function exportGroupSheetPdf(doc: Doc, groupId: string, period: str
   });
   downloadBlob(pdf.output('blob'), `${(doc.groups[groupId]?.name ?? 'grupo').replace(/[\\/:*?"<>|.º]+/g, '').replace(/\s+/g, '_')}_hoja_junta_${period}.pdf`);
 }
+
+/** Ficha del alumno: notas de todas las asignaturas, asistencia, comentarios y anotaciones. */
+export async function exportStudentPdf(doc: Doc, studentId: string) {
+  const { studentFile, ANNOTATION_KINDS } = await import('./student');
+  const s = doc.students[studentId];
+  const f = studentFile(doc, studentId);
+  const { pdf, autoTable } = await newPdf('portrait');
+  const W = pdf.internal.pageSize.getWidth();
+  const opts = { margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8.5, cellPadding: 1.3 } };
+  pdf.setFontSize(14);
+  pdf.text(`${s.firstName} ${s.lastName} · ${doc.groups[s.groupId]?.name ?? ''}`, 10, 13);
+  pdf.setFontSize(8);
+  pdf.text(new Date().toLocaleDateString('es-ES'), W - 10, 13, { align: 'right' });
+  const tags = [s.dea && 'DEA', f.subjects.some((x) => x.comp) && `Compensatoria: ${f.subjects.filter((x) => x.comp).map((x) => x.nb.subject).join(', ')}`].filter(Boolean).join(' · ');
+  if (tags) pdf.text(tags, 10, 18);
+  const keys = f.subjects[0]?.periods.map((p) => p.label) ?? [];
+  autoTable(pdf, {
+    ...opts, startY: 21,
+    head: [['Asignatura', ...keys]],
+    body: f.subjects.map((x) => [x.nb.subject + (x.comp ? ' (C)' : ''), ...x.periods.map((p) => p.junta === null ? '—' : `${fmt(p.junta)}  (${fmt(p.decimal, 2)})`)]),
+    didParseCell: (d: any) => {
+      if (d.section !== 'body' || d.column.index === 0) return;
+      const p = f.subjects[d.row.index]?.periods[d.column.index - 1];
+      const c = calInfo(p?.junta);
+      if (c) { d.cell.styles.fillColor = hex(c.bg); d.cell.styles.textColor = hex(c.color); }
+    },
+  });
+  const a = f.attendance;
+  let y = (pdf as any).lastAutoTable.finalY + 6;
+  pdf.setFontSize(10);
+  pdf.text(`Asistencia: ${a.F} faltas, ${a.FJ} justificadas, ${a.R} retrasos (${a.P + a.F + a.FJ + a.R} días registrados).`, 10, y);
+  const obs = [
+    ...f.subjects.flatMap((x) => x.periods.filter((p) => p.obs).map((p) => [`Junta ${x.nb.subject} · ${p.label}`, p.obs!])),
+    ...f.groupObs.map((o) => [`Junta del grupo · ${o.period}`, o.text]),
+    ...f.subjects.flatMap((x) => x.comments.map((c) => [`${x.nb.subject} · ${c.term} · ${c.column}`, c.text])),
+  ];
+  y += 3;
+  const next = () => (y = (pdf as any).lastAutoTable.finalY + 4);
+  if (obs.length) { autoTable(pdf, { ...opts, startY: y, head: [['Observaciones y comentarios', '']], body: obs, columnStyles: { 0: { cellWidth: 70 } } }); next(); }
+  if (f.annotations.length) {
+    autoTable(pdf, {
+      ...opts, startY: y, head: [['Fecha', 'Tipo', 'Anotación']], columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 32 } },
+      body: f.annotations.map((n) => [n.date.split('-').reverse().join('/'), ANNOTATION_KINDS[n.kind].label, n.text + (n.notebookId ? ` (${doc.notebooks[n.notebookId]?.subject ?? ''})` : '')]),
+    });
+    next();
+  }
+  if (f.absences.length) {
+    const L: Record<string, string> = { F: 'Falta', FJ: 'Falta justificada', R: 'Retraso' };
+    autoTable(pdf, {
+      ...opts, startY: y, head: [['Fecha', 'Asistencia', 'Comentario']], columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 32 } },
+      body: f.absences.map((x) => [x.date.split('-').reverse().join('/'), L[x.status], x.comment ?? '']),
+    });
+  }
+  downloadBlob(pdf.output('blob'), `ficha_${s.lastName}_${s.firstName}.pdf`.replace(/\s+/g, '_'));
+}

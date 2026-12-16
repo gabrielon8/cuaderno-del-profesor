@@ -6,6 +6,8 @@ import { transact } from '../model/store';
 import type { Doc, Student } from '../model/types';
 import { Modal } from './Modal';
 import { ask } from './dialogs';
+import { openStudent } from './StudentFile';
+import { annotationCounts } from '../model/student';
 
 export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
@@ -14,6 +16,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const [editing, setEditing] = useState<Student | null>(null);
   const [paste, setPaste] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const counts = annotationCounts(doc, groupId);
 
   const sortAlpha = () => transact('Ordenar alfabéticamente', (tx) => {
     [...students].sort((a, b) => a.lastName.localeCompare(b.lastName, 'es') || a.firstName.localeCompare(b.firstName, 'es'))
@@ -41,18 +44,19 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
       </label>
 
       <table className="list">
-        <thead><tr><th>#</th><th>Foto</th><th>Apellidos</th><th>Nombre</th><th>DEA</th><th>Compensatoria</th><th>Usuario juego</th><th /></tr></thead>
+        <thead><tr><th>#</th><th>Foto</th><th>Apellidos</th><th>Nombre</th><th>DEA</th><th>Compensatoria</th><th>Usuario juego</th><th>👍 / 👎</th><th /></tr></thead>
         <tbody>
           {students.map((s, i) => (
             <tr key={s.id}>
               <td>{i + 1}</td>
               <td>{s.photo ? <img className="avatar" src={s.photo} alt="" /> : ''}</td>
-              <td>{s.lastName}</td>
-              <td>{s.firstName}</td>
+              <td><a className="link" onClick={() => openStudent(s.id)}>{s.lastName}</a></td>
+              <td><a className="link" onClick={() => openStudent(s.id)}>{s.firstName}</a></td>
               <td>{s.dea ? 'Sí' : ''}</td>
               <td>{notebooks.filter((n) => s.compensatoria?.includes(n.id)).map((n) => n.subject).join(', ')}</td>
               <td>{s.gameUser ?? ''}</td>
-              <td><button onClick={() => setEditing(s)}>Editar</button></td>
+              <td>{counts[s.id] ? `${counts[s.id].pos} / ${counts[s.id].neg}` : ''}</td>
+              <td><button onClick={() => openStudent(s.id)}>Ficha</button> <button onClick={() => setEditing(s)}>Editar</button></td>
             </tr>
           ))}
         </tbody>

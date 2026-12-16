@@ -6,6 +6,7 @@ import type { CalcMode, Doc, Node, Notebook, Student } from '../model/types';
 import { PromptModal } from './Modal';
 import { notify } from './dialogs';
 import { RubricEval } from './Rubrics';
+import { openStudent } from './StudentFile';
 
 type Leaf = { col: Node } | { empty: Node } | { avg: Node };
 interface HeadCell { node: Node; span: number; leaf: boolean; avg?: boolean; rowSpan?: number }
@@ -80,7 +81,7 @@ function useStudents(doc: Doc, groupId: string, sort: SortMode, gradeOf: (s: Stu
 
 function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
   return (
-    <th className="sticky-col name-cell">
+    <th className="sticky-col name-cell clickable" title="Ver ficha del alumno" onClick={() => openStudent(s.id, notebook.id)}>
       {s.photo && <img src={s.photo} alt="" className="avatar" />}
       <span>{fullName(s)}</span>
       {s.dea && <span className="tag" title="DEA">DEA</span>}

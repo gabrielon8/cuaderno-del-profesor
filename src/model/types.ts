@@ -230,7 +230,8 @@ export interface Annotation extends Meta {
   id: string;
   studentId: string;
   date: string; // AAAA-MM-DD
-  kind: 'positivo' | 'negativo' | 'nota';
+  /** positivo/negativo: conducta o trabajo; familia: reunión o contacto con la familia (tutorías); nota: otra cosa. */
+  kind: 'positivo' | 'negativo' | 'familia' | 'nota';
   text: string;
   notebookId?: string;
 }

@@ -16,6 +16,7 @@ import { Modal, PromptModal } from './Modal';
 import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
+import { StudentFileHost } from './StudentFile';
 import { loadDemo } from '../model/demo';
 import { CriteriaGrid, CurriculumBrowser } from './Curriculum';
 import { Diary } from './Diary';
@@ -195,6 +196,7 @@ export function App() {
         <main className="content">{body}</main>
       </div>
 
+      <StudentFileHost />
       <DialogHost />
       {editNode && <NodeEditor key={editNode.id} doc={doc} node={editNode} onClose={() => setEditNode(null)} />}
       {dialog === 'group' && (

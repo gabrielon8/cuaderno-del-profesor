@@ -1,3 +1,4 @@
+import { addAnnotation } from './student';
 import { addNode, addStudents, createGroup, createNotebook, newRubricTemplate, saveRubric, setComment, setGrade, setRubricGrade, updateNode } from './actions';
 import { childrenOf, live } from './grading';
 import { getDoc, transact } from './store';
@@ -92,6 +93,15 @@ export function loadDemo() {
     tx.patch('students', students[2].id, { dea: true });
     tx.patch('students', students[7].id, { compensatoria: [mat] });
   });
+  const day = (n: number) => addDays(new Date().toISOString().slice(0, 10), n);
+  const notes: [number, number, 'positivo' | 'negativo' | 'familia' | 'nota', string, string?][] = [
+    [0, -2, 'positivo', 'Explica muy bien el problema a su compañero.', mat],
+    [0, -9, 'positivo', 'Participa en el speaking sin miedo.', ing],
+    [3, -3, 'negativo', 'No trae los deberes por tercera vez.', mat],
+    [3, -15, 'familia', 'Tutoría con la familia: revisarán la agenda cada día. Volvemos a hablar en enero.'],
+    [7, -20, 'nota', 'Va al refuerzo de compensatoria martes y jueves.'],
+  ];
+  for (const [i, d, kind, text, nb] of notes) addAnnotation({ studentId: students[i].id, date: day(d), kind, text, notebookId: nb });
   demoPlanner(mat, ing);
   return mat;
 }
