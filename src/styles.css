@@ -174,3 +174,56 @@ a.btn { display: inline-flex; align-items: center; padding: 6px 12px; border: 1p
 a.btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
 a.btn.disabled { opacity: .4; pointer-events: none; }
 pre.prompt { white-space: pre-wrap; font-size: 12px; background: #f6f7f9; padding: 8px; border-radius: 6px; max-height: 220px; overflow: auto; }
+
+/* ---------- Currículo ---------- */
+.extra-tab { color: #3b5b7a; }
+.toolbar .seg { margin-bottom: 0; }
+.ce p { margin: 4px 0 8px; }
+.crit-list { margin: 0; padding-left: 18px; }
+.crit-list li { margin: 4px 0; }
+.crit-list li.muted { color: #8a96a3; }
+.ce-pick { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 6px 10px; }
+.ce-pick legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
+.check.crit { align-items: flex-start; }
+.check.crit input { margin-top: 3px; }
+.chip.static { background: var(--blue-l); border: 1px solid #b8cde3; display: inline-flex; align-items: center; }
+.grid td.num { text-align: center; }
+details.card summary { cursor: pointer; font-weight: 600; }
+details.card { margin-top: 10px; }
+
+/* ---------- Planificador ---------- */
+table.planner { border-collapse: collapse; width: 100%; min-width: 760px; table-layout: fixed; }
+.planner th, .planner td { border: 1px solid var(--line); vertical-align: top; }
+.planner thead th { background: var(--blue-l); position: sticky; top: 0; z-index: 1; }
+.planner thead th.today { background: #ffe9a8; }
+.planner .p-time { width: 58px; font-size: 12px; color: #5b6773; text-align: center; padding: 4px; background: #fafbfc; }
+.planner .day-head { border: 0; background: none; width: 100%; font-weight: 600; min-height: 30px; }
+.planner .day-head small { font-weight: normal; color: #5b6773; }
+.planner .p-cell { cursor: pointer; padding: 4px 6px; height: 64px; font-size: 13px; overflow: hidden; }
+.planner .p-cell:hover { outline: 2px solid var(--blue); outline-offset: -2px; }
+.planner .p-cell.done { box-shadow: inset 4px 0 0 #2e7d32; }
+.planner .p-subj { font-weight: 600; font-size: 12px; }
+.planner .p-plan { white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.planner .p-hw { font-size: 12px; color: #6b4b00; }
+.planner .p-diary { font-size: 11px; color: #2e7d32; }
+.planner .p-break td { background: #eef3f8; text-align: center; font-size: 12px; color: #5b6773; }
+.planner .p-off { background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 6px, #e9ebee 6px, #e9ebee 12px); color: #5b6773; text-align: center; font-size: 13px; }
+table.timetable { border-collapse: collapse; }
+.timetable th, .timetable td { border: 1px solid var(--line); padding: 4px; vertical-align: top; }
+.timetable select, .timetable input { width: 100%; min-width: 0; font-size: 13px; }
+.timetable td { min-width: 120px; }
+.timetable .tt-period { min-width: 190px; background: #fafbfc; }
+.timetable .tt-period .row { margin: 2px 0; gap: 4px; }
+.timetable .tt-break { background: #eef3f8; text-align: center; color: #5b6773; }
+.today-card .today-list { list-style: none; padding: 0; margin: 0 0 8px; }
+.today-card .today-list li { padding: 4px 8px; border-radius: 6px; margin: 3px 0; background: #f6f7f9; }
+
+/* ---------- Cuaderno de clase ---------- */
+.diary-entry.today { border-color: #e0b100; box-shadow: 0 0 0 2px #ffe9a8; }
+.diary-entry.future { opacity: .75; }
+.diary-entry .row { margin: 0 0 4px; }
+.diary-entry p { margin: 2px 0; white-space: pre-wrap; }
+.diary-entry p small { color: #5b6773; }
+.diary-entry textarea { width: 100%; resize: vertical; }
+.tag.ok { background: #e7f5e8; border-color: #7cbf80; }
+.crit-grid thead tr:first-child th { height: 42px; }

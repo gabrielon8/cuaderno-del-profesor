@@ -60,6 +60,7 @@ function subLabel(doc: Doc, n: Node): string {
   if (n.kind !== 'column' && n.calc && n.calc !== 'weighted') parts.push(n.calc === 'sum' && n.max ? `suma (máx. ${fmt(n.max)})` : MODE_SHORT[n.calc]);
   if (n.kind === 'column') {
     if (n.type === 'rubric') parts.push(`rúbrica${n.rubricId && doc.rubrics[n.rubricId] ? '' : ' ⚠'}`);
+    if (n.criteria?.length) parts.push(`CE ${n.criteria.join(', ')}`);
     else if (n.type && n.type !== 'number') parts.push(typeLabel(n));
     else if (pm !== 'sum' && n.max && n.max !== 10) parts.push(`/${fmt(n.max)}`);
   }

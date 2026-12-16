@@ -1,5 +1,12 @@
 import { columnsInOrder, courseValue, fmt, gradeId, live, roundGrade, termValue } from './grading';
 import type { Doc, Node, Notebook } from './types';
+import {
+  achievementShort, areaById, competenciaGrades, competenciaOf, criteriaFor, criteriaGrades, curriculumOf, linkedColumns,
+  type Curriculum,
+} from './curriculum';
+import {
+  addDays, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, sessionAt, shortDate, slotAt, type DiaryEntry,
+} from './planner';
 
 export function downloadBlob(blob: Blob, name: string) {
   const a = document.createElement('a');
@@ -105,4 +112,98 @@ export async function exportPdf(doc: Doc, nb: Notebook, termId: string) {
     columnStyles: { 0: { halign: 'left', cellWidth: 45 } },
   });
   downloadBlob(pdf.output('blob'), `${fileBase(doc, nb)}_${termId === 'final' ? 'final' : doc.terms[termId].name.replace(/[^\wáéíóúñ]+/gi, '_')}.pdf`);
+}
+
+// ---------- Currículo, planificador y cuaderno de clase ----------
+
+async function newPdf(orientation: 'landscape' | 'portrait') {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  return { pdf: new jsPDF({ orientation, unit: 'mm', format: 'a4' }), autoTable };
+}
+const HEAD = { fillColor: [31, 78, 121] as [number, number, number] };
+
+/** Notas por competencia específica y criterio (pestaña «Competencias»). */
+export async function exportCriteriaPdf(doc: Doc, nb: Notebook, cur: Curriculum, period: string) {
+  const { area, level } = curriculumOf(doc, nb);
+  const a = areaById(cur, area);
+  if (!a || !level) return;
+  const cols = linkedColumns(doc, nb.id, period);
+  const used = new Set(cols.flatMap((c) => c.criteria ?? []));
+  const crit = criteriaFor(cur, a.id, level).filter((c) => used.has(c.code));
+  const ces = a.competencias.filter((ce) => crit.some((c) => competenciaOf(c.code) === ce.n));
+  const { pdf, autoTable } = await newPdf('landscape');
+  const group = doc.groups[nb.groupId]?.name ?? '';
+  const when = period === 'all' ? 'Todo el curso' : doc.terms[period]?.name ?? '';
+  pdf.setFontSize(13);
+  pdf.text(`${group} · ${nb.subject} · Competencias específicas (${when})`, 12, 12);
+  const head = ['Alumno', ...ces.flatMap((ce) => [...crit.filter((c) => competenciaOf(c.code) === ce.n).map((c) => c.code), `CE ${ce.n}`])];
+  const body = studentsOf(doc, nb).map((s) => {
+    const byCrit = criteriaGrades(doc, cols, s.id);
+    const byCe = competenciaGrades(byCrit);
+    return [`${s.lastName}, ${s.firstName}`, ...ces.flatMap((ce) => [
+      ...crit.filter((c) => competenciaOf(c.code) === ce.n).map((c) => fmt(byCrit.get(c.code) ?? null)),
+      `${fmt(byCe.get(ce.n) ?? null)} ${achievementShort(byCe.get(ce.n))}`.trim(),
+    ])];
+  });
+  autoTable(pdf, {
+    head: [head], body, startY: 17, margin: { left: 10, right: 10 },
+    styles: { fontSize: head.length > 18 ? 6.5 : 8, cellPadding: 1.2, halign: 'center' }, headStyles: HEAD,
+    columnStyles: { 0: { halign: 'left', cellWidth: 45 } },
+  });
+  // Leyenda con los textos.
+  autoTable(pdf, {
+    head: [['Código', `${a.name} · ${level}.º — competencias específicas y criterios evaluados`]],
+    body: ces.flatMap((ce) => [[`CE ${ce.n}`, ce.text], ...crit.filter((c) => competenciaOf(c.code) === ce.n).map((c) => [c.code, c.text])]),
+    styles: { fontSize: 7.5, cellPadding: 1 }, headStyles: HEAD, columnStyles: { 0: { cellWidth: 16, fontStyle: 'bold' } },
+    margin: { left: 10, right: 10 },
+  });
+  pdf.setFontSize(7);
+  pdf.text(cur.source, 10, pdf.internal.pageSize.getHeight() - 6);
+  downloadBlob(pdf.output('blob'), `${fileBase(doc, nb)}_competencias.pdf`);
+}
+
+export const notebookLabel = (doc: Doc, id?: string) => {
+  const nb = id ? doc.notebooks[id] : undefined;
+  return nb && !nb._del ? `${doc.groups[nb.groupId]?.name ?? ''} · ${nb.subject}` : '';
+};
+
+/** Planificación de una semana (lunes a viernes) en horizontal. */
+export async function exportWeekPdf(doc: Doc, monday: string) {
+  const { pdf, autoTable } = await newPdf('landscape');
+  const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
+  pdf.setFontSize(13);
+  pdf.text(`Planificación semanal · ${shortDate(days[0])} – ${shortDate(days[4])}`, 12, 12);
+  const body = periodsOf(doc).map((p) => {
+    if (p.label) return [{ content: `${p.start}–${p.end}  ${p.label}`, colSpan: 6, styles: { fillColor: [238, 243, 248], halign: 'center' } }];
+    return [`${p.start}\n${p.end}`, ...days.map((d, i) => {
+      if (isDayOff(doc, d)) return `No lectivo${doc.days[d]?.note ? `: ${doc.days[d].note}` : ''}`;
+      const nbId = notebookAt(doc, d, p.id);
+      const slot = slotAt(doc, i + 1, p.id);
+      const s = sessionAt(doc, d, p.id);
+      const title = nbId ? notebookLabel(doc, nbId) : slot?.text ?? '';
+      return [title, s?.plan, s?.homework ? `Deberes: ${s.homework}` : ''].filter(Boolean).join('\n');
+    })];
+  });
+  autoTable(pdf, {
+    head: [['', ...days.map((d, i) => `${DAY_NAMES[i]} ${shortDate(d)}`)]], body: body as any, startY: 17,
+    margin: { left: 8, right: 8 }, styles: { fontSize: 8, cellPadding: 1.5, valign: 'top' }, headStyles: HEAD,
+    columnStyles: { 0: { cellWidth: 14, halign: 'center' } },
+  });
+  downloadBlob(pdf.output('blob'), `planificacion_${monday}.pdf`);
+}
+
+/** Cuaderno de clase de una asignatura: sesiones con lo planificado y lo que se hizo. */
+export async function exportDiaryPdf(doc: Doc, nb: Notebook, entries: DiaryEntry[]) {
+  const { pdf, autoTable } = await newPdf('portrait');
+  pdf.setFontSize(13);
+  pdf.text(`${notebookLabel(doc, nb.id)} · Cuaderno de clase`, 12, 12);
+  const body = [...entries].reverse()
+    .filter((e) => e.session && (e.session.plan || e.session.diary || e.session.homework))
+    .map((e) => [`${longDate(e.date)}\n${e.time}`, e.session?.plan ?? '', e.session?.diary ?? '', e.session?.homework ?? '']);
+  autoTable(pdf, {
+    head: [['Sesión', 'Planificado', 'Qué se hizo', 'Deberes']], body, startY: 17,
+    margin: { left: 8, right: 8 }, styles: { fontSize: 8, cellPadding: 1.5, valign: 'top' }, headStyles: HEAD,
+    columnStyles: { 0: { cellWidth: 32 } },
+  });
+  downloadBlob(pdf.output('blob'), `${fileBase(doc, nb)}_cuaderno_de_clase.pdf`);
 }

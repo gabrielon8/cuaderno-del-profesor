@@ -17,7 +17,12 @@ escribe para hacer cambios de golpe.
   "nodes":      { "<id>": { … } },
   "grades":     { "<id>": { … } },
   "attendance": { "<id>": { … } },
-  "rubrics":    { "<id>": { … } }
+  "rubrics":    { "<id>": { … } },
+  "requests":   { "<id>": { … } },
+  "periods":    { "<id>": { … } },
+  "slots":      { "<id>": { … } },
+  "sessions":   { "<id>": { … } },
+  "days":       { "<id>": { … } }
 }
 ```
 
@@ -56,7 +61,10 @@ el `_dev` mayor alfabéticamente). Por eso:
 | `notes?` | Observaciones. |
 
 ### `notebooks`: un cuaderno = grupo + asignatura
-`groupId`, `subject` («Matemáticas»), `order`, `rounding` (`"half-up"`: 4,5 → 5; `"floor"`: trunca).
+`groupId`, `subject` («Matemáticas»), `order`, `rounding` (`"half-up"`: 4,5 → 5; `"floor"`: trunca),
+`area?` (área del currículo: `matematicas`, `lengua-castellana-y-literatura`, `lengua-extranjera`, `ciencias-sociales`,
+`ciencias-de-la-naturaleza`, `educacion-artistica`, `educacion-fisica`, `segunda-lengua-extranjera`, `tecnologia-y-robotica`,
+`educacion-en-valores-civicos-y-eticos`), `level?` (curso 1-6). Si faltan, la app los deduce de la asignatura y del nombre del grupo.
 
 ### `terms`: pestañas
 `notebookId`, `name` («1.º trimestre»), `order`, `weight?` (peso en la nota final del curso; por defecto 1).
@@ -107,6 +115,25 @@ ponderada por `weight`. Los criterios sin elegir no cuentan.
 
 ### `requests`: peticiones a Claude
 `groupId?`, `notebookId?`, `text`, `createdAt` (ISO), `status` (`"pendiente"`, `"hecho"`, `"no se pudo"`), `answer?`.
+
+### Currículo LOMLOE
+Las columnas pueden llevar `criteria?: string[]`, los códigos de los criterios de evaluación que evalúan («2.1»),
+del área y curso del cuaderno. La nota de un criterio es la media (0-10) de las columnas que lo evalúan; la de una
+competencia específica («2»), la media de sus criterios con nota. Los textos están en
+`src/data/curriculo-madrid-primaria.json` (Decreto 61/2022 de la Comunidad de Madrid), no en el archivo de datos.
+
+### `periods`: franjas del horario
+`start` («09:00»), `end`, `label?` (si tiene, p. ej. «Recreo», no es de clase), `order`.
+
+### `slots`: horario semanal
+id = `${day}|${periodId}` (day 1 = lunes … 5 = viernes). `notebookId?` o `text?` («Guardia»).
+
+### `sessions`: planificador y cuaderno de clase
+id = `${date}|${periodId}`; las sesiones fuera del horario usan `periodId = "nb:<notebookId>"`.
+`date`, `periodId`, `notebookId?`, `plan?` (qué toca), `homework?`, `diary?` (qué se hizo), `done?`.
+
+### `days`: días no lectivos
+id = fecha `AAAA-MM-DD`. `note?` («Fiesta local»).
 
 ## Archivos en Google Drive
 

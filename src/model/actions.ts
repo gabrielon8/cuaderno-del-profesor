@@ -1,3 +1,4 @@
+import { guessArea, guessLevel } from './curriculum';
 import { childrenOf, gradeId, live, rubricScore } from './grading';
 import { getDoc, transact, uid, type Tx } from './store';
 import type { AttendanceStatus, ColumnType, Node, Rubric, ScaleOption } from './types';
@@ -53,7 +54,11 @@ export function createNotebook(groupId: string, subject: string, topicsPerTerm =
   const id = uid('nb_');
   const categories = DEFAULT_CATEGORIES[subject] ?? ['Trabajo', 'Exámenes', 'Participación'];
   transact(`Crear cuaderno ${subject}`, (tx) => {
-    tx.put('notebooks', { id, groupId, subject, rounding: 'half-up', order: nextOrder(live(getDoc().notebooks)) });
+    const g = getDoc().groups[groupId];
+    tx.put('notebooks', {
+      id, groupId, subject, rounding: 'half-up', order: nextOrder(live(getDoc().notebooks)),
+      area: guessArea(subject), level: guessLevel(g?.name, g?.course),
+    });
     ['1.º trimestre', '2.º trimestre', '3.º trimestre'].forEach((name, i) => {
       const termId = uid('t_');
       tx.put('terms', { id: termId, notebookId: id, name, order: i });
@@ -68,7 +73,7 @@ export function addNode(
   parentId: string | null,
   kind: Node['kind'],
   name: string,
-  extra: Partial<Pick<Node, 'type' | 'max' | 'options' | 'weight' | 'date' | 'calc' | 'rubricId'>> = {},
+  extra: Partial<Pick<Node, 'type' | 'max' | 'options' | 'weight' | 'date' | 'calc' | 'rubricId' | 'criteria'>> = {},
 ): string {
   const id = uid('n_');
   const siblings = childrenOf(getDoc(), termId, parentId);
@@ -82,7 +87,7 @@ export function addNode(
     tx.put('nodes', {
       id, termId, parentId, kind, name, weight: extra.weight ?? 1, order: nextOrder(siblings),
       ...(kind === 'column'
-        ? { type, max: extra.max ?? 10, options, date: extra.date, rubricId: extra.rubricId }
+        ? { type, max: extra.max ?? 10, options, date: extra.date, rubricId: extra.rubricId, criteria: extra.criteria }
         : { calc: extra.calc ?? 'weighted', ...(extra.max ? { max: extra.max } : {}) }),
     }));
   return id;
@@ -246,6 +251,9 @@ function removeNotebookTx(tx: Tx, id: string) {
     }
     tx.remove('terms', t.id);
   }
+  // Horario y cuaderno de clase de esa asignatura.
+  for (const s of live(doc.slots)) if (s.notebookId === id) tx.remove('slots', s.id);
+  for (const s of live(doc.sessions)) if (s.notebookId === id) tx.remove('sessions', s.id);
   tx.remove('notebooks', id);
 }
 
@@ -253,7 +261,7 @@ export function removeNotebook(id: string) {
   transact('Borrar cuaderno', (tx) => removeNotebookTx(tx, id));
 }
 
-export function updateNotebook(id: string, partial: { subject?: string; rounding?: 'half-up' | 'floor' }) {
+export function updateNotebook(id: string, partial: { subject?: string; rounding?: 'half-up' | 'floor'; area?: string; level?: number }) {
   transact('Editar cuaderno', (tx) => tx.patch('notebooks', id, partial));
 }
 

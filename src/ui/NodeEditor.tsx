@@ -7,6 +7,7 @@ import type { CalcMode, ColumnType, Doc, Node, ScaleOption } from '../model/type
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
 import { RubricAIModal, RubricEditor } from './Rubrics';
+import { CriteriaPicker } from './Curriculum';
 
 const KIND_LABEL = { folder: 'Carpeta', category: 'Categoría', column: 'Columna' };
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
@@ -28,6 +29,8 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [newRubric, setNewRubric] = useState<ReturnType<typeof newRubricTemplate> | null>(null);
   const [aiRubric, setAiRubric] = useState(false);
   const [fill, setFill] = useState('');
+  const [criteria, setCriteria] = useState<string[]>(node.criteria ?? []);
+  const [pickCriteria, setPickCriteria] = useState(false);
 
   const term = doc.terms[node.termId];
   const notebook = doc.notebooks[term.notebookId];
@@ -49,6 +52,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
       patch.max = m > 0 ? m : 10;
       patch.date = date || undefined;
       patch.rubricId = type === 'rubric' ? rubricId : undefined;
+      patch.criteria = criteria.length ? criteria : undefined;
       if (type === 'icon' || type === 'color') patch.options = options;
     } else {
       patch.calc = calc;
@@ -125,6 +129,14 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         <label className="field"><span>Fecha</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
+        <div className="field"><span>Criterios de evaluación (LOMLOE)</span>
+          <div className="row wrap">
+            {criteria.length ? <span className="chips">{criteria.map((c) => <span key={c} className="chip static">{c}</span>)}</span>
+              : <small>Ninguno</small>}
+            <button onClick={() => setPickCriteria(true)}>Elegir criterios…</button>
+          </div>
+          <small>Las notas de esta columna cuentan como evidencia de esos criterios en la pestaña «Competencias».</small>
+        </div>
         {(type === 'number' || type === 'text') && <fieldset className="field">
           <legend>Rellenar las celdas vacías</legend>
           <div className="row">
@@ -165,6 +177,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         <button onClick={() => moveNode(node.id, 1)}>Mover después →</button>
       </div>
       {newRubric && <RubricEditor draft={newRubric} onClose={() => setNewRubric(null)} onSaved={(id) => { setRubricId(id); setType('rubric'); }} />}
+      {pickCriteria && <CriteriaPicker doc={doc} nb={notebook} value={criteria} onChange={setCriteria} onClose={() => setPickCriteria(false)} />}
       {aiRubric && <RubricAIModal subject={notebook.subject} course={courseOf(doc, notebook.groupId)} onClose={() => setAiRubric(false)}
         onSaved={(id) => { setRubricId(id); setType('rubric'); }} />}
     </Modal>

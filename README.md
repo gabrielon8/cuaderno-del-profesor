@@ -25,6 +25,9 @@ npm run build    # genera dist/
 | `src/model/merge.ts` | Fusión entre dispositivos (gana el más reciente, por registro). |
 | `src/model/actions.ts` | Operaciones: crear grupo, cuaderno, columnas, notas, asistencia. |
 | `src/model/importStudents.ts` | Importar alumnos de CSV o Excel. |
+| `src/model/curriculum.ts` | Currículo LOMLOE de Madrid (1.º–6.º) y notas por criterio y competencia. |
+| `src/model/planner.ts` | Horario, planificador semanal, adelantar/retrasar y cuaderno de clase. |
+| `src/data/curriculo-madrid-primaria.json` | Competencias específicas y criterios de evaluación; se regenera con `scripts/build-curriculo.py`. |
 | `src/ui/` | Interfaz (React). |
 
 ## Estado · Fase 1
@@ -50,6 +53,10 @@ Hecho:
 - Sincronización con Google Drive (código hecho y probado con un Drive simulado; falta probarlo con el real): carpeta «Cuaderno del profesor» con `cuaderno.json` y copias diarias (30), cambios de Claude desde «Cuaderno del profesor – Claude». Ver [docs/GOOGLE-CLOUD.md](docs/GOOGLE-CLOUD.md).
 - «✦ Pedir a Claude»: peticiones guardadas en el cuaderno que Claude atiende desde un chat.
 - Funciona sin conexión en el navegador (service worker).
+
+- Currículo LOMLOE de Primaria de la Comunidad de Madrid (Decreto 61/2022), de 1.º a 6.º y en todas las áreas: consulta, vincular criterios a columnas y pestaña «Competencias» con la nota por criterio y por competencia específica (PDF).
+- Planificador semanal: horario configurable, qué toca y deberes por sesión, días no lectivos, retrasar/adelantar la planificación, PDF de la semana.
+- Cuaderno de clase («Diario» en cada asignatura): qué se hizo en cada sesión, faltas del día, sesiones fuera del horario, PDF.
 
 Pendiente en Fase 1:
 - Probar Drive con el ID de cliente real.

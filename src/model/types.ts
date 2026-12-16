@@ -43,6 +43,10 @@ export interface Notebook extends Meta {
   subject: string; // "Matemáticas"
   order: number;
   rounding: RoundingMode;
+  /** Área del currículo LOMLOE (id de src/data/curriculo-madrid-primaria.json). Si falta, se deduce de la asignatura. */
+  area?: string;
+  /** Curso de Primaria (1-6). Si falta, se deduce del nombre del grupo («3.º A» → 3). */
+  level?: number;
 }
 
 export type RoundingMode = 'half-up' | 'floor';
@@ -100,6 +104,8 @@ export interface Node extends Meta {
   options?: ScaleOption[];
   date?: string; // AAAA-MM-DD
   description?: string;
+  /** Columnas: criterios de evaluación que evalúa («1.1», «2.3»…), del área y curso del cuaderno. */
+  criteria?: string[];
 }
 
 /** Nota de un alumno en una columna. id = `${columnId}|${studentId}`. */
@@ -157,6 +163,52 @@ export interface Attendance extends Meta {
   comment?: string;
 }
 
+/** Franja del horario (fila del planificador). */
+export interface Period extends Meta {
+  id: string;
+  start: string; // "09:00"
+  end: string; // "09:45"
+  /** Si tiene etiqueta (p. ej. «Recreo») la franja no es de clase. */
+  label?: string;
+  order: number;
+}
+
+/** Casilla del horario semanal. id = `${day}|${periodId}`, day 1 = lunes … 5 = viernes. */
+export interface Slot extends Meta {
+  id: string;
+  day: number;
+  periodId: string;
+  /** Cuaderno (grupo + asignatura) que toca. */
+  notebookId?: string;
+  /** O un texto libre: «Guardia», «Exclusiva», «Apoyo 2.º B»… */
+  text?: string;
+}
+
+/**
+ * Una sesión concreta (planificador + cuaderno de clase).
+ * id = `${date}|${periodId}`; las sesiones añadidas a mano fuera del horario
+ * usan periodId = `nb:${notebookId}`.
+ */
+export interface Session extends Meta {
+  id: string;
+  date: string; // AAAA-MM-DD
+  periodId: string;
+  notebookId?: string;
+  /** Lo que toca (planificación). */
+  plan?: string;
+  /** Lo que se hizo (diario / cuaderno de clase). */
+  diary?: string;
+  /** Deberes o tareas para casa. */
+  homework?: string;
+  done?: boolean;
+}
+
+/** Día no lectivo. id = fecha AAAA-MM-DD. */
+export interface DayOff extends Meta {
+  id: string;
+  note?: string;
+}
+
 export interface Collections {
   groups: Record<string, Group>;
   students: Record<string, Student>;
@@ -167,11 +219,16 @@ export interface Collections {
   attendance: Record<string, Attendance>;
   rubrics: Record<string, Rubric>;
   requests: Record<string, Request>;
+  periods: Record<string, Period>;
+  slots: Record<string, Slot>;
+  sessions: Record<string, Session>;
+  days: Record<string, DayOff>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
+  'periods', 'slots', 'sessions', 'days',
 ];
 
 export interface Doc extends Collections {
@@ -182,7 +239,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {},
   };
 }
 

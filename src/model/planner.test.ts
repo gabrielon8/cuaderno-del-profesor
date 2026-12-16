@@ -1,0 +1,159 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { addNode, addStudents, createGroup, createNotebook, removeNotebook, setGrade } from './actions';
+import {
+  competenciaGrades, criteriaFor, criteriaGrades, curriculumOf, guessArea, guessLevel, linkedColumns, loadCurriculum,
+} from './curriculum';
+import { live } from './grading';
+import {
+  diaryEntries, occurrences, periodsOf, saveSession, sessionAt, setSlot, shiftPlans, toggleDayOff, weekStart, weekday,
+  createDefaultPeriods, addDays, schoolYear,
+} from './planner';
+import { mergeDocs } from './merge';
+import { __reset, getDoc, undo } from './store';
+
+describe('currículo LOMLOE (Madrid, Primaria)', () => {
+  it('tiene todas las áreas y los seis cursos', async () => {
+    const cur = await loadCurriculum();
+    const ids = cur.areas.map((a) => a.id);
+    for (const a of ['matematicas', 'lengua-castellana-y-literatura', 'lengua-extranjera', 'ciencias-sociales',
+      'ciencias-de-la-naturaleza', 'educacion-artistica', 'educacion-fisica']) {
+      expect(ids).toContain(a);
+      for (let c = 1; c <= 6; c++) expect(criteriaFor(cur, a, c).length).toBeGreaterThan(5);
+    }
+    // Cada criterio pertenece a una competencia que existe y no hay repetidos.
+    for (const a of cur.areas) for (const crit of Object.values(a.courses)) {
+      const codes = crit.map((c) => c.code);
+      expect(new Set(codes).size).toBe(codes.length);
+      for (const c of codes) expect(a.competencias.map((x) => x.n)).toContain(c.split('.')[0]);
+    }
+  });
+
+  it('deduce área y curso', () => {
+    expect(guessArea('Matemáticas')).toBe('matematicas');
+    expect(guessArea('Inglés')).toBe('lengua-extranjera');
+    expect(guessArea('Lengua')).toBe('lengua-castellana-y-literatura');
+    expect(guessArea('Sociales')).toBe('ciencias-sociales');
+    expect(guessArea('Naturales')).toBe('ciencias-de-la-naturaleza');
+    expect(guessArea('Música')).toBe('educacion-artistica');
+    expect(guessArea('Educación Física')).toBe('educacion-fisica');
+    expect(guessArea('Francés')).toBe('segunda-lengua-extranjera');
+    expect(guessLevel('3.º A')).toBe(3);
+    expect(guessLevel('4ºB')).toBe(4);
+    expect(guessLevel('Grupo azul', '6.º Primaria')).toBe(6);
+    expect(guessLevel('Refuerzo')).toBeUndefined();
+  });
+
+  it('nota por criterio y por competencia', () => {
+    __reset();
+    const g = createGroup('3.º A');
+    addStudents(g, [{ firstName: 'Ana', lastName: 'López' }]);
+    const nb = createNotebook(g, 'Matemáticas');
+    const doc0 = getDoc();
+    expect(curriculumOf(doc0, doc0.notebooks[nb])).toEqual({ area: 'matematicas', level: 3 });
+    const term = live(doc0.terms).find((t) => t.notebookId === nb && t.order === 0)!;
+    const ana = live(doc0.students)[0];
+    const a = addNode(term.id, null, 'column', 'Problemas', { criteria: ['2.1', '2.2'] });
+    const b = addNode(term.id, null, 'column', 'Examen', { criteria: ['2.1'], max: 20 });
+    const c = addNode(term.id, null, 'column', 'Sin criterio');
+    setGrade(a, ana.id, 6);
+    setGrade(b, ana.id, 18); // 9 sobre 10
+    setGrade(c, ana.id, 1);
+    const cols = linkedColumns(getDoc(), nb, 'all');
+    expect(cols.map((x) => x.name).sort()).toEqual(['Examen', 'Problemas']);
+    const byCrit = criteriaGrades(getDoc(), cols, ana.id);
+    expect(byCrit.get('2.1')).toBeCloseTo(7.5);
+    expect(byCrit.get('2.2')).toBeCloseTo(6);
+    expect(byCrit.has('1.1')).toBe(false); // sin evidencias: no es un 0
+    expect(competenciaGrades(byCrit).get('2')).toBeCloseTo(6.75);
+  });
+});
+
+describe('planificador y cuaderno de clase', () => {
+  beforeEach(() => __reset());
+
+  function setup() {
+    const g = createGroup('3.º A');
+    const mat = createNotebook(g, 'Matemáticas');
+    const ing = createNotebook(g, 'Inglés');
+    createDefaultPeriods();
+    const [p1, p2] = periodsOf(getDoc());
+    // Matemáticas lunes 1.ª y miércoles 2.ª; Inglés lunes 2.ª.
+    setSlot(1, p1.id, { notebookId: mat });
+    setSlot(3, p2.id, { notebookId: mat });
+    setSlot(1, p2.id, { notebookId: ing });
+    return { g, mat, ing, p1, p2 };
+  }
+
+  it('fechas', () => {
+    expect(weekday('2026-12-14')).toBe(1); // lunes
+    expect(weekStart('2026-12-17')).toBe('2026-12-14');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(schoolYear('2027-03-10')).toEqual({ start: '2026-09-01', end: '2027-06-30' });
+  });
+
+  it('horario por defecto con recreo y sesiones según el horario', () => {
+    const { mat, p1, p2 } = setup();
+    expect(periodsOf(getDoc()).length).toBe(7);
+    expect(periodsOf(getDoc())[3].label).toBe('Recreo');
+    expect(occurrences(getDoc(), mat, '2026-12-14', '2026-12-20')).toEqual([
+      { date: '2026-12-14', periodId: p1.id }, { date: '2026-12-16', periodId: p2.id },
+    ]);
+    toggleDayOff('2026-12-16', 'Fiesta');
+    expect(occurrences(getDoc(), mat, '2026-12-14', '2026-12-20').length).toBe(1);
+  });
+
+  it('retrasar y adelantar mueven lo planificado, no el diario', () => {
+    const { mat, ing, p1, p2 } = setup();
+    // Sesiones de Mates: L14 p1, X16 p2, L21 p1, X23 p2…
+    saveSession('2026-12-14', p1.id, { plan: 'Sumas', diary: 'Hicimos sumas' });
+    saveSession('2026-12-16', p2.id, { plan: 'Restas', homework: 'Ficha 3' });
+    saveSession('2026-12-21', p1.id, { plan: 'Problemas' });
+    saveSession('2026-12-14', p2.id, { plan: 'Inglés: colours' });
+
+    expect(shiftPlans(mat, '2026-12-14', p1.id, 1)).toBe(4);
+    const d = getDoc();
+    expect(sessionAt(d, '2026-12-14', p1.id)?.plan).toBeUndefined();
+    expect(sessionAt(d, '2026-12-14', p1.id)?.diary).toBe('Hicimos sumas');
+    expect(sessionAt(d, '2026-12-16', p2.id)?.plan).toBe('Sumas');
+    expect(sessionAt(d, '2026-12-16', p2.id)?.homework).toBeUndefined();
+    expect(sessionAt(d, '2026-12-21', p1.id)?.plan).toBe('Restas');
+    expect(sessionAt(d, '2026-12-21', p1.id)?.homework).toBe('Ficha 3');
+    expect(sessionAt(d, '2026-12-23', p2.id)?.plan).toBe('Problemas');
+    expect(sessionAt(d, '2026-12-23', p2.id)?.notebookId).toBe(mat);
+    // Inglés no se toca.
+    expect(sessionAt(d, '2026-12-14', p2.id)?.plan).toBe('Inglés: colours');
+    expect(sessionAt(d, '2026-12-14', p2.id)?.notebookId).toBe(ing);
+
+    // Adelantar desde el miércoles 16 lo deja como estaba (salvo el lunes 14, que queda libre).
+    shiftPlans(mat, '2026-12-16', p2.id, -1);
+    expect(sessionAt(getDoc(), '2026-12-16', p2.id)?.plan).toBe('Restas');
+    expect(sessionAt(getDoc(), '2026-12-21', p1.id)?.plan).toBe('Problemas');
+    expect(sessionAt(getDoc(), '2026-12-23', p2.id)?.plan).toBeUndefined();
+
+    undo(); undo();
+    expect(sessionAt(getDoc(), '2026-12-14', p1.id)?.plan).toBe('Sumas');
+  });
+
+  it('el cuaderno de clase lista las sesiones y se fusiona entre dispositivos', () => {
+    const { mat, p1 } = setup();
+    saveSession('2026-12-14', p1.id, { diary: 'Repaso' });
+    const entries = diaryEntries(getDoc(), mat, '2026-12-16');
+    expect(entries[0].date).toBe('2026-12-16');
+    expect(entries.find((e) => e.date === '2026-12-14')?.session?.diary).toBe('Repaso');
+    expect(entries.at(-1)!.date >= '2026-09-01').toBe(true);
+
+    const merged = mergeDocs(getDoc(), { ...getDoc(), sessions: {} } as any);
+    expect(Object.keys(merged.sessions).length).toBe(1);
+  });
+
+  it('borrar un cuaderno quita su horario y sus sesiones', () => {
+    const { mat, p1 } = setup();
+    saveSession('2026-12-14', p1.id, { diary: 'Repaso' });
+    removeNotebook(mat);
+    expect(live(getDoc().slots).some((s) => s.notebookId === mat)).toBe(false);
+    expect(live(getDoc().sessions).length).toBe(0);
+    undo();
+    expect(sessionAt(getDoc(), '2026-12-14', p1.id)?.diary).toBe('Repaso');
+  });
+});

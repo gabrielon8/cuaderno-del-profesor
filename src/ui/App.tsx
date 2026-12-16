@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
 import { live } from '../model/grading';
 import { localBackup, redo, undo, useStore } from '../model/store';
-import type { Node } from '../model/types';
+import type { Doc, Node } from '../model/types';
 import { Attendance } from './Attendance';
 import { Backups } from './Backups';
 import { FinalGrid, Grid } from './Grid';
@@ -17,12 +17,20 @@ import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
 import { loadDemo } from '../model/demo';
+import { CriteriaGrid, CurriculumBrowser } from './Curriculum';
+import { Diary } from './Diary';
+import { Planner, notebookColor } from './Planner';
+import { notebookAt, periodsOf, sessionAt } from '../model/planner';
+import { notebookLabel } from '../model/export';
+import { today } from './Attendance';
 
 type View =
   | { k: 'home' }
   | { k: 'backups' }
   | { k: 'rubrics' }
-  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' }
+  | { k: 'planner' }
+  | { k: 'curriculum' }
+  | { k: 'group'; groupId: string; tab: 'students' | 'attendance'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
 
 const loadView = (): View => {
@@ -65,7 +73,13 @@ export function App() {
     const nb = doc.notebooks[v.notebookId];
     const g = doc.groups[nb.groupId];
     const terms = live(doc.terms).filter((t) => t.notebookId === nb.id).sort((a, b) => a.order - b.order);
-    const termId = v.termId === 'final' ? 'final' : v.termId && doc.terms[v.termId] && !doc.terms[v.termId]._del ? v.termId : terms[0]?.id;
+    const special = v.termId === 'final' || v.termId === 'criterios' || v.termId === 'diario';
+    const termId = special ? v.termId : v.termId && doc.terms[v.termId] && !doc.terms[v.termId]._del ? v.termId : terms[0]?.id;
+    const isTerm = !!termId && !special;
+    const nav = {
+      onOpenNotebook: (id: string) => setView({ k: 'notebook', notebookId: id }),
+      onAttendance: (groupId: string, date: string) => setView({ k: 'group', groupId, tab: 'attendance', date }),
+    };
     title = `${g?.name ?? ''} · ${nb.subject}`;
     body = (
       <>
@@ -74,15 +88,19 @@ export function App() {
             <button key={t.id} className={t.id === termId ? 'tab on' : 'tab'} onClick={() => setView({ ...v, termId: t.id })}>{t.name}</button>
           ))}
           <button className={termId === 'final' ? 'tab on final-tab' : 'tab final-tab'} onClick={() => setView({ ...v, termId: 'final' })}>Final</button>
+          <button className={termId === 'criterios' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'criterios' })}>Competencias</button>
+          <button className={termId === 'diario' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'diario' })}>Diario</button>
           <span className="spacer" />
-          {termId && termId !== 'final' && <button className="primary" onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
-          {termId && <button onClick={() => setDialog({ exportFor: nb.id, termId })}>Exportar</button>}
+          {isTerm && <button className="primary" onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
+          {(isTerm || termId === 'final') && <button onClick={() => setDialog({ exportFor: nb.id, termId: termId! })}>Exportar</button>}
           <button title="Ajustes del cuaderno" onClick={() => setDialog({ nbSettings: nb.id })}>⚙ Ajustes</button>
           <button className="ask" onClick={() => setDialog({ requests: { notebookId: nb.id } })}>✦ Pedir a Claude</button>
         </div>
         {termId === 'final' ? <FinalGrid doc={doc} notebook={nb} />
+          : termId === 'criterios' ? <CriteriaGrid doc={doc} nb={nb} />
+          : termId === 'diario' ? <Diary doc={doc} nb={nb} onOpenPlanner={() => setView({ k: 'planner' })} {...nav} />
           : termId && <Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} />}
-        {termId !== 'final' && <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>}
+        {isTerm && <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>}
       </>
     );
   } else if (v.k === 'group') {
@@ -97,9 +115,16 @@ export function App() {
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
           <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
-        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : <Attendance doc={doc} groupId={g.id} />}
+        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
       </>
     );
+  } else if (v.k === 'planner') {
+    title = 'Planificador';
+    body = <Planner doc={doc} onOpenNotebook={(id) => setView({ k: 'notebook', notebookId: id })}
+      onAttendance={(groupId, date) => setView({ k: 'group', groupId, tab: 'attendance', date })} />;
+  } else if (v.k === 'curriculum') {
+    title = 'Currículo LOMLOE · Primaria (Madrid)';
+    body = <CurriculumBrowser />;
   } else if (v.k === 'rubrics') {
     title = 'Rúbricas';
     body = <RubricLibrary doc={doc} />;
@@ -109,6 +134,7 @@ export function App() {
   } else {
     body = (
       <div className="panel">
+        <TodayCard doc={doc} onOpen={() => setView({ k: 'planner' })} />
         <h2>Mis grupos</h2>
         {!groups.length && <p>Empieza creando un grupo (p. ej. «3.º A»), añade sus alumnos y crea un cuaderno por asignatura.</p>}
         {groups.map((g) => (
@@ -157,7 +183,9 @@ export function App() {
             </div>
           ))}
           <hr />
+          <button className={v.k === 'planner' ? 'on' : ''} onClick={() => setView({ k: 'planner' })}>🗓 Planificador</button>
           <button className={v.k === 'rubrics' ? 'on' : ''} onClick={() => setView({ k: 'rubrics' })}>▦ Rúbricas</button>
+          <button className={v.k === 'curriculum' ? 'on' : ''} onClick={() => setView({ k: 'curriculum' })}>📚 Currículo</button>
           <button className={v.k === 'backups' ? 'on' : ''} onClick={() => setView({ k: 'backups' })}>💾 Copias y datos</button>
         </nav>
         <main className="content">{body}</main>
@@ -238,3 +266,26 @@ function AddTop({ termId, onClose }: { termId: string; onClose: () => void }) {
   );
 }
 
+
+/** Inicio: las clases de hoy según el horario. */
+function TodayCard({ doc, onOpen }: { doc: Doc; onOpen: () => void }) {
+  const t = today();
+  const periods = periodsOf(doc).filter((p) => !p.label);
+  if (!periods.length) return null;
+  const items = periods.map((p) => ({ p, nb: notebookAt(doc, t, p.id), s: sessionAt(doc, t, p.id) })).filter((x) => x.nb || x.s?.plan);
+  return (
+    <div className="card today-card">
+      <h3>Hoy <small>{new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</small></h3>
+      {!items.length ? <p className="hint">No tienes clases hoy en el horario.</p> : (
+        <ul className="today-list">
+          {items.map(({ p, nb, s }) => (
+            <li key={p.id} style={{ background: notebookColor(doc, nb) }}>
+              <b>{p.start}</b> {notebookLabel(doc, nb)}{s?.plan ? <> — {s.plan}</> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button onClick={onOpen}>Abrir planificador</button>
+    </div>
+  );
+}

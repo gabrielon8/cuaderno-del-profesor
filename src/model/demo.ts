@@ -1,6 +1,7 @@
 import { addNode, addStudents, createGroup, createNotebook, newRubricTemplate, saveRubric, setComment, setGrade, setRubricGrade, updateNode } from './actions';
 import { childrenOf, live } from './grading';
 import { getDoc, transact } from './store';
+import { addDays, createDefaultPeriods, periodsOf, saveSession, setSlot, weekStart } from './planner';
 
 // Datos de ejemplo inventados, para ver la app con contenido.
 const NAMES = [
@@ -49,21 +50,22 @@ export function loadDemo() {
     transact('Pesos de ejemplo', (tx) => {
       for (const c of cats) tx.patch('nodes', c.id, { weight: c.name === 'Exámenes' ? 50 : c.name === 'Participación' ? 10 : 20 });
     });
-    const exam = addNode(term.id, byName('Exámenes'), 'column', 'Examen unidad 1');
-    const f1 = addNode(term.id, byName('Trabajo'), 'column', 'Ficha 1');
-    const f2 = addNode(term.id, byName('Trabajo'), 'column', 'Ficha 2');
+    const isMat = nb === mat;
+    const exam = addNode(term.id, byName('Exámenes'), 'column', 'Examen unidad 1', { criteria: isMat ? ['2.1', '2.2'] : ['1.1', '2.2'] });
+    const f1 = addNode(term.id, byName('Trabajo'), 'column', 'Ficha 1', { criteria: isMat ? ['1.1', '1.2'] : ['1.2'] });
+    const f2 = addNode(term.id, byName('Trabajo'), 'column', 'Ficha 2', { criteria: isMat ? ['5.2'] : ['2.2'] });
     let ex: string;
     if (extra === 'Speaking') {
-      ex = addNode(term.id, byName(extra), 'column', 'Speaking: verb to be', { type: 'rubric', rubricId: speaking.id });
+      ex = addNode(term.id, byName(extra), 'column', 'Speaking: verb to be', { type: 'rubric', rubricId: speaking.id, criteria: ['2.1', '2.3'] });
     } else {
       // Cálculo mental como suma de puntos (máx. 10).
       updateNode(byName(extra), { calc: 'sum', max: 10 });
-      ex = addNode(term.id, byName(extra), 'column', 'Tablas 2-5', { max: 4 });
-      addNode(term.id, byName(extra), 'column', 'Sumas', { max: 3 });
-      addNode(term.id, byName(extra), 'column', 'Restas', { max: 3 });
+      ex = addNode(term.id, byName(extra), 'column', 'Tablas 2-5', { max: 4, criteria: ['2.2'] });
+      addNode(term.id, byName(extra), 'column', 'Sumas', { max: 3, criteria: ['2.2'] });
+      addNode(term.id, byName(extra), 'column', 'Restas', { max: 3, criteria: ['2.2'] });
     }
     const pts = extra === 'Speaking' ? [] : childrenOf(getDoc(), term.id, byName(extra));
-    const part = addNode(term.id, byName('Participación'), 'column', 'Actitud', { type: 'icon' });
+    const part = addNode(term.id, byName('Participación'), 'column', 'Actitud', { type: 'icon', criteria: isMat ? ['7.2', '8.1'] : ['5.3'] });
     const icons = ['😀', '🙂', '😐', '🙂', '😀'];
     students.forEach((s, i) => {
       if (i !== 3) setGrade(exam, s.id, r(i, 1));
@@ -84,5 +86,33 @@ export function loadDemo() {
     tx.patch('students', students[2].id, { dea: true });
     tx.patch('students', students[7].id, { compensatoria: [mat] });
   });
+  demoPlanner(mat, ing);
   return mat;
+}
+
+/** Horario de ejemplo (si no hay ninguno) y planificación de esta semana. */
+function demoPlanner(mat: string, ing: string) {
+  if (!periodsOf(getDoc()).length) createDefaultPeriods();
+  const ps = periodsOf(getDoc()).filter((p) => !p.label);
+  // Matemáticas 1.ª hora de lunes a viernes; Inglés 2.ª el lunes y miércoles y 5.ª el viernes.
+  const tt: [number, number, string | { text: string }][] = [
+    [1, 0, mat], [2, 0, mat], [3, 0, mat], [4, 0, mat], [5, 0, mat],
+    [1, 1, ing], [3, 1, ing], [5, 4, ing], [2, 2, { text: 'Apoyo 2.º B' }], [4, 5, { text: 'Guardia' }],
+  ];
+  for (const [day, pi, v] of tt) if (ps[pi]) setSlot(day, ps[pi].id, typeof v === 'string' ? { notebookId: v } : v);
+  const mon = weekStart(new Date().toISOString().slice(0, 10));
+  const plans: [number, number, string, string?, string?][] = [
+    [-7, 0, 'Unidad 3: repaso de la suma con llevadas.', 'Ficha 8', 'Bien en general. Tres alumnos siguen fallando la llevada.'],
+    [-6, 0, 'Resta con llevadas: explicación con material manipulativo.', undefined, 'Nos dio tiempo a la mitad; seguimos mañana.'],
+    [0, 0, 'Unidad 4: las tablas del 6 y el 7. Pág. 52-53.', 'Ficha 12'],
+    [1, 0, 'Problemas de multiplicar (pág. 54).'],
+    [2, 0, 'Cálculo mental + juego de tablas por parejas.'],
+    [3, 0, 'Repaso de la unidad 4.', 'Estudiar tablas 6 y 7'],
+    [4, 0, 'Control de tablas.'],
+    [0, 1, 'Unit 3: colours and clothes. Song + flashcards.', undefined, 'Les encantó la canción.'],
+    [2, 1, 'Speaking por parejas: What are you wearing?'],
+  ];
+  for (const [d, pi, plan, homework, diary] of plans) {
+    if (ps[pi]) saveSession(addDays(mon, d), ps[pi].id, { plan, homework, diary, done: d < 0 || undefined }, 'Planificación de ejemplo');
+  }
 }

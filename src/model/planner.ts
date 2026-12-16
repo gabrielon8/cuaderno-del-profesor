@@ -1,0 +1,194 @@
+// Planificador semanal y cuaderno de clase (diario de sesiones).
+import { live } from './grading';
+import { getDoc, transact } from './store';
+import type { Doc, Period, Session } from './types';
+
+export const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+
+// ---------- Fechas (AAAA-MM-DD, sin husos horarios) ----------
+
+const toDate = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)); };
+const fromDate = (d: Date) => d.toISOString().slice(0, 10);
+export const addDays = (d: string, n: number) => { const x = toDate(d); x.setUTCDate(x.getUTCDate() + n); return fromDate(x); };
+/** 1 = lunes … 7 = domingo */
+export const weekday = (d: string) => ((toDate(d).getUTCDay() + 6) % 7) + 1;
+export const weekStart = (d: string) => addDays(d, 1 - weekday(d));
+export const shortDate = (d: string) => toDate(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+export const longDate = (d: string) =>
+  toDate(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+/** Curso escolar que contiene la fecha: del 1 de septiembre al 30 de junio. */
+export function schoolYear(d: string): { start: string; end: string } {
+  const [y, m] = d.split('-').map(Number);
+  const y0 = m >= 9 ? y : y - 1;
+  return { start: `${y0}-09-01`, end: `${y0 + 1}-06-30` };
+}
+
+// ---------- Lectura ----------
+
+export const periodsOf = (doc: Doc): Period[] => live(doc.periods).sort((a, b) => a.order - b.order);
+export const slotId = (day: number, periodId: string) => `${day}|${periodId}`;
+export const sessionId = (date: string, periodId: string) => `${date}|${periodId}`;
+export const manualPeriod = (notebookId: string) => `nb:${notebookId}`;
+
+const alive = <T extends { _del?: true }>(r: T | undefined) => (r && !r._del ? r : undefined);
+export const slotAt = (doc: Doc, day: number, periodId: string) => alive(doc.slots[slotId(day, periodId)]);
+export const sessionAt = (doc: Doc, date: string, periodId: string) => alive(doc.sessions[sessionId(date, periodId)]);
+export const isDayOff = (doc: Doc, date: string) => !!alive(doc.days[date]);
+
+/** Cuaderno que se da en esa fecha y franja: el de la sesión si lo tiene, si no el del horario. */
+export function notebookAt(doc: Doc, date: string, periodId: string): string | undefined {
+  const s = sessionAt(doc, date, periodId);
+  if (s?.notebookId) return s.notebookId;
+  const wd = weekday(date);
+  return wd <= 5 && !isDayOff(doc, date) ? slotAt(doc, wd, periodId)?.notebookId : undefined;
+}
+
+export interface Occurrence { date: string; periodId: string }
+
+/** Sesiones de un cuaderno según el horario, entre dos fechas (incluidas), sin días no lectivos. */
+export function occurrences(doc: Doc, notebookId: string, from: string, to: string): Occurrence[] {
+  const periods = periodsOf(doc).filter((p) => !p.label);
+  const out: Occurrence[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (weekday(d) > 5 || isDayOff(doc, d)) continue;
+    for (const p of periods) if (notebookAt(doc, d, p.id) === notebookId) out.push({ date: d, periodId: p.id });
+  }
+  return out;
+}
+
+export interface DiaryEntry { date: string; periodId: string; time: string; session?: Session }
+
+/**
+ * Sesiones de un cuaderno para el cuaderno de clase: las del horario desde el
+ * inicio de curso hasta `to`, más las que se añadieron a mano. De la más reciente a la más antigua.
+ */
+export function diaryEntries(doc: Doc, notebookId: string, to: string): DiaryEntry[] {
+  const { start } = schoolYear(to);
+  const periods = new Map(periodsOf(doc).map((p) => [p.id, p]));
+  const map = new Map<string, DiaryEntry>();
+  for (const o of occurrences(doc, notebookId, start, to)) {
+    const p = periods.get(o.periodId)!;
+    map.set(sessionId(o.date, o.periodId), { ...o, time: `${p.start}–${p.end}` });
+  }
+  for (const s of live(doc.sessions)) {
+    if (s.notebookId !== notebookId) continue;
+    const p = periods.get(s.periodId);
+    map.set(s.id, { date: s.date, periodId: s.periodId, time: p ? `${p.start}–${p.end}` : '', session: s });
+  }
+  for (const e of map.values()) e.session ??= sessionAt(doc, e.date, e.periodId);
+  const order = (e: DiaryEntry) => `${e.date} ${periods.get(e.periodId)?.start ?? '99'}`;
+  return [...map.values()].sort((a, b) => order(b).localeCompare(order(a)));
+}
+
+// ---------- Horario ----------
+
+const DEFAULT_PERIODS: [string, string, string?][] = [
+  ['09:00', '09:45'], ['09:45', '10:30'], ['10:30', '11:15'], ['11:15', '11:45', 'Recreo'],
+  ['11:45', '12:30'], ['12:30', '13:15'], ['13:15', '14:00'],
+];
+
+let pc = 0;
+const pid = () => `p_${Date.now().toString(36)}${(pc++).toString(36)}`;
+
+/** Horario típico de Primaria (9:00–14:00 con recreo). */
+export function createDefaultPeriods() {
+  transact('Crear horario', (tx) => {
+    DEFAULT_PERIODS.forEach(([start, end, label], i) => tx.put('periods', { id: pid(), start, end, label, order: i }));
+  });
+}
+
+export function addPeriod() {
+  const ps = periodsOf(getDoc());
+  const last = ps.at(-1);
+  const start = last?.end ?? '09:00';
+  const [h, m] = start.split(':').map(Number);
+  const t = h * 60 + m + 45;
+  const end = `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  transact('Añadir franja', (tx) => tx.put('periods', { id: pid(), start, end, order: (last?.order ?? -1) + 1 }));
+}
+
+export function updatePeriod(id: string, partial: Partial<Pick<Period, 'start' | 'end' | 'label'>>) {
+  transact('Editar franja', (tx) => tx.patch('periods', id, partial));
+}
+
+export function removePeriod(id: string) {
+  const doc = getDoc();
+  transact('Borrar franja', (tx) => {
+    for (const s of live(doc.slots)) if (s.periodId === id) tx.remove('slots', s.id);
+    tx.remove('periods', id);
+  });
+}
+
+/** Qué se da en una casilla del horario (vacío = nada). */
+export function setSlot(day: number, periodId: string, value: { notebookId?: string; text?: string } | null) {
+  const id = slotId(day, periodId);
+  transact('Cambiar horario', (tx) => {
+    if (!value || (!value.notebookId && !value.text?.trim())) tx.remove('slots', id);
+    else tx.put('slots', { id, day, periodId, notebookId: value.notebookId, text: value.notebookId ? undefined : value.text?.trim() });
+  });
+}
+
+// ---------- Sesiones ----------
+
+type SessionData = Partial<Pick<Session, 'plan' | 'diary' | 'homework' | 'done' | 'notebookId'>>;
+
+const clean = (v: SessionData): SessionData =>
+  Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' && !x.trim() ? undefined : x])) as SessionData;
+
+export function saveSession(date: string, periodId: string, data: SessionData, label = 'Editar sesión') {
+  const doc = getDoc();
+  const id = sessionId(date, periodId);
+  const cur = sessionAt(doc, date, periodId);
+  transact(label, (tx) => {
+    if (cur) tx.patch('sessions', id, clean(data));
+    else tx.put('sessions', { id, date, periodId, notebookId: notebookAt(doc, date, periodId), ...clean(data) });
+  });
+}
+
+/** Añade al cuaderno de clase una sesión fuera del horario. */
+export function addManualSession(notebookId: string, date: string) {
+  const periodId = manualPeriod(notebookId);
+  if (sessionAt(getDoc(), date, periodId)) return;
+  transact('Añadir sesión', (tx) => tx.put('sessions', { id: sessionId(date, periodId), date, periodId, notebookId }));
+}
+
+export function toggleDayOff(date: string, note?: string) {
+  transact(isDayOff(getDoc(), date) ? 'Día lectivo' : 'Día no lectivo', (tx) => {
+    if (tx.get('days', date)) tx.remove('days', date);
+    else tx.put('days', { id: date, note: note?.trim() || undefined });
+  });
+}
+
+/**
+ * Mueve la planificación (lo que toca y los deberes) de un cuaderno desde una
+ * sesión en adelante: dir = 1 la retrasa una sesión (la de hoy queda libre),
+ * dir = -1 la adelanta (lo de la sesión siguiente pasa a esta y lo de esta se pierde).
+ * El diario (lo que se hizo) no se mueve. Devuelve cuántas sesiones cambian.
+ */
+export function shiftPlans(notebookId: string, date: string, periodId: string, dir: 1 | -1): number {
+  const doc = getDoc();
+  const order = new Map(periodsOf(doc).map((p) => [p.id, p.order]));
+  const occ = occurrences(doc, notebookId, date, addDays(schoolYear(date).end, 366))
+    .filter((o) => o.date > date || (order.get(o.periodId) ?? 0) >= (order.get(periodId) ?? 0));
+  if (!occ.length) return 0;
+  const cur = occ.map((o) => { const s = sessionAt(doc, o.date, o.periodId); return { plan: s?.plan, homework: s?.homework }; });
+  const last = cur.reduce((i, c, k) => (c.plan || c.homework ? k : i), -1);
+  if (last < 0) return 0;
+  const n = Math.min(occ.length, last + 2);
+  const next = dir === 1
+    ? [{ plan: undefined, homework: undefined }, ...cur.slice(0, n - 1)]
+    : [...cur.slice(1, n), { plan: undefined, homework: undefined }];
+  let changed = 0;
+  transact(dir === 1 ? 'Retrasar planificación' : 'Adelantar planificación', (tx) => {
+    for (let k = 0; k < n; k++) {
+      const a = cur[k], b = next[k];
+      if (a.plan === b.plan && a.homework === b.homework) continue;
+      changed++;
+      const id = sessionId(occ[k].date, occ[k].periodId);
+      if (tx.get('sessions', id)) tx.patch('sessions', id, { plan: b.plan, homework: b.homework });
+      else tx.put('sessions', { id, date: occ[k].date, periodId: occ[k].periodId, notebookId, plan: b.plan, homework: b.homework });
+    }
+  });
+  return changed;
+}

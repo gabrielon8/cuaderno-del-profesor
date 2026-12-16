@@ -1,0 +1,243 @@
+import { useState } from 'react';
+import { live } from '../model/grading';
+import { exportWeekPdf, notebookLabel } from '../model/export';
+import {
+  addDays, addPeriod, createDefaultPeriods, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, removePeriod,
+  saveSession, sessionAt, setSlot, shiftPlans, shortDate, slotAt, toggleDayOff, updatePeriod, weekStart,
+} from '../model/planner';
+import type { Doc } from '../model/types';
+import { today } from './Attendance';
+import { ask, notify } from './dialogs';
+import { Modal, PromptModal } from './Modal';
+
+const PALETTE = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#ede9fe', '#ffedd5', '#cffafe', '#e0e7ff', '#f1f5d8', '#fde2e2'];
+
+/** Color fijo de cada cuaderno (por su posición). */
+export function notebookColor(doc: Doc, id?: string): string | undefined {
+  if (!id) return undefined;
+  const all = live(doc.notebooks).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  const i = all.findIndex((n) => n.id === id);
+  return i < 0 ? undefined : PALETTE[i % PALETTE.length];
+}
+
+export function allNotebooks(doc: Doc) {
+  return live(doc.notebooks)
+    .map((nb) => ({ id: nb.id, label: `${nb.subject} · ${doc.groups[nb.groupId]?.name ?? ''}`, order: `${doc.groups[nb.groupId]?.order ?? 0}-${nb.order}` }))
+    .sort((a, b) => a.order.localeCompare(b.order));
+}
+
+interface Nav { onOpenNotebook: (id: string) => void; onAttendance: (groupId: string, date: string) => void }
+
+/** Planificador semanal: horario de lunes a viernes con lo que toca en cada sesión. */
+export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
+  const [monday, setMonday] = useState(() => weekStart(today()));
+  const [editTimetable, setEditTimetable] = useState(false);
+  const [open, setOpen] = useState<{ date: string; periodId: string } | null>(null);
+  const [offFor, setOffFor] = useState<string | null>(null);
+  const periods = periodsOf(doc);
+  const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
+  const t = today();
+
+  if (!periods.length) {
+    return (
+      <div className="panel">
+        <div className="card">
+          <h3>Tu horario</h3>
+          <p>Para planificar, primero crea el horario: las franjas del día y qué asignatura das en cada una.</p>
+          <div className="row wrap">
+            <button className="primary" onClick={() => { createDefaultPeriods(); setEditTimetable(true); }}>Crear horario típico (9:00–14:00)</button>
+          </div>
+          <p className="hint">Se crean 6 sesiones de 45 minutos con recreo de 11:15 a 11:45. Luego puedes cambiar horas, añadir o quitar franjas.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="toolbar">
+        <button onClick={() => setMonday(addDays(monday, -7))} aria-label="Semana anterior">◀</button>
+        <b>{shortDate(days[0])} – {shortDate(days[4])}</b>
+        <button onClick={() => setMonday(addDays(monday, 7))} aria-label="Semana siguiente">▶</button>
+        <button onClick={() => setMonday(weekStart(t))} disabled={monday === weekStart(t)}>Hoy</button>
+        <input type="date" aria-label="Ir a la fecha" onChange={(e) => e.target.value && setMonday(weekStart(e.target.value))} />
+        <span className="spacer" />
+        <button onClick={() => setEditTimetable(true)}>🕘 Horario</button>
+        <button onClick={() => exportWeekPdf(doc, monday).catch((e) => notify('No se pudo exportar: ' + (e as Error).message))}>PDF de la semana</button>
+      </div>
+      <div className="grid-wrap">
+        <table className="planner">
+          <thead>
+            <tr>
+              <th className="p-time" />
+              {days.map((d, i) => (
+                <th key={d} className={d === t ? 'today' : ''}>
+                  <button className="day-head" title="Marcar o desmarcar como no lectivo" onClick={() =>
+                    isDayOff(doc, d) ? ask(`¿Volver a hacer lectivo el ${longDate(d)}?`).then((ok) => ok && toggleDayOff(d)) : setOffFor(d)}>
+                    {DAY_NAMES[i]} <small>{shortDate(d)}</small>
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map((p) => p.label ? (
+              <tr key={p.id} className="p-break"><td className="p-time">{p.start}<br />{p.end}</td><td colSpan={5}>{p.label}</td></tr>
+            ) : (
+              <tr key={p.id}>
+                <td className="p-time">{p.start}<br />{p.end}</td>
+                {days.map((d, i) => {
+                  if (isDayOff(doc, d)) {
+                    const first = p === periods.find((x) => !x.label);
+                    return <td key={d} className="p-off">{first && <>No lectivo{doc.days[d]?.note ? <><br /><small>{doc.days[d].note}</small></> : null}</>}</td>;
+                  }
+                  const nbId = notebookAt(doc, d, p.id);
+                  const slot = slotAt(doc, i + 1, p.id);
+                  const s = sessionAt(doc, d, p.id);
+                  const label = nbId ? notebookLabel(doc, nbId) : slot?.text;
+                  return (
+                    <td key={d} className={`p-cell${s?.done ? ' done' : ''}`} style={{ background: notebookColor(doc, nbId) }}
+                      onClick={() => setOpen({ date: d, periodId: p.id })}>
+                      {label && <div className="p-subj">{label}</div>}
+                      {s?.plan && <div className="p-plan">{s.plan}</div>}
+                      {s?.homework && <div className="p-hw">📝 {s.homework}</div>}
+                      {s?.diary && <div className="p-diary" title={s.diary}>✓ Diario</div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">Toca una sesión para planificarla o escribir lo que se hizo. Toca el nombre de un día para marcarlo como no lectivo (festivo, excursión…).</p>
+
+      {editTimetable && <TimetableEditor doc={doc} onClose={() => setEditTimetable(false)} />}
+      {open && <SessionEditor doc={doc} {...open} {...nav} onClose={() => setOpen(null)} />}
+      {offFor && <PromptModal title={`No lectivo · ${longDate(offFor)}`} label="Motivo (opcional)" initial=""
+        onOk={(note) => toggleDayOff(offFor, note)} onClose={() => setOffFor(null)} />}
+    </>
+  );
+}
+
+/** Editar las franjas del horario y qué se da en cada casilla. */
+export function TimetableEditor({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const periods = periodsOf(doc);
+  const nbs = allNotebooks(doc);
+  const [textFor, setTextFor] = useState<Set<string>>(new Set());
+  return (
+    <Modal wide title="Horario semanal" onClose={onClose} actions={<button className="primary" onClick={onClose}>Hecho</button>}>
+      <div className="grid-wrap">
+        <table className="timetable">
+          <thead><tr><th>Franja</th>{DAY_NAMES.map((d) => <th key={d}>{d}</th>)}</tr></thead>
+          <tbody>
+            {periods.map((p) => (
+              <tr key={p.id}>
+                <td className="tt-period">
+                  <div className="row">
+                    <input type="time" value={p.start} aria-label="Empieza" onChange={(e) => e.target.value && updatePeriod(p.id, { start: e.target.value })} />
+                    <input type="time" value={p.end} aria-label="Acaba" onChange={(e) => e.target.value && updatePeriod(p.id, { end: e.target.value })} />
+                  </div>
+                  <div className="row">
+                    <input placeholder="Clase (o «Recreo»)" defaultValue={p.label ?? ''} aria-label="Etiqueta de la franja"
+                      onBlur={(e) => e.target.value.trim() !== (p.label ?? '') && updatePeriod(p.id, { label: e.target.value.trim() || undefined })} />
+                    <button className="danger" title="Borrar franja" onClick={() =>
+                      ask(`¿Borrar la franja ${p.start}–${p.end}? Lo planificado en ella deja de verse en el horario.`).then((ok) => ok && removePeriod(p.id))}>✕</button>
+                  </div>
+                </td>
+                {p.label ? <td colSpan={5} className="tt-break">{p.label}</td> : DAY_NAMES.map((_, i) => {
+                  const day = i + 1;
+                  const slot = slotAt(doc, day, p.id);
+                  const key = `${day}|${p.id}`;
+                  const isText = !slot?.notebookId && (!!slot?.text || textFor.has(key));
+                  return (
+                    <td key={day} style={{ background: notebookColor(doc, slot?.notebookId) }}>
+                      <select value={slot?.notebookId ?? (isText ? '__text' : '')} aria-label={`${DAY_NAMES[i]} ${p.start}`}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v === '__text') { setTextFor(new Set(textFor).add(key)); if (slot?.notebookId) setSlot(day, p.id, null); }
+                          else { const n = new Set(textFor); n.delete(key); setTextFor(n); setSlot(day, p.id, v ? { notebookId: v } : null); }
+                        }}>
+                        <option value="">—</option>
+                        {nbs.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+                        <option value="__text">Otro (texto)…</option>
+                      </select>
+                      {isText && <input placeholder="Guardia, exclusiva…" defaultValue={slot?.text ?? ''} aria-label="Texto"
+                        onBlur={(e) => setSlot(day, p.id, e.target.value.trim() ? { text: e.target.value } : null)} />}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="row"><button onClick={addPeriod}>+ Franja</button></div>
+      <p className="hint">Escribe una etiqueta como «Recreo» o «Comedor» para que la franja no sea de clase. Si un cuaderno no aparece en la lista, créalo antes desde Inicio.</p>
+    </Modal>
+  );
+}
+
+/** Planificar una sesión y escribir lo que se hizo (cuaderno de clase). */
+export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, onAttendance }: {
+  doc: Doc; date: string; periodId: string; onClose: () => void;
+} & Nav) {
+  const s = sessionAt(doc, date, periodId);
+  const p = doc.periods[periodId];
+  const slot = slotAt(doc, ((new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1, periodId);
+  const [nbId, setNbId] = useState(notebookAt(doc, date, periodId) ?? '');
+  const [plan, setPlan] = useState(s?.plan ?? '');
+  const [diary, setDiary] = useState(s?.diary ?? '');
+  const [homework, setHomework] = useState(s?.homework ?? '');
+  const [done, setDone] = useState(!!s?.done);
+  const nb = nbId ? doc.notebooks[nbId] : undefined;
+  const dirty = plan !== (s?.plan ?? '') || diary !== (s?.diary ?? '') || homework !== (s?.homework ?? '') || done !== !!s?.done
+    || nbId !== (notebookAt(doc, date, periodId) ?? '');
+  const save = () => { if (dirty) saveSession(date, periodId, { plan, diary, homework, done, notebookId: nbId || undefined }); };
+
+  const shift = async (dir: 1 | -1) => {
+    if (!nbId) return;
+    if (dir === -1 && plan.trim() && !(await ask(`Al adelantar, lo planificado en esta sesión («${plan.trim().slice(0, 60)}») se quita y cada sesión siguiente pasa un puesto antes. ¿Seguir?`))) return;
+    save();
+    const n = shiftPlans(nbId, date, periodId, dir);
+    onClose();
+    notify(n ? `Movida la planificación de ${n} sesión(es) de ${nb?.subject}. Puedes deshacerlo con ↶.` : 'No había nada planificado que mover.');
+  };
+
+  return (
+    <Modal title={`${longDate(date)}${p ? ` · ${p.start}–${p.end}` : ''}`} onClose={onClose} actions={<>
+      <span className="spacer" />
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" onClick={() => { save(); onClose(); }}>Guardar</button>
+    </>}>
+      <label className="field"><span>Asignatura</span>
+        <select value={nbId} onChange={(e) => setNbId(e.target.value)}>
+          <option value="">{slot?.text ? `— ${slot.text} —` : '— Ninguna —'}</option>
+          {allNotebooks(doc).map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+        </select>
+      </label>
+      <label className="field"><span>Qué toca (planificación)</span>
+        <textarea rows={3} value={plan} onChange={(e) => setPlan(e.target.value)} placeholder="p. ej. Unidad 4: las tablas del 6 y del 7. Pág. 52-53." />
+      </label>
+      <label className="field"><span>Deberes</span>
+        <input value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="p. ej. Ficha 12" />
+      </label>
+      <label className="field"><span>Qué se hizo (cuaderno de clase)</span>
+        <textarea rows={4} value={diary} onChange={(e) => setDiary(e.target.value)} placeholder="Cómo fue la sesión, qué quedó pendiente, incidencias…" />
+      </label>
+      <label className="check"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} /> Sesión dada</label>
+      {nb && <fieldset className="field">
+        <legend>Planificación de {nb.subject} desde esta sesión</legend>
+        <div className="row wrap">
+          <button onClick={() => void shift(1)} title="Esta sesión queda libre y todo lo planificado pasa a la sesión siguiente">Retrasar una sesión ⟶</button>
+          <button onClick={() => void shift(-1)} title="Lo de la sesión siguiente pasa a esta, y así sucesivamente">⟵ Adelantar una sesión</button>
+        </div>
+        <small>Mueve lo que toca y los deberes de todas las sesiones siguientes de {nb.subject}. El diario no se mueve.</small>
+      </fieldset>}
+      {nb && <div className="row wrap">
+        <button onClick={() => { save(); onClose(); onAttendance(nb.groupId, date); }}>Pasar lista</button>
+        <button onClick={() => { save(); onClose(); onOpenNotebook(nb.id); }}>Abrir cuaderno de notas</button>
+      </div>}
+    </Modal>
+  );
+}

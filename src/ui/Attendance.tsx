@@ -12,8 +12,8 @@ export const today = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 };
 
-export function Attendance({ doc, groupId }: { doc: Doc; groupId: string }) {
-  const [date, setDate] = useState(today());
+export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: string; initialDate?: string }) {
+  const [date, setDate] = useState(initialDate ?? today());
   const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
   const all = live(doc.attendance).filter((a) => a.groupId === groupId);
   const count = (sid: string, st: AttendanceStatus) => all.filter((a) => a.studentId === sid && a.status === st).length;

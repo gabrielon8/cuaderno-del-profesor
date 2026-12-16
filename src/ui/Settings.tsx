@@ -6,6 +6,7 @@ import { live } from '../model/grading';
 import type { Doc, Group, Notebook } from '../model/types';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
+import { CurriculumFields } from './Curriculum';
 
 /** Ajustes de un cuaderno: nombre, redondeo, pestañas y copiar estructura. */
 export function NotebookSettings({ doc, nb, onClose, onDeleted }: { doc: Doc; nb: Notebook; onClose: () => void; onDeleted: () => void }) {
@@ -30,6 +31,8 @@ export function NotebookSettings({ doc, nb, onClose, onDeleted }: { doc: Doc; nb
           <option value="floor">Truncar (4,9 → 4)</option>
         </select>
       </label>
+
+      <CurriculumFields doc={doc} nb={nb} onChange={(p) => updateNotebook(nb.id, p)} />
 
       <fieldset className="field">
         <legend>Pestañas</legend>
