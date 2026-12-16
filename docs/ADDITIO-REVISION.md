@@ -191,22 +191,12 @@ Todo lo demás que dice el README existe en el código: deshacer y rehacer, copi
   - Un examen puede crear su columna en el cuaderno.
   - Google Calendar, más adelante.
 
-**2. Pantalla «Hoy» completa y color por grupo.**
-- Por qué: es tu pantalla de inicio en Additio, y el horario de 23 sesiones ya está en la app.
-- Qué:
-  - Ayer · Hoy · Mañana.
-  - Cada sesión con su color, su título y botones «Programación» y «Cuaderno».
-  - Eventos del día.
-- Dónde:
-  - Ampliar `TodayCard` (`App.tsx:280`), o sacarla a `src/ui/Today.tsx`.
-  - Añadir `Group.color` (o `Notebook.color`) y usarlo en `Planner.tsx` y en las pestañas.
-
-**3. Introducción rápida de notas.**
+**2. Introducción rápida de notas.**
 - Por qué: es lo que más se hace en el cuaderno (casi todo numérico 0-10), y en el móvil la tabla es estrecha.
 - Qué: un modo «poner notas a una columna», con una tarjeta grande con el nombre del alumno, teclado numérico, Intro = guardar y siguiente, saltar a los vacíos, y comentario o NP a mano.
 - Dónde: componente en `Grid.tsx` (o `QuickEntry.tsx`), reutilizando `parseGradeInput` y `setGrade`.
 
-**4. Plantillas limpias y pesos que sumen 100 %.**
+**3. Plantillas limpias y pesos que sumen 100 %.**
 - Por qué: cada trimestre y asignatura repite la misma estructura, y copiar en Additio deja basura y pesos que suman 90 %.
 - Qué:
   - Plantillas guardadas con nombre (temas, categorías, columnas y pesos, sin notas), que se aplican a una pestaña o a un cuaderno nuevo.
@@ -214,7 +204,7 @@ Todo lo demás que dice el README existe en el código: deshacer y rehacer, copi
   - Aviso visible cuando los pesos no suman 100.
 - Dónde: colección `templates` (o en `DEFAULT_CATEGORIES`), `copyTermStructure` como base (`actions.ts`), y el aviso en `NodeEditor.tsx` y en la cabecera de la tabla.
 
-**5. Anotaciones del profesor.**
+**4. Anotaciones del profesor.**
 - Por qué: hay 6 carpetas, unas 24 notas de información inicial de tutoría y actas de reuniones de ciclo.
 - Qué:
   - Notas con carpeta, etiquetas, fecha, texto y buscador.
@@ -226,33 +216,33 @@ Todo lo demás que dice el README existe en el código: deshacer y rehacer, copi
 
 ### Prioridad media (lo usas a menudo o la app lo hace a medias)
 
-**6. Colores por nota en las celdas.**
+**5. Colores por nota en las celdas.**
 - Por qué: los usas en Additio, y en la app solo se colorea la final redondeada.
 - Dónde: reutilizar `calOf` (`junta.ts`) en las celdas numéricas y en las medias de `Grid.tsx`, con un interruptor en Ajustes.
 
-**7. Redondeo por columna o carpeta.**
+**6. Redondeo por columna o carpeta.**
 - Por qué: Additio lo permite (por ejemplo, a 0,5 hacia arriba) y se puede usar en las fórmulas.
 - Dónde: `Node.round?: { step, mode, useInCalc }` y aplicarlo en `nodeValue` (`grading.ts`). Lo que hay ahora (`Notebook.rounding`) se queda para la final.
 
-**8. Subgrupos.**
+**7. Subgrupos.**
 - Por qué: MAE (5 de 23) y apoyos.
 - Dónde: `Notebook.studentIds?` y filtrar en `Grid.tsx`, `Junta.tsx`, `Attendance.tsx` y `seating.ts`.
 
-**9. Lista de control y marcas en celdas.**
+**8. Lista de control y marcas en celdas.**
 - Por qué: Tutoría (material, autorizaciones…) y las banderas sobre notas.
 - Dónde:
   - Preset «✓ / ✗» de un toque en `ICON_PRESET` (`actions.ts`).
   - `Notebook.kind: 'list'` para ocultar finales y junta.
   - `Grade.flag`.
 
-**10. Rúbricas: carpetas y tus niveles.**
+**9. Rúbricas: carpetas y tus niveles.**
 - Por qué: 30 rúbricas en 5 carpetas, sobre todo de expresión oral, hechas con IA.
 - Dónde:
   - `Rubric.folder?` y agrupar en `Rubrics.tsx`.
   - Niveles por defecto Excelente 10 · Satisfactorio 7 · En proceso 5 · Necesita mejora 2 en `newRubricTemplate` y `LEVEL_NAMES` (`rubricAI.ts`).
   - Colores de verde a rojo.
 
-**11. Programación: título corto por sesión.**
+**10. Programación: título corto por sesión.**
 - Por qué: rellenas el título de casi todas las sesiones y casi nunca el detalle.
 - Dónde:
   - `Session.title` separado de `plan` (`planner.ts`, `Planner.tsx`), visible en Hoy.
@@ -260,6 +250,7 @@ Todo lo demás que dice el README existe en el código: deshacer y rehacer, copi
 
 ### Prioridad baja (poco uso o ya resuelto)
 
+- **Pantalla «Hoy» completa y color por grupo** (bajada a baja a petición del maestro, 16-12-2026): Ayer · Hoy · Mañana, cada sesión con su color, título y botones «Programación» y «Cuaderno». Hoy ya hay una tarjeta «Hoy» en Inicio con las clases y los eventos de la semana. Dónde: `TodayCard` (`App.tsx`) y `Group.color` o `Notebook.color`.
 - **Recursos:** biblioteca de enlaces y archivos de Drive en carpetas, vinculable a sesiones. Hoy casi no subes nada; los enlaces por sesión ya existen.
 - **Pegar medias de Plickers:** ampliar `pasteGrades.ts`.
 - **Informes de junta:** ya están hechos. Falta probarlos con el 1.er trimestre real y, si hace falta, guardar el informe con fecha.
