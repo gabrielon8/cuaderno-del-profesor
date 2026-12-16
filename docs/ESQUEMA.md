@@ -1,0 +1,125 @@
+# Esquema del archivo de datos · `cuaderno-del-profesor/v1`
+
+Todo el cuaderno es **un solo archivo JSON** (`cuaderno.json`). Es lo que la app
+guarda en el dispositivo, lo que se sube a Google Drive y lo que Claude lee y
+escribe para hacer cambios de golpe.
+
+## Forma general
+
+```json
+{
+  "schema": "cuaderno-del-profesor/v1",
+  "exportedAt": "2026-12-16T10:00:00.000Z",
+  "groups":     { "<id>": { … } },
+  "students":   { "<id>": { … } },
+  "notebooks":  { "<id>": { … } },
+  "terms":      { "<id>": { … } },
+  "nodes":      { "<id>": { … } },
+  "grades":     { "<id>": { … } },
+  "attendance": { "<id>": { … } }
+}
+```
+
+Cada colección es un **objeto id → registro**, y cada registro repite su `id`.
+
+## Campos de sincronización (en todos los registros)
+
+| Campo | Tipo | Significado |
+| --- | --- | --- |
+| `_ts` | número | Milisegundos (Unix) de la última escritura. |
+| `_dev` | texto | Quién escribió: id del dispositivo o `"claude"`. |
+| `_del` | `true` | Borrado. **No se quita el registro**: se marca, para que el borrado llegue a los demás dispositivos. |
+
+Al fusionar dos copias, **por cada registro gana el de `_ts` mayor** (en empate,
+el `_dev` mayor alfabéticamente). Por eso:
+
+> **Regla para Claude:** al crear o cambiar un registro, pon `_ts` = ahora
+> (en milisegundos, mayor que cualquier `_ts` existente) y `_dev` = `"claude"`.
+> Para borrar, añade `"_del": true` y actualiza `_ts`. Nunca quites registros.
+
+## Colecciones
+
+### `groups`: grupos de alumnos
+`id`, `name` («3.º A»), `course?` («3.º Primaria»), `order`.
+
+### `students`: alumnos
+| Campo | Notas |
+| --- | --- |
+| `groupId` | Grupo al que pertenece. |
+| `firstName`, `lastName` | Nombre y apellidos. |
+| `order` | Orden en la lista. |
+| `photo?` | Imagen en data URL (160 × 160 px, JPEG). |
+| `dea?` | `true` si tiene DEA. |
+| `compensatoria?` | Lista de ids de **cuaderno** (asignatura) en los que es de compensatoria. |
+| `gameUser?` | Usuario en «Aventura en el Cole». |
+| `notes?` | Observaciones. |
+
+### `notebooks`: un cuaderno = grupo + asignatura
+`groupId`, `subject` («Matemáticas»), `order`, `rounding` (`"half-up"`: 4,5 → 5; `"floor"`: trunca).
+
+### `terms`: pestañas
+`notebookId`, `name` («1.º trimestre»), `order`.
+
+### `nodes`: carpetas, categorías y columnas
+Árbol dentro de cada pestaña. `parentId: null` significa que cuelga directamente de la pestaña.
+
+| Campo | Notas |
+| --- | --- |
+| `termId` | Pestaña. |
+| `parentId` | Nodo padre, o `null`. |
+| `kind` | `"folder"` (Tema 1), `"category"` (Exámenes) o `"column"` (Examen unidad 1). Solo las columnas llevan notas. |
+| `name` | Texto visible. |
+| `weight` | Peso **relativo entre hermanos**. 60 y 40 equivalen a 3 y 2. `0` = no cuenta. |
+| `order` | Orden entre hermanos. |
+| `type` | Solo columnas: `"number"`, `"icon"`, `"color"` o `"text"`. |
+| `max` | Solo `number`: nota máxima (por defecto 10). La nota se pasa a escala de 10. |
+| `options` | Solo `icon` y `color`: `[{ "key": "😀", "label": "Muy bien", "value": 10 }]`. `value: null` = no cuenta. En `color`, `key` es el color (`"#2e7d32"`). |
+| `date?`, `description?` | Opcionales. |
+
+### `grades`: notas
+`id` = `"<columnId>|<studentId>"`.
+
+| Campo | Notas |
+| --- | --- |
+| `columnId`, `studentId` | |
+| `value` | Número en columnas `number`; la `key` de la opción en `icon`/`color`; texto en `text`; `null` si solo hay comentario. |
+| `comment?` | Comentario de la celda («No vino y no se pudo evaluar»). |
+
+### `attendance`: asistencia
+`id` = `"<groupId>|<AAAA-MM-DD>|<studentId>"`. `status`: `"P"` presente, `"F"` falta,
+`"FJ"` falta justificada, `"R"` retraso. `comment?`.
+
+## Cómo se calcula la nota
+
+1. Cada columna da un valor de 0 a 10, o **nada** si la celda está vacía, es de texto
+   o la opción no tiene valor. **Vacío no es 0.**
+2. Una categoría o carpeta vale la media ponderada de los hijos **que tienen valor**;
+   los pesos se reparten entre ellos.
+3. La nota final de la pestaña es la media ponderada de lo que cuelga directamente de ella.
+4. La nota redondeada aplica `rounding` del cuaderno sobre la decimal.
+
+Ejemplo: Tema 1 con Exámenes (60) y Trabajo (40). Un alumno sin ningún examen
+puntuado tiene como nota del tema su media de Trabajo, no un 0 ponderado.
+
+## Ejemplo mínimo
+
+```json
+{
+  "schema": "cuaderno-del-profesor/v1",
+  "groups": { "g1": { "id": "g1", "name": "3.º A", "order": 0, "_ts": 1765880000000, "_dev": "claude" } },
+  "students": { "s1": { "id": "s1", "groupId": "g1", "firstName": "Ana", "lastName": "López", "order": 0, "_ts": 1765880000000, "_dev": "claude" } },
+  "notebooks": { "nb1": { "id": "nb1", "groupId": "g1", "subject": "Inglés", "order": 0, "rounding": "half-up", "_ts": 1765880000000, "_dev": "claude" } },
+  "terms": { "t1": { "id": "t1", "notebookId": "nb1", "name": "2.º trimestre", "order": 1, "_ts": 1765880000000, "_dev": "claude" } },
+  "nodes": {
+    "n1": { "id": "n1", "termId": "t1", "parentId": null, "kind": "folder", "name": "Tema 2", "weight": 1, "order": 0, "_ts": 1765880000000, "_dev": "claude" },
+    "n2": { "id": "n2", "termId": "t1", "parentId": "n1", "kind": "column", "name": "Speaking: verb to be", "weight": 10, "order": 0, "type": "number", "max": 10, "_ts": 1765880000000, "_dev": "claude" }
+  },
+  "grades": { "n2|s1": { "id": "n2|s1", "columnId": "n2", "studentId": "s1", "value": 7.5, "comment": "Mejora la pronunciación", "_ts": 1765880000000, "_dev": "claude" } },
+  "attendance": {}
+}
+```
+
+## Cambios de esquema
+
+Si el formato cambia, `schema` pasará a `v2` y la app incluirá un conversor.
+La app rechaza archivos con un `schema` que no conoce, sin tocar los datos que ya tiene.

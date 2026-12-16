@@ -1,0 +1,9 @@
+{
+  "name": "Cuaderno del profesor",
+  "short_name": "Cuaderno",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f4e79",
+  "lang": "es"
+}

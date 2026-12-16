@@ -1,0 +1,135 @@
+import { useRef, useState } from 'react';
+import { addStudents } from '../model/actions';
+import { live } from '../model/grading';
+import { parseStudentFile, splitFull, type ParsedStudent } from '../model/importStudents';
+import { transact } from '../model/store';
+import type { Doc, Student } from '../model/types';
+import { Modal } from './Modal';
+
+export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
+  const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
+  const notebooks = live(doc.notebooks).filter((n) => n.groupId === groupId);
+  const [pending, setPending] = useState<ParsedStudent[] | null>(null);
+  const [editing, setEditing] = useState<Student | null>(null);
+  const [paste, setPaste] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const sortAlpha = () => transact('Ordenar alfabéticamente', (tx) => {
+    [...students].sort((a, b) => a.lastName.localeCompare(b.lastName, 'es') || a.firstName.localeCompare(b.firstName, 'es'))
+      .forEach((s, i) => tx.patch('students', s.id, { order: i }));
+  });
+
+  return (
+    <div className="panel">
+      <div className="toolbar">
+        <button onClick={() => fileRef.current?.click()}>Importar Excel / CSV…</button>
+        <input ref={fileRef} type="file" accept=".csv,.xlsx,.txt" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (f) setPending(await parseStudentFile(f));
+          e.target.value = '';
+        }} />
+        <button onClick={sortAlpha}>Ordenar A-Z</button>
+      </div>
+      <label className="field">
+        <span>Añadir alumnos: uno por línea («Apellidos, Nombre» o «Nombre Apellidos»)</span>
+        <textarea rows={3} value={paste} onChange={(e) => setPaste(e.target.value)} />
+        <button disabled={!paste.trim()} onClick={() => {
+          addStudents(groupId, paste.split('\n').map((l) => l.trim()).filter(Boolean).map(splitFull));
+          setPaste('');
+        }}>Añadir</button>
+      </label>
+
+      <table className="list">
+        <thead><tr><th>#</th><th>Foto</th><th>Apellidos</th><th>Nombre</th><th>DEA</th><th>Compensatoria</th><th>Usuario juego</th><th /></tr></thead>
+        <tbody>
+          {students.map((s, i) => (
+            <tr key={s.id}>
+              <td>{i + 1}</td>
+              <td>{s.photo ? <img className="avatar" src={s.photo} alt="" /> : ''}</td>
+              <td>{s.lastName}</td>
+              <td>{s.firstName}</td>
+              <td>{s.dea ? 'Sí' : ''}</td>
+              <td>{notebooks.filter((n) => s.compensatoria?.includes(n.id)).map((n) => n.subject).join(', ')}</td>
+              <td>{s.gameUser ?? ''}</td>
+              <td><button onClick={() => setEditing(s)}>Editar</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {pending && (
+        <Modal title={`Importar ${pending.length} alumnos`} onClose={() => setPending(null)} actions={<>
+          <button onClick={() => setPending(null)}>Cancelar</button>
+          <button className="primary" onClick={() => { addStudents(groupId, pending); setPending(null); }}>Importar</button>
+        </>}>
+          <ol className="preview">{pending.map((p, i) => <li key={i}>{p.lastName}, {p.firstName}</li>)}</ol>
+          {!pending.length && <p>No se han encontrado alumnos. La primera fila debe tener «Nombre» y «Apellidos», o una columna «Alumno».</p>}
+        </Modal>
+      )}
+      {editing && <StudentEditor s={editing} notebooks={notebooks} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+function StudentEditor({ s, notebooks, onClose }: { s: Student; notebooks: Doc['notebooks'][string][]; onClose: () => void }) {
+  const [f, setF] = useState({ ...s });
+  const photoRef = useRef<HTMLInputElement>(null);
+  const toggleComp = (id: string) => setF((x) => {
+    const cur = x.compensatoria ?? [];
+    return { ...x, compensatoria: cur.includes(id) ? cur.filter((c) => c !== id) : [...cur, id] };
+  });
+  const save = () => {
+    transact('Editar alumno', (tx) => tx.patch('students', s.id, {
+      firstName: f.firstName.trim(), lastName: f.lastName.trim(), dea: f.dea || undefined,
+      compensatoria: f.compensatoria?.length ? f.compensatoria : undefined,
+      gameUser: f.gameUser?.trim() || undefined, photo: f.photo, notes: f.notes?.trim() || undefined,
+    }));
+    onClose();
+  };
+  return (
+    <Modal title="Alumno" onClose={onClose} actions={<>
+      <button className="danger" onClick={() => {
+        if (confirm(`¿Dar de baja a ${s.firstName}? Sus notas se conservan y se puede deshacer.`)) {
+          transact('Borrar alumno', (tx) => tx.remove('students', s.id)); onClose();
+        }
+      }}>Dar de baja</button>
+      <span className="spacer" />
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" onClick={save}>Guardar</button>
+    </>}>
+      <label className="field"><span>Nombre</span><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></label>
+      <label className="field"><span>Apellidos</span><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></label>
+      <label className="check"><input type="checkbox" checked={!!f.dea} onChange={(e) => setF({ ...f, dea: e.target.checked })} /> DEA</label>
+      <fieldset className="field"><legend>Compensatoria (por asignatura)</legend>
+        {notebooks.map((n) => (
+          <label key={n.id} className="check"><input type="checkbox" checked={!!f.compensatoria?.includes(n.id)} onChange={() => toggleComp(n.id)} /> {n.subject}</label>
+        ))}
+        {!notebooks.length && <small>Crea primero los cuadernos del grupo.</small>}
+      </fieldset>
+      <label className="field"><span>Usuario en «Aventura en el Cole»</span><input value={f.gameUser ?? ''} onChange={(e) => setF({ ...f, gameUser: e.target.value })} /></label>
+      <label className="field"><span>Observaciones</span><textarea rows={2} value={f.notes ?? ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+      <div className="row">
+        {f.photo && <img className="avatar big" src={f.photo} alt="" />}
+        <button onClick={() => photoRef.current?.click()}>{f.photo ? 'Cambiar foto' : 'Añadir foto'}</button>
+        {f.photo && <button onClick={() => setF({ ...f, photo: undefined })}>Quitar foto</button>}
+        <input ref={photoRef} type="file" accept="image/*" capture="user" hidden onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (file) setF({ ...f, photo: await shrinkPhoto(file) });
+        }} />
+      </div>
+    </Modal>
+  );
+}
+
+/** Reduce la foto a 160 px para que el archivo de datos no crezca. */
+async function shrinkPhoto(file: File): Promise<string> {
+  const img = await createImageBitmap(file);
+  const size = 160;
+  const scale = size / Math.min(img.width, img.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const w = img.width * scale, h = img.height * scale;
+  ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}

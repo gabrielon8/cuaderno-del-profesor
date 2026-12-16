@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from 'react';
+import { exportDoc, listLocalBackups, mergeIn, replaceAll } from '../model/store';
+import type { Doc } from '../model/types';
+
+export function downloadJson(doc: Doc, name: string) {
+  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function Backups() {
+  const [list, setList] = useState<{ day: string; doc: Doc }[]>([]);
+  const [msg, setMsg] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const modeRef = useRef<'merge' | 'replace'>('merge');
+  useEffect(() => { listLocalBackups().then((l) => setList([...l].reverse())); }, []);
+
+  const pick = (mode: 'merge' | 'replace') => { modeRef.current = mode; fileRef.current?.click(); };
+
+  return (
+    <div className="panel">
+      <h2>Datos y copias de seguridad</h2>
+      <p className="hint">
+        Todo se guarda en este dispositivo al momento. Además se hace una copia local cada día (se guardan 30).
+        La copia automática en Google Drive y la sincronización entre dispositivos llegan en el siguiente paso.
+      </p>
+      <div className="toolbar">
+        <button className="primary" onClick={() => downloadJson(exportDoc(), `cuaderno-${new Date().toISOString().slice(0, 10)}.json`)}>
+          Descargar cuaderno (JSON)
+        </button>
+        <button onClick={() => pick('merge')}>Fusionar un archivo…</button>
+        <button className="danger" onClick={() => pick('replace')}>Restaurar desde archivo…</button>
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          try {
+            const data = JSON.parse(await f.text());
+            if (modeRef.current === 'replace') {
+              if (!confirm('Esto sustituye TODO lo que hay en este dispositivo por el archivo. ¿Seguir?')) return;
+              replaceAll(data);
+              setMsg('Restaurado.');
+            } else {
+              mergeIn(data);
+              setMsg('Fusionado: se ha quedado la versión más reciente de cada dato.');
+            }
+          } catch (err) {
+            setMsg('No se pudo leer el archivo: ' + (err as Error).message);
+          }
+        }} />
+      </div>
+      {msg && <p className="msg">{msg}</p>}
+      <h3>Copias locales</h3>
+      <ul className="backups">
+        {list.map((b) => (
+          <li key={b.day}>
+            {new Date(b.day).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+            <button onClick={() => downloadJson(b.doc, `cuaderno-${b.day}.json`)}>Descargar</button>
+            <button className="danger" onClick={() => {
+              if (confirm(`¿Volver a la copia del ${b.day}? Se perderá lo hecho después.`)) { replaceAll(b.doc); setMsg('Restaurado.'); }
+            }}>Restaurar</button>
+          </li>
+        ))}
+        {!list.length && <li>Aún no hay copias.</li>}
+      </ul>
+    </div>
+  );
+}
