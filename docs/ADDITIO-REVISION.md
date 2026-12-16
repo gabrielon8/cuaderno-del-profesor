@@ -191,7 +191,7 @@ Todo lo demás que dice el README existe en el código: deshacer y rehacer, copi
   - Un examen puede crear su columna en el cuaderno.
   - Google Calendar, más adelante.
 
-**2. Introducción rápida de notas.**
+**2. Introducción rápida de notas.** ✅ Hecho (16-12-2026): `src/ui/QuickEntry.tsx`.
 - Por qué: es lo que más se hace en el cuaderno (casi todo numérico 0-10), y en el móvil la tabla es estrecha.
 - Qué: un modo «poner notas a una columna», con una tarjeta grande con el nombre del alumno, teclado numérico, Intro = guardar y siguiente, saltar a los vacíos, y comentario o NP a mano.
 - Dónde: componente en `Grid.tsx` (o `QuickEntry.tsx`), reutilizando `parseGradeInput` y `setGrade`.

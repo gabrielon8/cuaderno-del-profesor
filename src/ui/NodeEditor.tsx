@@ -9,6 +9,7 @@ import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
 import { RubricAIModal, RubricEditor } from './Rubrics';
 import { CriteriaPicker } from './Curriculum';
+import { openQuickEntry } from './QuickEntry';
 
 const KIND_LABEL = { folder: 'Carpeta', category: 'Categoría', column: 'Columna' };
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
@@ -101,6 +102,9 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         </label>}
       </>}
 
+      {isCol && current && <div className="row">
+        <button className="primary" onClick={() => { onClose(); openQuickEntry(node.id); }}>⚡ Poner notas alumno a alumno</button>
+      </div>}
       {isCol && <>
         <label className="field"><span>Tipo de nota</span>
           <select value={type} onChange={(e) => {

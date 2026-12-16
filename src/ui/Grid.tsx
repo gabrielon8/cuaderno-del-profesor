@@ -7,6 +7,7 @@ import { PromptModal } from './Modal';
 import { notify } from './dialogs';
 import { RubricEval } from './Rubrics';
 import { openStudent } from './StudentFile';
+import { openQuickEntry, QuickEntryHost } from './QuickEntry';
 
 type Leaf = { col: Node } | { empty: Node } | { avg: Node };
 interface HeadCell { node: Node; span: number; leaf: boolean; avg?: boolean; rowSpan?: number }
@@ -90,7 +91,9 @@ function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
   );
 }
 
-function GridOptions({ sort, setSort, avg, setAvg }: { sort: SortMode; setSort: (s: SortMode) => void; avg?: boolean; setAvg?: (v: boolean) => void }) {
+function GridOptions({ sort, setSort, avg, setAvg, quick, setQuick }: {
+  sort: SortMode; setSort: (s: SortMode) => void; avg?: boolean; setAvg?: (v: boolean) => void; quick?: boolean; setQuick?: (v: boolean) => void;
+}) {
   return (
     <div className="toolbar small">
       <label className="check">Ordenar:
@@ -99,6 +102,8 @@ function GridOptions({ sort, setSort, avg, setAvg }: { sort: SortMode; setSort: 
         </select>
       </label>
       {setAvg && <label className="check"><input type="checkbox" checked={!!avg} onChange={(e) => setAvg(e.target.checked)} /> Ver medias de temas y categorías</label>}
+      {setQuick && <label className="check" title="Al tocar una celda se abre una tarjeta grande con el alumno; Intro guarda y pasa al siguiente">
+        <input type="checkbox" checked={!!quick} onChange={(e) => setQuick(e.target.checked)} /> ⚡ Modo rápido (tocar una celda abre la tarjeta)</label>}
     </div>
   );
 }
@@ -113,6 +118,9 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
   const [avg, setAvgRaw] = useState<boolean>(() => pref('cuaderno-avg', false));
   const setSort = (v: SortMode) => { setSortRaw(v); savePref('cuaderno-sort', v); };
   const setAvg = (v: boolean) => { setAvgRaw(v); savePref('cuaderno-avg', v); };
+  // En el móvil, por defecto, tocar una celda abre la tarjeta de «poner notas rápido».
+  const [quick, setQuickRaw] = useState<boolean>(() => pref('cuaderno-rapido', typeof window !== 'undefined' && window.innerWidth < 700));
+  const setQuick = (v: boolean) => { setQuickRaw(v); savePref('cuaderno-rapido', v); };
   const students = useStudents(doc, notebook.groupId, sort, (s) => termValue(doc, termId, s.id));
   const { rows, leaves, maxDepth } = useMemo(() => layout(doc, termId, avg), [doc.nodes, termId, avg]);
   const [commentFor, setCommentFor] = useState<{ col: Node; s: Student } | null>(null);
@@ -135,6 +143,10 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
         <th key={node.id} colSpan={span} rowSpan={rowSpan} className={`h-${node.kind}`} onClick={() => onEditNode(node)} title="Pulsa para editar">
           <div className="h-name">{node.name}</div>
           <div className="h-weight">{subLabel(doc, node)}</div>
+          {node.kind === 'column' && students.length > 0 && (
+            <button className="h-quick" title="Poner notas alumno a alumno" aria-label={`Poner notas de «${node.name}» alumno a alumno`}
+              onClick={(e) => { e.stopPropagation(); openQuickEntry(node.id, students[0].id); }}>⚡</button>
+          )}
         </th>
       ))}
       {d === 0 && <>
@@ -146,7 +158,7 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
 
   return (
     <>
-    <GridOptions sort={sort} setSort={setSort} avg={avg} setAvg={setAvg} />
+    <GridOptions sort={sort} setSort={setSort} avg={avg} setAvg={setAvg} quick={quick} setQuick={setQuick} />
     {!students.length && <p className="hint">Este grupo no tiene alumnos todavía. Añádelos en «Alumnos».</p>}
     {!leaves.length && <p className="hint">Esta pestaña está vacía. Usa «+ Carpeta / columna».</p>}
     <div className="grid-wrap">
@@ -162,7 +174,7 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
                   ? <td key={lf.empty.id} className="empty-slot" />
                   : 'avg' in lf
                     ? <td key={lf.avg.id + '-avg'} className="avg">{fmt(nodeValue(doc, lf.avg, s.id))}</td>
-                    : <Cell key={lf.col.id} doc={doc} col={lf.col} s={s} r={r} c={c}
+                    : <Cell key={lf.col.id} doc={doc} col={lf.col} s={s} r={r} c={c} quick={quick}
                         onComment={() => setCommentFor({ col: lf.col, s })}
                         onRubric={() => setRubricFor({ col: lf.col, i: r })}
                         onMove={(dr, dc) => focusCell(r + dr, c + dc)} />)}
@@ -173,6 +185,7 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
           })}
         </tbody>
       </table>
+      <QuickEntryHost doc={doc} students={students} notebook={notebook} />
       {rubricFor && <RubricEval doc={doc} col={rubricFor.col} students={students} start={rubricFor.i} onClose={() => setRubricFor(null)} />}
       {commentFor && (
         <PromptModal
@@ -254,8 +267,8 @@ export function FinalGrid({ doc, notebook }: { doc: Doc; notebook: Notebook }) {
 
 const typeLabel = (n: Node) => ({ icon: 'iconos', color: 'colores', text: 'texto', number: '', rubric: 'rúbrica' })[n.type ?? 'number'];
 
-function Cell({ doc, col, s, r, c, onComment, onRubric, onMove }: {
-  doc: Doc; col: Node; s: Student; r: number; c: number;
+function Cell({ doc, col, s, r, c, quick, onComment, onRubric, onMove }: {
+  doc: Doc; col: Node; s: Student; r: number; c: number; quick?: boolean;
   onComment: () => void; onRubric: () => void; onMove: (dr: number, dc: number) => void;
 }) {
   const g = doc.grades[gradeId(col.id, s.id)];
@@ -292,6 +305,23 @@ function Cell({ doc, col, s, r, c, onComment, onRubric, onMove }: {
           onClick={() => { if (!longPressed.current) onRubric(); }}
           onKeyDown={(e) => { if (e.key === 'Delete' || e.key === 'Backspace') setGrade(col.id, s.id, null); else nav(e); }}>
           {v === null ? <span className="rub-empty">▦</span> : fmt(v)}
+        </button>
+        {mark}
+      </td>
+    );
+  }
+
+  // Modo rápido: la celda es un botón que abre la tarjeta de ese alumno.
+  if (quick) {
+    const v = numericValue(col, live_);
+    const opt = (type === 'icon' || type === 'color') ? col.options?.find((o) => o.key === live_?.value) : undefined;
+    const shownQ = live_?.value == null ? '' : typeof live_.value === 'number' ? fmt(live_.value) : String(live_.value);
+    return (
+      <td className={`${cls}${v !== null && v < 5 && type === 'number' ? ' low' : ''}`} {...touch} title={live_?.comment}>
+        <button className={`cell-btn quick${type === 'text' ? ' txt' : ''}`} data-cell={`${r}:${c}`}
+          onClick={() => { if (!longPressed.current) openQuickEntry(col.id, s.id); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openQuickEntry(col.id, s.id); } else nav(e); }}>
+          {opt ? (type === 'color' ? <span className="swatch" style={{ background: opt.key }} /> : opt.key) : shownQ}
         </button>
         {mark}
       </td>

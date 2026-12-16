@@ -70,6 +70,7 @@ Hecho:
 - Plano de clase con pasillos, colocar por lista, apellidos o al azar; alumno al azar sin repetir y sin ausentes; equipos al azar.
 - Pegar notas desde Excel en una columna (por orden o por nombre). Enlaces y recursos en cada sesión del planificador.
 
+- Poner notas rápido (⚡): tarjeta alumno a alumno con el nombre en grande, teclado numérico, botones 0–10 y NP, Intro = guardar y siguiente, saltar los que ya tienen nota, comentario. Se abre con ⚡ en la cabecera de la columna, desde su editor o, en «modo rápido» (por defecto en el móvil), tocando cualquier celda.
 - Calendario de eventos (📅): tutoría, examen, reunión, salida, formación y otro, cada uno con su color; con hora o de todo el día, de varios días, con grupo o asignatura, alumno (sale en su ficha), lugar, notas y avisos. Vistas mes, semana y próximos; también en Inicio y en el planificador.
 - Sincronización con Google Calendar en los dos sentidos (lo de la app sale allí con su color y sus avisos; lo que se añade en Google Calendar llega a la app). Claude puede añadir eventos desde un chat con un archivo de cambios. Avisos en la app (notificación del sistema) mientras está abierta. Código probado con un Google Calendar simulado; falta probarlo con el real.
 
