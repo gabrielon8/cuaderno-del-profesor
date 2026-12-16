@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadGis, restDrive, webTokenProvider } from './drive';
-import { startSync, stopSync, syncNow, useSync } from './sync';
+import { startSync, stopSync, syncNow, useSync, setExtraStep } from './sync';
+import { calendarOff, calendarStep, loadCalSettings, restCalendar, saveCalSettings, useCalSync, type CalendarApi, type CalendarInfo } from './gcal';
 
 const CID_KEY = 'cuaderno-gclient';
 const ON_KEY = 'cuaderno-drive-on';
@@ -9,14 +10,18 @@ const put = (k: string, v: string | null) => { try { v === null ? localStorage.r
 
 let provider: ReturnType<typeof webTokenProvider> | null = null;
 let interactiveNext = false;
+let calApi: CalendarApi | null = null;
 
 function connect(clientId: string, interactive: boolean) {
   provider = webTokenProvider(clientId);
   interactiveNext = interactive;
-  startSync(restDrive(() => {
+  const token = () => {
     const i = interactiveNext; interactiveNext = false;
     return provider!.get(i);
-  }));
+  };
+  calApi = restCalendar(token);
+  setExtraStep(calendarStep(calApi));
+  startSync(restDrive(token));
 }
 
 /** Al abrir la app: si ya estaba conectada, vuelve a sincronizar sola. */
@@ -74,10 +79,52 @@ export function DrivePanel() {
         <div className="row wrap">
           <button className="primary" onClick={() => (s.phase === 'needs-login' ? reconnect() : void syncNow())}>
             {s.phase === 'needs-login' ? 'Volver a conectar' : 'Sincronizar ahora'}</button>
-          <button onClick={() => { provider?.signOut(); put(ON_KEY, null); stopSync(); }}>Desconectar</button>
+          <button onClick={() => { provider?.signOut(); put(ON_KEY, null); stopSync(); setExtraStep(undefined); calendarOff(); }}>Desconectar</button>
         </div>
         <p className="hint">Los cambios que haga Claude llegan como archivos en la carpeta «Cuaderno del profesor – Claude» y se aplican solos al sincronizar.</p>
+        <CalendarPanel />
       </>}
     </section>
+  );
+}
+
+/** Google Calendar: activar, elegir calendario y ver cómo va. */
+function CalendarPanel() {
+  const c = useCalSync();
+  const [st, setSt] = useState(loadCalSettings);
+  const [cals, setCals] = useState<CalendarInfo[] | null>(null);
+  const [err, setErr] = useState('');
+  const update = (p: Partial<typeof st>) => { const n = { ...st, ...p }; setSt(n); saveCalSettings(n); if (!n.on) calendarOff(); void syncNow(); };
+  const loadCals = () => { setErr(''); calApi?.calendars().then(setCals).catch((e) => setErr(String(e?.message ?? e))); };
+  return (
+    <div className="card cal-sync">
+      <h4>📅 Google Calendar</h4>
+      <label className="check"><input type="checkbox" checked={st.on} onChange={(e) => update({ on: e.target.checked })} />
+        Sincronizar el calendario de la app con Google Calendar (en los dos sentidos)</label>
+      {st.on && <>
+        <div className="row wrap">
+          <span>Calendario: <b>{st.calendarId === 'primary' ? 'el principal de tu cuenta' : st.calendarName ?? st.calendarId}</b></span>
+          {cals ? (
+            <select value={st.calendarId} onChange={(e) => {
+              const ci = cals.find((x) => x.id === e.target.value);
+              update({ calendarId: ci?.primary ? 'primary' : e.target.value, calendarName: ci?.summary });
+            }}>
+              {!cals.some((x) => x.primary) && <option value="primary">Principal</option>}
+              {cals.map((x) => <option key={x.id} value={x.primary ? 'primary' : x.id}>{x.summary}{x.primary ? ' (principal)' : ''}</option>)}
+            </select>
+          ) : <button onClick={loadCals}>Elegir otro calendario…</button>}
+        </div>
+        {err && <p className="err">{err}</p>}
+        <p>
+          {c.phase === 'syncing' && 'Sincronizando el calendario…'}
+          {c.phase === 'idle' && (c.lastSync ? <>✓ Calendario al día ({new Date(c.lastSync).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+            {c.last && (c.last.pulled || c.last.pushed || c.last.removed) ? <>: {c.last.pulled} recibidos de Google, {c.last.pushed} subidos, {c.last.removed} borrados</> : null}).</> : 'Se sincroniza junto con Drive.')}
+          {c.phase === 'needs-consent' && <>Falta tu permiso para usar Google Calendar. <button onClick={() => reconnect()}>Dar permiso</button></>}
+          {c.phase === 'error' && <span className="err">No se pudo sincronizar el calendario: {c.error}</span>}
+        </p>
+        <p className="hint">Los eventos que crees aquí salen en Google Calendar con su color y sus avisos (y te avisa el móvil).
+          Lo que añadas o cambies en Google Calendar llega aquí en la siguiente sincronización (cada 5 minutos con la app abierta).</p>
+      </>}
+    </div>
   );
 }

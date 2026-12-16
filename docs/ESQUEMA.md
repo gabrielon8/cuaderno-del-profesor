@@ -22,7 +22,10 @@ escribe para hacer cambios de golpe.
   "periods":    { "<id>": { … } },
   "slots":      { "<id>": { … } },
   "sessions":   { "<id>": { … } },
-  "days":       { "<id>": { … } }
+  "days":       { "<id>": { … } },
+  "juntas":     { "<id>": { … } },
+  "annotations":{ "<id>": { … } },
+  "events":     { "<id>": { … } }
 }
 ```
 
@@ -146,6 +149,41 @@ asignatura (la real se ve tachada) y, si no, la redondeada.
 
 ### `annotations`: anotaciones de la ficha del alumno
 `studentId`, `date`, `kind` (`"positivo"`, `"negativo"`, `"familia"` = reunión o contacto con la familia, `"nota"`), `text`, `notebookId?`.
+
+### `events`: calendario de eventos
+Tutorías, exámenes, reuniones, salidas… Se sincronizan con Google Calendar en los dos sentidos.
+
+| Campo | Notas |
+| --- | --- |
+| `title` | «Tutoría con la familia de …», «Examen tema 3», «Claustro». |
+| `kind` | `"tutoria"`, `"examen"`, `"reunion"`, `"salida"`, `"formacion"` u `"otro"`. Da el color (también en Google Calendar). |
+| `date` | Día (`AAAA-MM-DD`). |
+| `start?`, `endTime?` | Horas `"16:30"`, `"17:15"`. **Sin `start` es de todo el día.** Sin `endTime`, dura una hora. |
+| `end?` | Último día (incluido) si dura varios días. |
+| `groupId?`, `notebookId?`, `studentId?` | Para quién es. Con `studentId`, la cita sale en la ficha del alumno. |
+| `place?`, `notes?` | Lugar y notas. |
+| `remind?` | Avisos, en **minutos antes** del inicio: `[1440, 30]` = un día antes y media hora antes. En los de todo el día, minutos antes de las 0:00 de ese día (`900` = la víspera a las 9:00). `[]` = sin aviso. |
+| `gcalId?` | Solo en eventos creados en Google Calendar: su id allí. No lo pongas en los que crees. |
+
+Avisos habituales: tutoría `[1440, 30]`, examen `[1440]`, reunión `[30]`, salida (todo el día) `[900]`.
+
+**Claude añade un evento** escribiendo un archivo de cambios en «Cuaderno del profesor – Claude» con el registro completo
+(id nuevo, p. ej. `"ev_claude_20261218_tutoria"`, `_ts` = ahora y `_dev: "claude"`). Al sincronizar, la app lo fusiona y lo
+sube a Google Calendar. Para cambiar uno, se copia el registro entero, se cambia lo necesario y se pone `_ts` nuevo; para
+borrarlo, `_del: true`.
+
+```json
+{
+  "schema": "cuaderno-del-profesor/v1",
+  "events": {
+    "ev_claude_20261218_tutoria": {
+      "id": "ev_claude_20261218_tutoria", "title": "Tutoría con la familia", "kind": "tutoria",
+      "date": "2026-12-18", "start": "16:30", "endTime": "17:15", "place": "Aula de 3.º",
+      "remind": [1440, 30], "_ts": 1797500000000, "_dev": "claude"
+    }
+  }
+}
+```
 
 ## Archivos en Google Drive
 

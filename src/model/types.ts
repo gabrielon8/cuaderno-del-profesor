@@ -250,6 +250,31 @@ export interface Annotation extends Meta {
   notebookId?: string;
 }
 
+export type EventKind = 'tutoria' | 'examen' | 'reunion' | 'salida' | 'formacion' | 'otro';
+
+/**
+ * Evento del calendario (tutoría, examen, reunión, salida…). Se sincroniza con Google Calendar.
+ * Sin `start` es de todo el día. `end` (fecha) solo si dura varios días; es inclusiva.
+ */
+export interface CalEvent extends Meta {
+  id: string;
+  title: string;
+  date: string; // AAAA-MM-DD
+  end?: string; // AAAA-MM-DD, último día (incluido)
+  start?: string; // «16:30»; sin hora = todo el día
+  endTime?: string; // «17:15»
+  kind: EventKind;
+  groupId?: string;
+  notebookId?: string;
+  studentId?: string;
+  place?: string;
+  notes?: string;
+  /** Avisos: minutos antes del inicio (en eventos de todo el día, antes de las 0:00 de ese día). Vacío = sin aviso. */
+  remind?: number[];
+  /** Id en Google Calendar de los eventos que se crearon allí (los creados en la app usan un id derivado del suyo). */
+  gcalId?: string;
+}
+
 export interface Collections {
   groups: Record<string, Group>;
   students: Record<string, Student>;
@@ -266,12 +291,13 @@ export interface Collections {
   days: Record<string, DayOff>;
   juntas: Record<string, JuntaNote>;
   annotations: Record<string, Annotation>;
+  events: Record<string, CalEvent>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events',
 ];
 
 export interface Doc extends Collections {
@@ -282,7 +308,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {},
   };
 }
 

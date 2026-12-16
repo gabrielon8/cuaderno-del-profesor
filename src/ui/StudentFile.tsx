@@ -8,6 +8,7 @@ import { today } from './Attendance';
 import { ask } from './dialogs';
 import { CalChip } from './Junta';
 import { Modal } from './Modal';
+import { eventTime, kindInfo } from '../model/calendar';
 
 // Ficha del alumno: se abre desde cualquier sitio con openStudent(id).
 let current: { id: string; notebookId?: string } | null = null;
@@ -128,6 +129,19 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
             <button className="primary" onClick={save}>{editing ? 'Guardar cambios' : 'Añadir'}</button>
           </div>
         </div>
+        {(() => {
+          const evs = live(doc.events).filter((e) => e.studentId === id).sort((a, b) => b.date.localeCompare(a.date));
+          return evs.length > 0 && <>
+            <h4>Tutorías y citas en el calendario</h4>
+            <ul className="sf-list">
+              {evs.map((e) => (
+                <li key={e.id} style={{ borderLeft: `4px solid ${kindInfo(e.kind).color}`, paddingLeft: 6 }}>
+                  <b>{dmy(e.date)}</b> · {eventTime(e)} · {e.title}{e.date >= today() ? ' (próxima)' : ''}
+                </li>
+              ))}
+            </ul>
+          </>;
+        })()}
         {!f.annotations.length && <p className="hint">Sin anotaciones. Úsalas para conducta, trabajo diario o reuniones con la familia.</p>}
         <ul className="sf-list">
           {f.annotations.map((a) => (

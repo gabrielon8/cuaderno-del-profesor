@@ -1,8 +1,15 @@
 // Acceso a Google Drive por su API REST.
 // Ámbitos: drive.file (la app solo puede modificar lo que crea ella) y
 // drive.readonly (para leer los cambios que deja Claude en su carpeta).
+// Y Google Calendar (eventos del calendario elegido).
 
-export const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
+export const SCOPES = [
+  'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/drive.readonly',
+  // Google Calendar: crear y cambiar eventos, y ver la lista de calendarios para elegir uno.
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+].join(' ');
 export const APP_FOLDER = 'Cuaderno del profesor';
 export const CLAUDE_FOLDER = 'Cuaderno del profesor – Claude';
 const API = 'https://www.googleapis.com/drive/v3';
@@ -119,7 +126,7 @@ export function webTokenProvider(clientId: string) {
   return {
     /** interactive = true solo cuando el usuario pulsa «Conectar». */
     async get(interactive = false): Promise<string> {
-      if (token && Date.now() < expires) return token;
+      if (!interactive && token && Date.now() < expires) return token;
       if (pending) return pending;
       pending = (async () => {
         await loadGis();

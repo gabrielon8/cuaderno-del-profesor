@@ -26,12 +26,17 @@ import { Planner, notebookColor } from './Planner';
 import { notebookAt, periodsOf, sessionAt } from '../model/planner';
 import { notebookLabel } from '../model/export';
 import { today } from './Attendance';
+import { CalendarView } from './Calendar';
+import { ReminderBar, startReminders } from './reminders';
+import { eventsBetween, eventTime, kindInfo } from '../model/calendar';
+import { addDays, longDate } from '../model/planner';
 
 type View =
   | { k: 'home' }
   | { k: 'backups' }
   | { k: 'rubrics' }
   | { k: 'planner' }
+  | { k: 'calendar'; eventId?: string }
   | { k: 'curriculum' }
   | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
@@ -58,6 +63,7 @@ export function App() {
     window.addEventListener('keydown', k);
     const t = setInterval(() => void localBackup(), 60 * 60 * 1000);
     void localBackup();
+    startReminders();
     return () => { window.removeEventListener('keydown', k); clearInterval(t); };
   }, []);
 
@@ -129,6 +135,9 @@ export function App() {
     title = 'Planificador';
     body = <Planner doc={doc} onOpenNotebook={(id) => setView({ k: 'notebook', notebookId: id })}
       onAttendance={(groupId, date) => setView({ k: 'group', groupId, tab: 'attendance', date })} />;
+  } else if (v.k === 'calendar') {
+    title = 'Calendario';
+    body = <CalendarView key={v.eventId ?? ''} doc={doc} initialEvent={v.eventId} />;
   } else if (v.k === 'curriculum') {
     title = 'Currículo LOMLOE · Primaria (Madrid)';
     body = <CurriculumBrowser />;
@@ -141,7 +150,7 @@ export function App() {
   } else {
     body = (
       <div className="panel">
-        <TodayCard doc={doc} onOpen={() => setView({ k: 'planner' })} />
+        <TodayCard doc={doc} onOpen={() => setView({ k: 'planner' })} onEvent={(eventId) => setView({ k: 'calendar', eventId })} />
         <h2>Mis grupos</h2>
         {!groups.length && <p>Empieza creando un grupo (p. ej. «3.º A»), añade sus alumnos y crea un cuaderno por asignatura.</p>}
         {groups.map((g) => (
@@ -191,12 +200,13 @@ export function App() {
             </div>
           ))}
           <hr />
+          <button className={v.k === 'calendar' ? 'on' : ''} onClick={() => setView({ k: 'calendar' })}>📅 Calendario</button>
           <button className={v.k === 'planner' ? 'on' : ''} onClick={() => setView({ k: 'planner' })}>🗓 Planificador</button>
           <button className={v.k === 'rubrics' ? 'on' : ''} onClick={() => setView({ k: 'rubrics' })}>▦ Rúbricas</button>
           <button className={v.k === 'curriculum' ? 'on' : ''} onClick={() => setView({ k: 'curriculum' })}>📚 Currículo</button>
           <button className={v.k === 'backups' ? 'on' : ''} onClick={() => setView({ k: 'backups' })}>💾 Copias y datos</button>
         </nav>
-        <main className="content">{body}</main>
+        <main className="content"><ReminderBar onOpen={() => setView({ k: 'calendar' })} />{body}</main>
       </div>
 
       <StudentFileHost />
@@ -276,16 +286,18 @@ function AddTop({ termId, onClose }: { termId: string; onClose: () => void }) {
 }
 
 
-/** Inicio: las clases de hoy según el horario. */
-function TodayCard({ doc, onOpen }: { doc: Doc; onOpen: () => void }) {
+/** Inicio: las clases de hoy según el horario y los eventos de hoy y de los próximos días. */
+function TodayCard({ doc, onOpen, onEvent }: { doc: Doc; onOpen: () => void; onEvent: (id: string) => void }) {
   const t = today();
   const periods = periodsOf(doc).filter((p) => !p.label);
-  if (!periods.length) return null;
   const items = periods.map((p) => ({ p, nb: notebookAt(doc, t, p.id), s: sessionAt(doc, t, p.id) })).filter((x) => x.nb || x.s?.plan);
+  const events = eventsBetween(doc, t, addDays(t, 7));
+  if (!periods.length && !events.length) return null;
+  const day = (d: string) => (d <= t ? 'Hoy' : d === addDays(t, 1) ? 'Mañana' : longDate(d));
   return (
     <div className="card today-card">
       <h3>Hoy <small>{new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</small></h3>
-      {!items.length ? <p className="hint">No tienes clases hoy en el horario.</p> : (
+      {periods.length > 0 && (!items.length ? <p className="hint">No tienes clases hoy en el horario.</p> : (
         <ul className="today-list">
           {items.map(({ p, nb, s }) => (
             <li key={p.id} style={{ background: notebookColor(doc, nb) }}>
@@ -293,8 +305,25 @@ function TodayCard({ doc, onOpen }: { doc: Doc; onOpen: () => void }) {
             </li>
           ))}
         </ul>
-      )}
-      <button onClick={onOpen}>Abrir planificador</button>
+      ))}
+      {events.length > 0 && <>
+        <h4>Eventos de esta semana</h4>
+        <ul className="today-events">
+          {events.map((e) => {
+            const k = kindInfo(e.kind);
+            return (
+              <li key={e.id}><button className="ev-row" style={{ borderLeftColor: k.color }} onClick={() => onEvent(e.id)}>
+                <span className="ev-time">{day(e.date)}<br /><small>{eventTime(e)}</small></span>
+                <span className="ev-main"><b>{e.title}</b><small><span className="dot" style={{ background: k.color }} /> {k.label}{e.place ? ` · ${e.place}` : ''}</small></span>
+              </button></li>
+            );
+          })}
+        </ul>
+      </>}
+      <div className="row wrap">
+        {periods.length > 0 && <button onClick={onOpen}>Abrir planificador</button>}
+        {events.length > 0 && <button onClick={() => onEvent('')}>Abrir calendario</button>}
+      </div>
     </div>
   );
 }

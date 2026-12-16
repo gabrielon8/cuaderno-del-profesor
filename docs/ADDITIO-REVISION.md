@@ -176,7 +176,7 @@ Todo lo demás que dice el README existe en el código: deshacer y rehacer, copi
 
 ### Prioridad alta (lo usas cada semana)
 
-**1. Calendario de eventos.**
+**1. Calendario de eventos.** ✅ Hecho (16-12-2026): `src/model/calendar.ts`, `src/sync/gcal.ts`, `src/ui/Calendar.tsx`, con sincronización con Google Calendar y avisos.
 - Por qué: 23 eventos en noviembre y 12 en diciembre (la mayoría, tutorías con familias). Es lo más usado que la app no tiene, y Additio lo hace mal (sin tipos, colores ni grupo).
 - Qué:
   - Tipos con color: tutoría, examen, reunión, salida, formación, otro.

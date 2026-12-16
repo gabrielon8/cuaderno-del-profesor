@@ -10,6 +10,22 @@ import type { Doc, SessionLink } from '../model/types';
 import { today } from './Attendance';
 import { ask, notify } from './dialogs';
 import { Modal, PromptModal } from './Modal';
+import { eventsOn, eventTime, kindInfo } from '../model/calendar';
+
+/** Eventos del calendario de ese día, en pequeño. */
+function DayEvents({ doc, date }: { doc: Doc; date: string }) {
+  const evs = eventsOn(doc, date);
+  if (!evs.length) return null;
+  return (
+    <div className="p-events">
+      {evs.map((e) => {
+        const k = kindInfo(e.kind);
+        return <span key={e.id} className="p-ev" style={{ borderLeftColor: k.color, background: k.bg }} title={`${k.label} · ${eventTime(e)} · ${e.title}`}>
+          {e.start && <b>{e.start}</b>} {e.title}</span>;
+      })}
+    </div>
+  );
+}
 
 const PALETTE = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#ede9fe', '#ffedd5', '#cffafe', '#e0e7ff', '#f1f5d8', '#fde2e2'];
 
@@ -101,6 +117,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
                   <button className="day-head" title="Ver este día" onClick={() => { setDate(d); setMode('day'); }}>
                     {DAY_NAMES[i]} <small>{shortDate(d)}</small>
                   </button>
+                  <DayEvents doc={doc} date={d} />
                 </th>
               ))}
             </tr>
@@ -299,6 +316,7 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
   const wd = weekday(date);
   return (
     <div className="day-view">
+      <DayEvents doc={doc} date={date} />
       {off ? (
         <div className="card p-off day-off">
           <b>No lectivo</b>{doc.days[date]?.note ? ` · ${doc.days[date].note}` : ''}

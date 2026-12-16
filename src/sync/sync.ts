@@ -36,7 +36,7 @@ function saveMeta(m: ReturnType<typeof loadMeta>) {
  *  4. sube el resultado y, una vez al día, guarda una copia con fecha.
  * La fusión es por registro (gana el más reciente), así que repetirla no estropea nada.
  */
-export async function syncOnce(api: DriveApi, meta = loadMeta(), today = localDay()) {
+export async function syncOnce(api: DriveApi, meta = loadMeta(), today = localDay(), extra?: () => Promise<void>) {
   let ctx = meta.ctx;
   if (!ctx) {
     const folder = (await api.findFolder(APP_FOLDER, true)) ?? (await api.createFolder(APP_FOLDER));
@@ -70,6 +70,9 @@ export async function syncOnce(api: DriveApi, meta = loadMeta(), today = localDa
     }
   }
 
+  // Otros pasos (Google Calendar) entre lo que llega y lo que se sube. Sus errores no paran Drive.
+  if (extra) { try { await extra(); } catch (e) { console.warn('Paso extra de sincronización', e); } }
+
   const data = compact(exportDoc());
   if (ctx.fileId) await api.updateJson(ctx.fileId, data);
   else ctx.fileId = (await api.createJson(MAIN_FILE, ctx.folderId, data)).id;
@@ -97,6 +100,9 @@ const set = (p: Partial<SyncState>) => { state = { ...state, ...p }; subs.forEac
 export const useSync = () => useSyncExternalStore((l) => (subs.add(l), () => subs.delete(l)), () => state);
 
 let api: DriveApi | null = null;
+let extraStep: (() => Promise<void>) | undefined;
+/** Paso que se ejecuta en cada sincronización, después de bajar y antes de subir (Google Calendar). */
+export function setExtraStep(fn: (() => Promise<void>) | undefined) { extraStep = fn; }
 let running: Promise<void> | null = null;
 let syncedVersion = -1;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -127,7 +133,7 @@ export function syncNow(): Promise<void> {
   if (!navigator.onLine) { set({ pending: getLocalVersion() !== syncedVersion }); return Promise.resolve(); }
   const version = getLocalVersion();
   set({ phase: 'syncing', error: undefined });
-  running = syncOnce(api)
+  running = syncOnce(api, undefined, undefined, extraStep)
     .then(({ claudeApplied }) => {
       syncedVersion = version;
       set({ phase: 'idle', lastSync: Date.now(), pending: getLocalVersion() !== version, claudeApplied });
