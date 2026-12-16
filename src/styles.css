@@ -248,3 +248,26 @@ table.timetable { border-collapse: collapse; }
   .navgrp { order: -1; width: 100%; justify-content: space-between; }
 }
 .cell .conv { position: absolute; right: 2px; bottom: 0; font-size: 10px; color: #1f4e79; pointer-events: none; font-weight: 600; }
+
+/* ---------- Junta de evaluación ---------- */
+.cal { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.jsum { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.jsum > div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; min-width: 78px; display: flex; flex-direction: column; }
+.jsum small { font-size: 11px; color: #5b6773; }
+.jsum b { font-size: 18px; }
+.jsum b small { font-size: 11px; font-weight: normal; }
+.bad { color: var(--red); }
+.jfails { font-size: 13px; background: #fdf0f0; border-radius: 6px; padding: 6px 8px; }
+.jtable { max-height: none; }
+.junta .list td.num, .junta .list th.num { text-align: center; }
+.jcell { white-space: nowrap; }
+.jgrade .real { color: #8a96a3; margin-right: 4px; font-weight: normal; }
+.jin { width: 34px; padding: 2px 4px; margin-left: 6px; text-align: center; font-size: 12px; border-color: transparent; background: transparent; }
+.jin:hover, .jin:focus { border-color: var(--line); background: #fff; }
+.jobs input { width: 100%; min-width: 180px; font-size: 13px; border-color: transparent; background: transparent; }
+.jobs input:hover, .jobs input:focus { border-color: var(--line); background: #fff; }
+.jobs input::placeholder { color: #9aa5b1; font-style: italic; }
+.junta textarea { width: 100%; resize: vertical; font-size: 14px; }
+.blocks tr.sub td:first-child { padding-left: 22px; color: #3b4652; }
+.row.top { align-items: flex-start; }
+.row.top .card { flex: 1; min-width: 260px; }

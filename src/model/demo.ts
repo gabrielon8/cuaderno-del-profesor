@@ -79,6 +79,12 @@ export function loadDemo() {
       }
       setGrade(part, s.id, icons[i % icons.length]);
     });
+    if (isMat) {
+      // Examen de 8 preguntas: se escriben los aciertos y la app calcula la nota sobre 10.
+      const tablas = addNode(term.id, byName('Exámenes'), 'column', 'Examen de tablas (8 preguntas)', { max: 8, criteria: ['2.2'] });
+      students.forEach((s, i) => setGrade(tablas, s.id, i === 9 ? 'NP' : (i * 3) % 9));
+      setComment(tablas, students[9].id, 'No presentado');
+    }
     setComment(exam, students[3].id, 'No vino y no se pudo evaluar');
     setComment(f2, students[5].id, 'Entrega tarde');
   }

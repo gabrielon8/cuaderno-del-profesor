@@ -209,6 +209,32 @@ export interface DayOff extends Meta {
   note?: string;
 }
 
+/**
+ * Datos de la junta de evaluación. period = «T1», «T2»… (pestaña por posición) o «F» (final del curso).
+ *  - id `nb|${notebookId}|${period}|${studentId}`: nota de junta puesta a mano (grade) y observación (text).
+ *  - id `nb|${notebookId}|${period}`: valoración de la asignatura (text).
+ *  - id `group|${groupId}|${period}|${studentId}`: observación en la hoja de notas del grupo (text).
+ */
+export interface JuntaNote extends Meta {
+  id: string;
+  scope: 'nb' | 'group';
+  ref: string;
+  period: string;
+  studentId?: string;
+  grade?: number;
+  text?: string;
+}
+
+/** Anotación con fecha sobre un alumno (ficha del alumno). */
+export interface Annotation extends Meta {
+  id: string;
+  studentId: string;
+  date: string; // AAAA-MM-DD
+  kind: 'positivo' | 'negativo' | 'nota';
+  text: string;
+  notebookId?: string;
+}
+
 export interface Collections {
   groups: Record<string, Group>;
   students: Record<string, Student>;
@@ -223,12 +249,14 @@ export interface Collections {
   slots: Record<string, Slot>;
   sessions: Record<string, Session>;
   days: Record<string, DayOff>;
+  juntas: Record<string, JuntaNote>;
+  annotations: Record<string, Annotation>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations',
 ];
 
 export interface Doc extends Collections {
@@ -239,7 +267,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {},
   };
 }
 

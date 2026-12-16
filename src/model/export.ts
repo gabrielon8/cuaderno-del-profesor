@@ -7,6 +7,9 @@ import {
 import {
   addDays, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, sessionAt, shortDate, slotAt, type DiaryEntry,
 } from './planner';
+import {
+  blockMeans, calInfo, CALS, groupSheet, juntaId, juntaRow, pct, statsOf, type Period as JPeriod,
+} from './junta';
 
 export function downloadBlob(blob: Blob, name: string) {
   const a = document.createElement('a');
@@ -215,4 +218,137 @@ export async function exportDiaryPdf(doc: Doc, nb: Notebook, entries: DiaryEntry
     columnStyles: { 0: { cellWidth: 32 } },
   });
   downloadBlob(pdf.output('blob'), `${fileBase(doc, nb)}_cuaderno_de_clase.pdf`);
+}
+
+// ---------- Junta de evaluación ----------
+
+const hex = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+
+/** Pinta «6̶ 4»: la nota real tachada en gris y la de junta en negrita (compensatoria o nota a mano). */
+function drawStruck(pdf: any, cell: any, real: string, junta: string) {
+  const fs = cell.styles.fontSize;
+  pdf.setFontSize(fs);
+  const wr = pdf.getTextWidth(real), gap = 1.5;
+  pdf.setFont(undefined, 'bold');
+  const wj = pdf.getTextWidth(junta);
+  pdf.setFont(undefined, 'normal');
+  const x0 = cell.x + (cell.width - (wr + gap + wj)) / 2;
+  const y = cell.y + cell.height / 2 + fs * 0.12;
+  pdf.setTextColor(140, 150, 160);
+  pdf.text(real, x0, y);
+  pdf.setDrawColor(140, 150, 160);
+  pdf.line(x0 - 0.3, y - fs * 0.12, x0 + wr + 0.3, y - fs * 0.12);
+  pdf.setTextColor(0, 0, 0);
+  pdf.setFont(undefined, 'bold');
+  pdf.text(junta, x0 + wr + gap, y);
+  pdf.setFont(undefined, 'normal');
+}
+const struckOf = (g: { comp: boolean; override: boolean; rounded: number | null; junta: number | null } | null | undefined) =>
+  g && g.junta !== null && (g.comp || g.override) && g.rounded !== null && g.rounded !== g.junta ? [fmt(g.rounded), fmt(g.junta)] as const : null;
+
+/** Informe de una asignatura para la junta (decimal, redondeada, nota de junta, calificación, observaciones). */
+export async function exportJuntaPdf(doc: Doc, nb: Notebook, p: JPeriod) {
+  const { pdf, autoTable } = await newPdf('portrait');
+  const rows = studentsOf(doc, nb).map((s) => juntaRow(doc, nb, p, s));
+  const st = statsOf(rows.map((r) => r.junta));
+  const W = pdf.internal.pageSize.getWidth();
+  pdf.setFontSize(14);
+  pdf.text(`${notebookLabel(doc, nb.id)} · ${p.label} · Junta de evaluación`, 10, 13);
+  pdf.setFontSize(8);
+  pdf.text(new Date().toLocaleDateString('es-ES'), W - 10, 13, { align: 'right' });
+  autoTable(pdf, {
+    startY: 18, margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8.5, halign: 'center' },
+    head: [['Alumnos', 'Aprobados', 'Suspensos', ...CALS.map((c) => c.label), 'Media']],
+    body: [[String(st.n), `${st.pass} (${pct(st.pass, st.graded)})`, `${st.fail} (${pct(st.fail, st.graded)})`, ...CALS.map((c) => String(st.byCal[c.k])), fmt(st.mean, 2)]],
+  });
+  const fails = rows.filter((r) => r.junta !== null && r.junta < 5);
+  let y = (pdf as any).lastAutoTable.finalY + 5;
+  if (fails.length) {
+    pdf.setFontSize(9);
+    const t = pdf.splitTextToSize(`Suspensos (${fails.length}): ${fails.map((r) => `${r.s.firstName} ${r.s.lastName} (${r.junta})`).join(', ')}.`, W - 20);
+    pdf.text(t, 10, y);
+    y += t.length * 4 + 2;
+  }
+  autoTable(pdf, {
+    startY: y, margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8, cellPadding: 1.2, valign: 'middle' },
+    head: [['Nº', 'Alumno', 'Decimal', 'Redondeada', 'Nota junta', 'Calificación', 'Observaciones']],
+    body: rows.map((r, i) => [String(i + 1), `${r.s.lastName}, ${r.s.firstName}`, fmt(r.decimal, 2), fmt(r.rounded),
+      r.junta === null ? '' : struckOf(r) ? ' ' : fmt(r.junta),
+      calInfo(r.junta)?.label ?? '', [r.obs ?? (r.comp ? 'Compensatoria.' : ''), r.obs ? '' : r.comments.join('; ')].filter(Boolean).join(' ')]),
+    columnStyles: { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 46 }, 2: { halign: 'center', cellWidth: 15 }, 3: { halign: 'center', cellWidth: 20 }, 4: { halign: 'center', cellWidth: 18 }, 5: { cellWidth: 22 } },
+    didDrawCell: (d: any) => {
+      const st = d.section === 'body' && d.column.index === 4 && struckOf(rows[d.row.index]);
+      if (st) drawStruck(pdf, d.cell, st[0], st[1]);
+    },
+    didParseCell: (d: any) => {
+      if (d.section === 'body' && d.column.index === 5) {
+        const c = calInfo(rows[d.row.index].junta);
+        if (c) { d.cell.styles.fillColor = hex(c.bg); d.cell.styles.textColor = hex(c.color); }
+      }
+    },
+  });
+  const blocks = blockMeans(doc, nb, p);
+  if (blocks.length) {
+    autoTable(pdf, {
+      margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8, cellPadding: 1 },
+      head: [['Bloque', 'Media del grupo']], body: blocks.map((b) => [(b.depth ? '    ' : '') + b.label, fmt(b.mean, 2)]),
+      columnStyles: { 1: { halign: 'center', cellWidth: 30 } },
+    });
+  }
+  const v = doc.juntas[juntaId(nb.id, p.key)];
+  if (v && !v._del && v.text) {
+    let yy = (pdf as any).lastAutoTable.finalY + 7;
+    const lines = pdf.splitTextToSize(v.text, W - 20);
+    if (yy + 10 > pdf.internal.pageSize.getHeight() - 10) { pdf.addPage(); yy = 15; }
+    pdf.setFontSize(11); pdf.text('Valoración para la junta', 10, yy);
+    pdf.setFontSize(9);
+    for (const l of lines) {
+      yy += 4.5;
+      if (yy > pdf.internal.pageSize.getHeight() - 10) { pdf.addPage(); yy = 15; }
+      pdf.text(l, 10, yy);
+    }
+  }
+  downloadBlob(pdf.output('blob'), `${fileBase(doc, nb)}_junta_${p.key}.pdf`);
+}
+
+/** Hoja de notas del grupo con todas las asignaturas y los resúmenes. */
+export async function exportGroupSheetPdf(doc: Doc, groupId: string, period: string, label: string) {
+  const { pdf, autoTable } = await newPdf('landscape');
+  const sh = groupSheet(doc, groupId, period);
+  pdf.setFontSize(14);
+  pdf.text(`${doc.groups[groupId]?.name ?? ''} · ${label} · Hoja de notas para la junta`, 10, 13);
+  autoTable(pdf, {
+    startY: 18, margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8.5, cellPadding: 1.2, halign: 'center' },
+    head: [['Nº', 'Alumno', ...sh.nbs.map((n) => n.subject), 'Media', 'Susp.', 'Observaciones']],
+    body: sh.rows.map((r, i) => [String(i + 1), `${r.s.lastName}, ${r.s.firstName}`,
+      ...r.grades.map((g) => (g?.junta == null ? '' : struckOf(g) ? ' ' : fmt(g.junta))),
+      fmt(r.mean, 2), r.grades.some((g) => g?.junta != null) ? String(r.fails) : '', r.obs ?? '']),
+    columnStyles: { 0: { cellWidth: 8 }, 1: { halign: 'left', cellWidth: 55 }, [sh.nbs.length + 4]: { halign: 'left', cellWidth: 70 } },
+    didParseCell: (d: any) => {
+      const k = d.column.index - 2;
+      if (d.section === 'body' && k >= 0 && k < sh.nbs.length) {
+        const c = calInfo(sh.rows[d.row.index].grades[k]?.junta);
+        if (c) d.cell.styles.fillColor = hex(c.bg);
+      }
+    },
+    didDrawCell: (d: any) => {
+      const k = d.column.index - 2;
+      const st = d.section === 'body' && k >= 0 && k < sh.nbs.length && struckOf(sh.rows[d.row.index].grades[k]);
+      if (st) drawStruck(pdf, d.cell, st[0], st[1]);
+    },
+  });
+  autoTable(pdf, {
+    margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8.5, cellPadding: 1, halign: 'center' }, tableWidth: 'wrap',
+    head: [['', ...sh.nbs.map((n) => n.subject)]],
+    body: [...CALS.map((c) => [c.label, ...sh.bySubject.map((st) => String(st.byCal[c.k]))]),
+      ['Aprobados', ...sh.bySubject.map((st) => `${st.pass} (${pct(st.pass, st.graded)})`)],
+      ['Suspensos', ...sh.bySubject.map((st) => String(st.fail))]],
+    columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+  });
+  autoTable(pdf, {
+    margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8.5, cellPadding: 1 }, tableWidth: 'wrap',
+    head: [['Alumnos que…', '']],
+    body: [['Aprueban todo', String(sh.byFails[0])], ['Suspenden 1', String(sh.byFails[1])], ['Suspenden 2', String(sh.byFails[2])], ['Suspenden 3 o más', String(sh.byFails[3])]],
+  });
+  downloadBlob(pdf.output('blob'), `${(doc.groups[groupId]?.name ?? 'grupo').replace(/[\\/:*?"<>|.º]+/g, '').replace(/\s+/g, '_')}_hoja_junta_${period}.pdf`);
 }

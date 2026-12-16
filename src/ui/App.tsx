@@ -19,6 +19,7 @@ import { DialogHost } from './dialogs';
 import { loadDemo } from '../model/demo';
 import { CriteriaGrid, CurriculumBrowser } from './Curriculum';
 import { Diary } from './Diary';
+import { GroupSheet, NotebookJunta } from './Junta';
 import { Planner, notebookColor } from './Planner';
 import { notebookAt, periodsOf, sessionAt } from '../model/planner';
 import { notebookLabel } from '../model/export';
@@ -30,7 +31,7 @@ type View =
   | { k: 'rubrics' }
   | { k: 'planner' }
   | { k: 'curriculum' }
-  | { k: 'group'; groupId: string; tab: 'students' | 'attendance'; date?: string }
+  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
 
 const loadView = (): View => {
@@ -73,7 +74,7 @@ export function App() {
     const nb = doc.notebooks[v.notebookId];
     const g = doc.groups[nb.groupId];
     const terms = live(doc.terms).filter((t) => t.notebookId === nb.id).sort((a, b) => a.order - b.order);
-    const special = v.termId === 'final' || v.termId === 'criterios' || v.termId === 'diario';
+    const special = v.termId === 'final' || v.termId === 'criterios' || v.termId === 'diario' || v.termId === 'junta';
     const termId = special ? v.termId : v.termId && doc.terms[v.termId] && !doc.terms[v.termId]._del ? v.termId : terms[0]?.id;
     const isTerm = !!termId && !special;
     const nav = {
@@ -89,6 +90,7 @@ export function App() {
           ))}
           <button className={termId === 'final' ? 'tab on final-tab' : 'tab final-tab'} onClick={() => setView({ ...v, termId: 'final' })}>Final</button>
           <button className={termId === 'criterios' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'criterios' })}>Competencias</button>
+          <button className={termId === 'junta' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'junta' })}>Junta</button>
           <button className={termId === 'diario' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'diario' })}>Diario</button>
           <span className="spacer" />
           {isTerm && <button className="primary" onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
@@ -98,6 +100,7 @@ export function App() {
         </div>
         {termId === 'final' ? <FinalGrid doc={doc} notebook={nb} />
           : termId === 'criterios' ? <CriteriaGrid doc={doc} nb={nb} />
+          : termId === 'junta' ? <NotebookJunta doc={doc} nb={nb} />
           : termId === 'diario' ? <Diary doc={doc} nb={nb} onOpenPlanner={() => setView({ k: 'planner' })} {...nav} />
           : termId && <Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} />}
         {isTerm && <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>}
@@ -111,11 +114,12 @@ export function App() {
         <div className="tabs">
           <button className={v.tab === 'students' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'students' })}>Alumnos</button>
           <button className={v.tab === 'attendance' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'attendance' })}>Asistencia</button>
+          <button className={v.tab === 'junta' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'junta' })}>Hoja de junta</button>
           <span className="spacer" />
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
           <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
-        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
+        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
       </>
     );
   } else if (v.k === 'planner') {

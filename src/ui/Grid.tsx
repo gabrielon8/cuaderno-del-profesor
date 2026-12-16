@@ -1,3 +1,4 @@
+import { calInfo } from '../model/junta';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { setComment, setGrade, updateTerm } from '../model/actions';
 import { childrenOf, courseValue, fmt, gradeId, live, nodeValue, numericValue, roundGrade, termValue, weightPercent, parseGradeInput, colMax, NP } from '../model/grading';
@@ -165,7 +166,7 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
                         onRubric={() => setRubricFor({ col: lf.col, i: r })}
                         onMove={(dr, dc) => focusCell(r + dr, c + dc)} />)}
                 <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(fin)}</td>
-                <td className={`final rounded${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(roundGrade(fin, notebook.rounding))}</td>
+                <RoundedCell v={roundGrade(fin, notebook.rounding)} />
               </tr>
             );
           })}
@@ -238,7 +239,7 @@ export function FinalGrid({ doc, notebook }: { doc: Doc; notebook: Notebook }) {
                     return <td key={t.id} className={`avg${v !== null && v < 5 ? ' fail' : ''}`}>{fmt(v)}</td>;
                   })}
                   <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(fin)}</td>
-                  <td className={`final rounded${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(roundGrade(fin, notebook.rounding))}</td>
+                  <RoundedCell v={roundGrade(fin, notebook.rounding)} />
                 </tr>
               );
             })}
@@ -368,4 +369,10 @@ function Cell({ doc, col, s, r, c, onComment, onRubric, onMove }: {
       {mark}
     </td>
   );
+}
+
+/** Nota redondeada con el color fijo de su calificación (rojo, naranja, amarillo, azul, verde). */
+function RoundedCell({ v }: { v: number | null }) {
+  const c = calInfo(v);
+  return <td className="final rounded" style={c ? { background: c.bg, color: c.color } : undefined} title={c?.label}>{fmt(v)}</td>;
 }
