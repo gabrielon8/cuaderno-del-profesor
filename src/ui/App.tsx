@@ -10,6 +10,8 @@ import { RubricLibrary } from './Rubrics';
 import { GroupSettings, NotebookSettings } from './Settings';
 import { exportNotebookXlsx, exportPdf } from '../model/export';
 import { notify } from './dialogs';
+import { SyncBadge } from '../sync/DrivePanel';
+import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
 import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { Students } from './Students';
@@ -32,7 +34,7 @@ export function App() {
   const [view, setViewRaw] = useState<View>(loadView);
   const [menu, setMenu] = useState(false);
   const [editNode, setEditNode] = useState<Node | null>(null);
-  const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string }>(null);
+  const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } }>(null);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export function App() {
           {termId && termId !== 'final' && <button className="primary" onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
           {termId && <button onClick={() => setDialog({ exportFor: nb.id, termId })}>Exportar</button>}
           <button title="Ajustes del cuaderno" onClick={() => setDialog({ nbSettings: nb.id })}>⚙ Ajustes</button>
+          <button className="ask" onClick={() => setDialog({ requests: { notebookId: nb.id } })}>✦ Pedir a Claude</button>
         </div>
         {termId === 'final' ? <FinalGrid doc={doc} notebook={nb} />
           : termId && <Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} />}
@@ -92,6 +95,7 @@ export function App() {
           <button className={v.tab === 'attendance' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'attendance' })}>Asistencia</button>
           <span className="spacer" />
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
+          <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
         {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : <Attendance doc={doc} groupId={g.id} />}
       </>
@@ -134,6 +138,7 @@ export function App() {
         <button className="icon" aria-label="Menú" onClick={() => setMenu(!menu)}>☰</button>
         <h1>{title}</h1>
         <span className="spacer" />
+        <SyncBadge onOpen={() => setView({ k: 'backups' })} />
         <button className="icon" disabled={!canUndo} title={`Deshacer ${undoLabel}`} onClick={undo}>↶</button>
         <button className="icon" disabled={!canRedo} title={`Rehacer ${redoLabel}`} onClick={redo}>↷</button>
       </header>
@@ -171,6 +176,9 @@ export function App() {
       {dialog && typeof dialog === 'object' && 'nbSettings' in dialog && doc.notebooks[dialog.nbSettings] && (
         <NotebookSettings doc={doc} nb={doc.notebooks[dialog.nbSettings]} onClose={() => setDialog(null)}
           onDeleted={() => { setDialog(null); setView({ k: 'home' }); }} />
+      )}
+      {dialog && typeof dialog === 'object' && 'requests' in dialog && (
+        <RequestsModal doc={doc} {...dialog.requests} onClose={() => setDialog(null)} />
       )}
       {dialog && typeof dialog === 'object' && 'groupSettings' in dialog && doc.groups[dialog.groupSettings] && (
         <GroupSettings g={doc.groups[dialog.groupSettings]} onClose={() => setDialog(null)}

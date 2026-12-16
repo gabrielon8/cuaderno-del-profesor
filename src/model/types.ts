@@ -134,6 +134,17 @@ export interface Rubric extends Meta {
   order: number;
 }
 
+/** Petición del maestro a Claude («Pedir a Claude»). Claude la lee en Drive y la marca como hecha. */
+export interface Request extends Meta {
+  id: string;
+  groupId?: string;
+  notebookId?: string;
+  text: string;
+  createdAt: string; // ISO
+  status: 'pendiente' | 'hecho' | 'no se pudo';
+  answer?: string;
+}
+
 export type AttendanceStatus = 'P' | 'F' | 'FJ' | 'R'; // presente, falta, falta justificada, retraso
 
 /** id = `${groupId}|${date}|${studentId}` */
@@ -155,11 +166,12 @@ export interface Collections {
   grades: Record<string, Grade>;
   attendance: Record<string, Attendance>;
   rubrics: Record<string, Rubric>;
+  requests: Record<string, Request>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
-  'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics',
+  'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
 ];
 
 export interface Doc extends Collections {
@@ -170,7 +182,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {},
   };
 }
 

@@ -105,6 +105,24 @@ Se reutilizan en cualquier columna de cualquier cuaderno.
 Nota de una rúbrica: en cada criterio elegido, `score / score máximo × 10`; luego media
 ponderada por `weight`. Los criterios sin elegir no cuentan.
 
+### `requests`: peticiones a Claude
+`groupId?`, `notebookId?`, `text`, `createdAt` (ISO), `status` (`"pendiente"`, `"hecho"`, `"no se pudo"`), `answer?`.
+
+## Archivos en Google Drive
+
+| Carpeta | Quién escribe | Contenido |
+| --- | --- | --- |
+| `Cuaderno del profesor/` | la app | `cuaderno.json` (el cuaderno completo) y `copias/cuaderno-AAAA-MM-DD.json` (30 últimas). |
+| `Cuaderno del profesor – Claude/` | Claude | `cambios-*.json`: archivos de cambios. `LEEME.txt`. |
+
+Un **archivo de cambios** tiene la misma forma que el cuaderno pero solo con los registros
+que cambian (completos), cada uno con `_ts` nuevo y `_dev: "claude"`. La app los fusiona al
+sincronizar y no vuelve a aplicar uno que ya aplicó (salvo que se modifique). Como la fusión
+es por registro y gana el más reciente, aplicarlo dos veces no cambia nada.
+
+Para responder a una petición, el archivo de cambios incluye el registro de `requests`
+con `status: "hecho"` y `answer` con un resumen de lo hecho.
+
 ## Cómo se calcula la nota
 
 1. Cada columna da un valor de 0 a 10, o **nada** si la celda está vacía, es de texto

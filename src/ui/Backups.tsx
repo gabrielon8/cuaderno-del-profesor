@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { exportDoc, listLocalBackups, mergeIn, replaceAll } from '../model/store';
 import type { Doc } from '../model/types';
 import { ask } from './dialogs';
+import { DrivePanel } from '../sync/DrivePanel';
 
 export function downloadJson(doc: Doc, name: string) {
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
@@ -26,10 +27,9 @@ export function Backups() {
   return (
     <div className="panel">
       <h2>Datos y copias de seguridad</h2>
-      <p className="hint">
-        Todo se guarda en este dispositivo al momento. Además se hace una copia local cada día (se guardan 30).
-        La copia automática en Google Drive y la sincronización entre dispositivos llegan en el siguiente paso.
-      </p>
+      <p className="hint">Todo se guarda en este dispositivo al momento. Además se hace una copia local cada día (se guardan 30).</p>
+      <DrivePanel />
+      <h3>Archivo del cuaderno</h3>
       <div className="toolbar">
         <button className="primary" onClick={() => downloadJson(exportDoc(), `cuaderno-${new Date().toISOString().slice(0, 10)}.json`)}>
           Descargar cuaderno (JSON)

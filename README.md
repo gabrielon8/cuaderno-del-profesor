@@ -47,18 +47,16 @@ Hecho:
 - Ajustes: renombrar o borrar grupos, cuadernos y pestañas, añadir pestañas, tipo de redondeo.
 - Exportar a Excel (todo el cuaderno) y PDF (una pestaña o la final).
 
+- Sincronización con Google Drive (código hecho y probado con un Drive simulado; falta probarlo con el real): carpeta «Cuaderno del profesor» con `cuaderno.json` y copias diarias (30), cambios de Claude desde «Cuaderno del profesor – Claude». Ver [docs/GOOGLE-CLOUD.md](docs/GOOGLE-CLOUD.md).
+- «✦ Pedir a Claude»: peticiones guardadas en el cuaderno que Claude atiende desde un chat.
+- Funciona sin conexión en el navegador (service worker).
+
 Pendiente en Fase 1:
-- **Copia automática y sincronización con Google Drive.** Necesita un ID de cliente OAuth de Google Cloud (ver abajo).
-- Empaquetado APK con Capacitor y modo sin conexión completo (service worker).
+- Probar Drive con el ID de cliente real.
+- Publicar la versión web (p. ej. GitHub Pages) para usarla en el portátil con Drive.
+- Empaquetado APK con Capacitor e inicio de sesión nativo de Google en Android.
 - Importador de Additio (cuando haya un Excel de ejemplo exportado).
 
-## Google Drive: lo que hace falta
+## Google Drive
 
-1. Crear un proyecto en Google Cloud Console con la cuenta del maestro.
-2. Activar la API de Google Drive.
-3. Crear un ID de cliente OAuth (tipo «Aplicación web» para el portátil y «Android» para el APK).
-4. Ámbito previsto: `drive.file` (la app solo ve los archivos que crea ella misma, no el resto del Drive).
-
-Diseño previsto: la app sube `Cuaderno/cuaderno.json` a una carpeta visible de Drive.
-Al abrir y cada pocos minutos con conexión: descarga, fusiona con `mergeDocs` y vuelve a
-subir. Además deja una copia diaria con fecha en `Cuaderno/copias/`.
+Pasos para obtener el ID de cliente: [docs/GOOGLE-CLOUD.md](docs/GOOGLE-CLOUD.md).

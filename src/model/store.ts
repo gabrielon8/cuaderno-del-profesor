@@ -119,6 +119,7 @@ export function transact(label: string, fn: (tx: Tx) => void) {
   if (undoStack.length > MAX_UNDO) undoStack.shift();
   redoStack = [];
   emit();
+  localChanged();
 }
 
 export function undo() {
@@ -127,6 +128,7 @@ export function undo() {
   writeRaw([...e.changes].reverse(), false);
   redoStack.push(e);
   emit();
+  localChanged();
 }
 
 export function redo() {
@@ -135,6 +137,7 @@ export function redo() {
   writeRaw(e.changes, true);
   undoStack.push(e);
   emit();
+  localChanged();
 }
 
 export const getDoc = () => doc;
@@ -162,19 +165,46 @@ export async function loadFromDisk() {
 }
 
 /** Fusiona otra copia (de Drive, de un archivo o de Claude). No entra en deshacer. */
-export function mergeIn(other: Doc) {
-  doc = mergeDocs(doc, validateDoc(other));
-  undoStack = [];
-  redoStack = [];
+/** Devuelve true si la otra copia traía algo nuevo. Deshacer sigue funcionando sobre los cambios propios. */
+export function mergeIn(other: Doc): boolean {
+  const merged = mergeDocs(doc, validateDoc(other));
+  let changed = false;
+  for (const c of COLLECTIONS) {
+    const a = doc[c] as Record<string, any>, b = merged[c] as Record<string, any>;
+    for (const id in b) {
+      if (a[id] !== b[id]) { changed = true; lastTs = Math.max(lastTs, b[id]._ts); }
+    }
+  }
+  if (!changed) return false;
+  doc = merged;
   emit();
+  return true;
 }
+
+/** Cuenta los cambios hechos en este dispositivo (para saber si hay algo pendiente de subir). */
+let localVersion = 0;
+export const getLocalVersion = () => localVersion;
+const localListeners = new Set<() => void>();
+export function onLocalChange(l: () => void) { localListeners.add(l); return () => localListeners.delete(l); }
+function localChanged() { localVersion++; localListeners.forEach((l) => l()); }
 
 /** Sustituye todo (restaurar copia). */
 export function replaceAll(other: Doc) {
-  doc = validateDoc(other);
+  // Al restaurar, todo se marca como recién escrito para que gane en la sincronización.
+  const d = validateDoc(other);
+  const dev = deviceId();
+  for (const c of COLLECTIONS) {
+    for (const r of Object.values<any>(d[c])) { r._ts = stamp(); r._dev = dev; }
+    // Lo que no estaba en la copia se marca como borrado, para que la sincronización no lo traiga de vuelta.
+    for (const [id, r] of Object.entries<any>(doc[c])) {
+      if (!(d[c] as any)[id] && !r._del) (d[c] as any)[id] = { ...r, _del: true, _ts: stamp(), _dev: dev };
+    }
+  }
+  doc = d;
   undoStack = [];
   redoStack = [];
   emit();
+  localChanged();
 }
 
 export function exportDoc(): Doc {

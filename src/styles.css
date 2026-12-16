@@ -153,3 +153,17 @@ table.rubric-edit, table.rubric-eval { border-collapse: collapse; width: 100%; m
 .lvl.on { background: var(--blue); color: #fff; border-color: var(--blue); }
 .score { font-size: 16px; }
 .grid thead th:has(.w-in) { min-width: 120px; } .grid .h-weight:has(.w-in) { white-space: nowrap; }
+
+/* v0.3 */
+.top .sync { font-size: 15px; padding: 2px 8px; }
+.top .sync.off { opacity: .6; }
+.top .sync.error, .top .sync.needs-login { color: #ffcdd2; }
+.err { color: var(--red); }
+button.ask { border-color: #b39ddb; color: #4527a0; }
+.requests { list-style: none; padding: 0; }
+.req { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; }
+.req.pend { border-left: 4px solid #f9a825; }
+.req.done { border-left: 4px solid #2e7d32; }
+.req.fail { border-left: 4px solid var(--red); }
+.req p { margin: 4px 0; }
+.req .answer { background: #f3f0fa; padding: 6px; border-radius: 6px; }

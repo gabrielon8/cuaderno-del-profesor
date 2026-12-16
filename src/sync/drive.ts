@@ -1,0 +1,136 @@
+// Acceso a Google Drive por su API REST.
+// Ámbitos: drive.file (la app solo puede modificar lo que crea ella) y
+// drive.readonly (para leer los cambios que deja Claude en su carpeta).
+
+export const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
+export const APP_FOLDER = 'Cuaderno del profesor';
+export const CLAUDE_FOLDER = 'Cuaderno del profesor – Claude';
+const API = 'https://www.googleapis.com/drive/v3';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+
+export interface DriveFile { id: string; name: string; modifiedTime?: string; appProperties?: Record<string, string> }
+
+/** Lo que necesita la sincronización. Se puede sustituir por uno falso en las pruebas. */
+export interface DriveApi {
+  findFolder(name: string, mine: boolean): Promise<DriveFile | null>;
+  createFolder(name: string, parentId?: string): Promise<DriveFile>;
+  findFile(name: string, parentId: string): Promise<DriveFile | null>;
+  listFiles(parentId: string): Promise<DriveFile[]>;
+  readJson(id: string): Promise<unknown>;
+  createJson(name: string, parentId: string, data: unknown): Promise<DriveFile>;
+  updateJson(id: string, data: unknown): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
+export class DriveError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+const q = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+export function restDrive(getToken: () => Promise<string>): DriveApi {
+  async function call(url: string, init: RequestInit = {}): Promise<Response> {
+    const token = await getToken();
+    const res = await fetch(url, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      let msg = res.statusText;
+      try { msg = (await res.json()).error?.message ?? msg; } catch { /* sin cuerpo */ }
+      throw new DriveError(`Drive: ${msg}`, res.status);
+    }
+    return res;
+  }
+  async function list(query: string): Promise<DriveFile[]> {
+    const out: DriveFile[] = [];
+    let page = '';
+    do {
+      const url = `${API}/files?q=${encodeURIComponent(query + ' and trashed = false')}&fields=nextPageToken,files(id,name,modifiedTime,appProperties)&pageSize=200&orderBy=modifiedTime${page ? `&pageToken=${page}` : ''}`;
+      const r = await (await call(url)).json();
+      out.push(...r.files);
+      page = r.nextPageToken ?? '';
+    } while (page);
+    return out;
+  }
+  async function multipart(method: 'POST' | 'PATCH', url: string, meta: object, data: unknown) {
+    const boundary = 'cuaderno' + Math.random().toString(36).slice(2);
+    const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
+      `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(data)}\r\n--${boundary}--`;
+    return (await call(url, { method, headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body })).json();
+  }
+  return {
+    async findFolder(name, mine) {
+      const f = await list(`name = '${q(name)}' and mimeType = 'application/vnd.google-apps.folder'${mine ? " and appProperties has { key = 'cuaderno' and value = 'app' }" : ''}`);
+      return f[0] ?? null;
+    },
+    async createFolder(name, parentId) {
+      const r = await call(`${API}/files?fields=id,name`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: parentId ? [parentId] : undefined, appProperties: { cuaderno: 'app' } }),
+      });
+      return r.json();
+    },
+    async findFile(name, parentId) {
+      return (await list(`name = '${q(name)}' and '${q(parentId)}' in parents`))[0] ?? null;
+    },
+    listFiles(parentId) { return list(`'${q(parentId)}' in parents`); },
+    async readJson(id) { return (await call(`${API}/files/${id}?alt=media`)).json(); },
+    createJson(name, parentId, data) {
+      return multipart('POST', `${UPLOAD}/files?uploadType=multipart&fields=id,name,modifiedTime`, { name, parents: [parentId], mimeType: 'application/json' }, data);
+    },
+    async updateJson(id, data) { await multipart('PATCH', `${UPLOAD}/files/${id}?uploadType=multipart`, {}, data); },
+    async remove(id) { await call(`${API}/files/${id}`, { method: 'DELETE' }); },
+  };
+}
+
+// ---------- Inicio de sesión con Google (web) ----------
+
+declare global { interface Window { google?: any } }
+let gisLoaded: Promise<void> | null = null;
+/** Se carga antes de que el usuario pulse «Conectar», para que la ventana de Google no la bloquee el navegador. */
+export function loadGis(): Promise<void> {
+  gisLoaded ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.onload = () => resolve();
+    s.onerror = () => { gisLoaded = null; reject(new Error('No se pudo cargar el inicio de sesión de Google (¿sin conexión?).')); };
+    document.head.appendChild(s);
+  });
+  return gisLoaded;
+}
+
+/**
+ * Pide tokens de acceso con Google Identity Services. La primera vez muestra la
+ * ventana de Google; después los renueva sin preguntar mientras la sesión siga abierta.
+ */
+export function webTokenProvider(clientId: string) {
+  let token = '';
+  let expires = 0;
+  let client: any;
+  let pending: Promise<string> | null = null;
+  const request = (prompt: '' | 'consent') => new Promise<string>((resolve, reject) => {
+    client.callback = (r: any) => {
+      if (r.error) return reject(new Error(r.error_description || r.error));
+      token = r.access_token;
+      expires = Date.now() + (Number(r.expires_in) - 60) * 1000;
+      resolve(token);
+    };
+    client.error_callback = (e: any) => reject(new Error(e?.message || e?.type || 'Inicio de sesión cancelado'));
+    client.requestAccessToken({ prompt });
+  });
+  return {
+    /** interactive = true solo cuando el usuario pulsa «Conectar». */
+    async get(interactive = false): Promise<string> {
+      if (token && Date.now() < expires) return token;
+      if (pending) return pending;
+      pending = (async () => {
+        await loadGis();
+        client ??= window.google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: SCOPES, callback: () => {} });
+        try { return await request(interactive ? 'consent' : ''); } finally { pending = null; }
+      })();
+      return pending;
+    },
+    signOut() {
+      if (token) window.google?.accounts.oauth2.revoke(token, () => {});
+      token = ''; expires = 0;
+    },
+  };
+}
