@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { setComment, setGrade, updateTerm } from '../model/actions';
-import {
-  childrenOf, courseValue, fmt, gradeId, live, nodeValue, numericValue, roundGrade, termValue, weightPercent,
-} from '../model/grading';
+import { childrenOf, courseValue, fmt, gradeId, live, nodeValue, numericValue, roundGrade, termValue, weightPercent, parseGradeInput, colMax, NP } from '../model/grading';
 import type { CalcMode, Doc, Node, Notebook, Student } from '../model/types';
 import { PromptModal } from './Modal';
 import { notify } from './dialogs';
@@ -60,6 +58,7 @@ function subLabel(doc: Doc, n: Node): string {
   if (n.kind !== 'column' && n.calc && n.calc !== 'weighted') parts.push(n.calc === 'sum' && n.max ? `suma (máx. ${fmt(n.max)})` : MODE_SHORT[n.calc]);
   if (n.kind === 'column') {
     if (n.type === 'rubric') parts.push(`rúbrica${n.rubricId && doc.rubrics[n.rubricId] ? '' : ' ⚠'}`);
+    if ((n.type ?? 'number') === 'number' && colMax(n) !== 10 && pm !== 'sum') parts.push(`sobre ${fmt(colMax(n))}`);
     if (n.criteria?.length) parts.push(`CE ${n.criteria.join(', ')}`);
     else if (n.type && n.type !== 'number') parts.push(typeLabel(n));
     else if (pm !== 'sum' && n.max && n.max !== 10) parts.push(`/${fmt(n.max)}`);
@@ -335,13 +334,13 @@ function Cell({ doc, col, s, r, c, onComment, onRubric, onMove }: {
     const t = raw.trim();
     if (t === shown) return;
     if (type === 'text') return setGrade(col.id, s.id, t || null);
-    if (!t) return setGrade(col.id, s.id, null);
-    const n = parseFloat(t.replace(',', '.'));
-    const max = col.max && col.max > 0 ? col.max : 10;
-    if (!Number.isFinite(n) || n < 0 || n > max) { notify(`«${t}» no es una nota válida en «${col.name}». Tiene que ser un número de 0 a ${fmt(max)}.`); return; }
-    setGrade(col.id, s.id, n);
+    const res = parseGradeInput(t, colMax(col));
+    if ('error' in res) { notify(`${res.error} (columna «${col.name}»)`); return; }
+    setGrade(col.id, s.id, res.value);
   };
   const value = numericValue(col, live_);
+  // Columnas sobre otra escala (p. ej. 8 preguntas): se ve también la nota sobre 10.
+  const conv = type === 'number' && colMax(col) !== 10 && value !== null && live_?.value !== NP ? value : null;
   return (
     <td className={`${cls}${value !== null && value < 5 ? ' low' : ''}`} {...touch} title={live_?.comment}>
       <input
@@ -350,6 +349,7 @@ function Cell({ doc, col, s, r, c, onComment, onRubric, onMove }: {
         className={type === 'text' ? 'txt' : 'num'}
         defaultValue={shown}
         inputMode={type === 'number' ? 'decimal' : 'text'}
+        title={conv !== null ? `${shown} de ${fmt(colMax(col))} = ${fmt(conv)} sobre 10` : undefined}
         onFocus={(e) => e.currentTarget.select()}
         onBlur={(e) => commit(e.currentTarget.value)}
         onKeyDown={(e) => {
@@ -364,6 +364,7 @@ function Cell({ doc, col, s, r, c, onComment, onRubric, onMove }: {
           }
         }}
       />
+      {conv !== null && <span className="conv">{fmt(Math.round(conv * 100) / 100)}</span>}
       {mark}
     </td>
   );

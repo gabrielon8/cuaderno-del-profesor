@@ -297,3 +297,34 @@ describe('importar rúbricas de Excel', () => {
     expect(() => rowsToRubric([['Solo un título']], 'X')).toThrow(/no encuentro la tabla/);
   });
 });
+
+describe('columnas sobre puntos y NP', () => {
+  it('interpreta lo que se escribe', async () => {
+    const { parseGradeInput } = await import('./grading');
+    expect(parseGradeInput('4', 8)).toEqual({ value: 4 });
+    expect(parseGradeInput('4,5', 8)).toEqual({ value: 4.5 });
+    expect(parseGradeInput('4/8', 8)).toEqual({ value: 4 });
+    expect(parseGradeInput('4/8', 10)).toEqual({ value: 5 });
+    expect(parseGradeInput('3/4', 8)).toEqual({ value: 6 });
+    expect(parseGradeInput('50%', 8)).toEqual({ value: 4 });
+    expect(parseGradeInput('np', 8)).toEqual({ value: 'NP' });
+    expect(parseGradeInput('', 8)).toEqual({ value: null });
+    expect('error' in parseGradeInput('9', 8)).toBe(true);
+    expect('error' in parseGradeInput('5/4', 8)).toBe(true);
+    expect('error' in parseGradeInput('abc', 8)).toBe(true);
+  });
+
+  it('4 de 8 es un 5; NP cuenta 0 y vacío no cuenta', () => {
+    const { term, ana, luis } = setup();
+    const ex = addNode(term.id, null, 'column', 'Examen 8 preguntas', { max: 8 });
+    const f = addNode(term.id, null, 'column', 'Ficha');
+    setGrade(ex, ana.id, 4);
+    setGrade(f, ana.id, 7);
+    expect(termValue(getDoc(), term.id, ana.id)).toBeCloseTo(6); // (5 + 7) / 2
+    setGrade(ex, luis.id, 'NP');
+    setGrade(f, luis.id, 8);
+    expect(termValue(getDoc(), term.id, luis.id)).toBeCloseTo(4); // (0 + 8) / 2
+    setGrade(ex, luis.id, null);
+    expect(termValue(getDoc(), term.id, luis.id)).toBeCloseTo(8); // vacío no cuenta
+  });
+});

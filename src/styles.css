@@ -247,3 +247,4 @@ table.timetable { border-collapse: collapse; }
 @media (max-width: 600px) {
   .navgrp { order: -1; width: 100%; justify-content: space-between; }
 }
+.cell .conv { position: absolute; right: 2px; bottom: 0; font-size: 10px; color: #1f4e79; pointer-events: none; font-weight: 600; }

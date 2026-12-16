@@ -1,4 +1,4 @@
-import { columnsInOrder, courseValue, fmt, gradeId, live, roundGrade, termValue } from './grading';
+import { colMax, columnsInOrder, courseValue, fmt, gradeId, live, numericValue, roundGrade, termValue } from './grading';
 import type { Doc, Node, Notebook } from './types';
 import {
   achievementShort, areaById, competenciaGrades, competenciaOf, criteriaFor, criteriaGrades, curriculumOf, linkedColumns,
@@ -49,12 +49,18 @@ export async function exportNotebookXlsx(doc: Doc, nb: Notebook) {
 
   const sheets = terms.map((t) => {
     const cols = columnsInOrder(doc, t.id);
-    const header = [bold('Apellidos'), bold('Nombre'), ...cols.map((c) => bold(pathOf(doc, c))), bold(`Nota final ${t.name}`), bold('Redondeada')];
+    const scaled = (c: Node) => (c.type ?? 'number') === 'number' && colMax(c) !== 10;
+    const header = [bold('Apellidos'), bold('Nombre'), ...cols.flatMap((c) => scaled(c)
+      ? [bold(`${pathOf(doc, c)} (sobre ${fmt(colMax(c))})`), bold(`${c.name} (sobre 10)`)] : [bold(pathOf(doc, c))]),
+      bold(`Nota final ${t.name}`), bold('Redondeada')];
     const data = students.map((s) => {
       const fin = termValue(doc, t.id, s.id);
-      return [val(s.lastName), val(s.firstName), ...cols.map((c) => val(cellText(doc, c, s.id))), val(r2(fin)), val(roundGrade(fin, nb.rounding))];
+      return [val(s.lastName), val(s.firstName), ...cols.flatMap((c) => scaled(c)
+        ? [val(cellText(doc, c, s.id)), val(r2(numericValue(c, doc.grades[gradeId(c.id, s.id)])))] : [val(cellText(doc, c, s.id))]),
+        val(r2(fin)), val(roundGrade(fin, nb.rounding))];
     });
-    return { sheet: t.name.slice(0, 31), data: [header, ...data] as any, columns: [{ width: 22 }, { width: 14 }, ...cols.map(() => ({ width: 14 })), { width: 14 }, { width: 12 }] };
+    const width = cols.reduce((n, c) => n + (scaled(c) ? 2 : 1), 0);
+    return { sheet: t.name.slice(0, 31), data: [header, ...data] as any, columns: [{ width: 22 }, { width: 14 }, ...Array.from({ length: width }, () => ({ width: 14 })), { width: 14 }, { width: 12 }] };
   });
   sheets.push({
     sheet: 'Final',
@@ -97,6 +103,9 @@ export async function exportPdf(doc: Doc, nb: Notebook, termId: string) {
         const g = doc.grades[gradeId(c.id, s.id)];
         if (c.type === 'icon' && g && !g._del && g.value) return c.options?.find((o) => o.key === g.value)?.label ?? '';
         const v = cellText(doc, c, s.id);
+        if (typeof v === 'number' && (c.type ?? 'number') === 'number' && colMax(c) !== 10) {
+          return `${fmt(v)} (${fmt(r2(numericValue(c, g)))})`;
+        }
         return v === null ? '' : typeof v === 'number' ? fmt(v) : String(v);
       }), fmt(fin), fmt(roundGrade(fin, nb.rounding))];
     });

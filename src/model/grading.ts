@@ -18,6 +18,7 @@ export function rawValue(col: Node, g: Grade | undefined): number | null {
   switch (col.type ?? 'number') {
     case 'number':
     case 'rubric': {
+      if (g.value === NP) return 0;
       const v = typeof g.value === 'number' ? g.value : parseFloat(String(g.value).replace(',', '.'));
       return Number.isFinite(v) ? v : null;
     }
@@ -27,6 +28,42 @@ export function rawValue(col: Node, g: Grade | undefined): number | null {
     case 'text':
       return null;
   }
+}
+
+/** «No presentado»: se escribe NP en una columna de número y cuenta como un 0 (la celda vacía no cuenta). */
+export const NP = 'NP';
+
+/** Nota máxima de una columna de número (sobre cuánto se puntúa). */
+export const colMax = (col: Node) => (col.max && col.max > 0 ? col.max : 10);
+
+/**
+ * Interpreta lo que se escribe en una celda de número:
+ *  «4» → 4 · «4,5» → 4,5 · «4/8» → 4 aciertos de 8, pasado a la escala de la columna
+ *  · «50%» → la mitad de la nota máxima · «NP» → no presentado (cuenta 0) · vacío → null.
+ * Devuelve { error } si no es válido.
+ */
+export function parseGradeInput(text: string, max = 10): { value: number | typeof NP | null } | { error: string } {
+  const t = text.trim().replace(/\s+/g, '');
+  if (!t) return { value: null };
+  if (/^np$/i.test(t)) return { value: NP };
+  const num = (x: string) => parseFloat(x.replace(',', '.'));
+  let v: number;
+  const frac = /^([\d.,]+)\/([\d.,]+)$/.exec(t);
+  const pct = /^([\d.,]+)%$/.exec(t);
+  if (frac) {
+    const a = num(frac[1]), b = num(frac[2]);
+    if (!(b > 0) || !(a >= 0) || a > b) return { error: `«${text.trim()}»: los aciertos no pueden ser más que el total.` };
+    v = (a / b) * max;
+  } else if (pct) {
+    const p = num(pct[1]);
+    if (!(p >= 0 && p <= 100)) return { error: `«${text.trim()}» no es un porcentaje válido.` };
+    v = (p / 100) * max;
+  } else {
+    v = num(t);
+    if (!/^[\d.,]+$/.test(t) || !Number.isFinite(v)) return { error: `«${text.trim()}» no es una nota. Escribe un número de 0 a ${fmt(max)}, «aciertos/total» (4/8) o NP (no presentado).` };
+  }
+  if (v < 0 || v > max + 1e-9) return { error: `«${text.trim()}» se sale de la escala: el máximo es ${fmt(max)}.` };
+  return { value: Math.round(v * 1000) / 1000 };
 }
 
 /** Valor numérico 0-10 de una nota, o null si no cuenta para la media. */

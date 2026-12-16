@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   addNode, COLOR_PRESET, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
 } from '../model/actions';
-import { CALC_MODES, live, weightPercent } from '../model/grading';
+import { CALC_MODES, fmt, live, parseGradeInput, weightPercent } from '../model/grading';
 import type { CalcMode, ColumnType, Doc, Node, ScaleOption } from '../model/types';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
@@ -109,9 +109,9 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
             {COLUMN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </label>
-        {type === 'number' && <label className="field"><span>Nota máxima</span>
+        {type === 'number' && <label className="field"><span>Se puntúa sobre (nota máxima o número de preguntas)</span>
           <input value={max} inputMode="decimal" onChange={(e) => setMax(e.target.value)} />
-          <small>Si es sobre 20, pon 20: para la media se pasa a escala de 10.</small>
+          <ScaleHint max={num(max)} />
         </label>}
         {type === 'rubric' && <label className="field"><span>Rúbrica (de la biblioteca)</span>
           <select value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
@@ -140,11 +140,12 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         {(type === 'number' || type === 'text') && <fieldset className="field">
           <legend>Rellenar las celdas vacías</legend>
           <div className="row">
-            <input value={fill} inputMode={type === 'number' ? 'decimal' : 'text'} placeholder={type === 'number' ? 'p. ej. 10' : 'Texto'} onChange={(e) => setFill(e.target.value)} />
+            <input value={fill} inputMode={type === 'number' ? 'decimal' : 'text'} placeholder={type === 'number' ? 'p. ej. 10 o NP' : 'Texto'} onChange={(e) => setFill(e.target.value)} />
             <button disabled={!fill.trim()} onClick={() => {
-              const v = type === 'number' ? num(fill) : fill.trim();
-              if (type === 'number' && !(Number(v) >= 0 && Number(v) <= (num(max) || 10))) return notify('Nota no válida.');
-              fillEmpty(node.id, notebook.groupId, v); setFill('');
+              if (type === 'text') { fillEmpty(node.id, notebook.groupId, fill.trim()); setFill(''); return; }
+              const res = parseGradeInput(fill, num(max) > 0 ? num(max) : 10);
+              if ('error' in res || res.value === null) return notify('error' in res ? res.error : 'Escribe una nota.');
+              fillEmpty(node.id, notebook.groupId, res.value); setFill('');
             }}>Rellenar</button>
           </div>
         </fieldset>}
@@ -275,7 +276,7 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
               {COLUMN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
-          {type === 'number' && <label className="field"><span>{parentMode === 'sum' ? 'Puntos máx.' : 'Nota máx.'}</span>
+          {type === 'number' && <label className="field"><span>{parentMode === 'sum' ? 'Puntos máx.' : 'Sobre (nota o nº de preguntas)'}</span>
             <input className="num-in" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
           </label>}
           {type === 'rubric' && <label className="field grow"><span>Rúbrica</span>
@@ -290,6 +291,7 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
           </label>}
         </div>
       )}
+      {kind === 'column' && type === 'number' && parentMode !== 'sum' && <ScaleHint max={num(max)} />}
       <small className="hint">{kind === 'column' ? '' : CALC_MODES.find((m) => m.value === calc)?.help}</small>
       <div className="row">
         <button className="primary" onClick={add}>Añadir</button>
@@ -305,4 +307,13 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
 function courseOf(doc: Doc, groupId: string): string | undefined {
   const g = doc.groups[groupId];
   return g?.course || g?.name || undefined;
+}
+
+/** Ejemplo en vivo de cómo se pasa a nota sobre 10. */
+export function ScaleHint({ max }: { max: number }) {
+  if (!(max > 0) || max === 10) {
+    return <small>Normalmente 10. Si el examen tiene 8 preguntas, pon 8: al escribir 4 aciertos, la nota es un 5. También puedes escribir «4/8» o NP (no presentado, cuenta 0).</small>;
+  }
+  const half = Math.round(max / 2 * 2) / 2;
+  return <small>Escribes los aciertos (de 0 a {fmt(max)}) y la app calcula la nota: {fmt(half)} de {fmt(max)} → <b>{fmt(Math.round(half / max * 1000) / 100)}</b>, {fmt(max)} de {fmt(max)} → <b>10</b>. NP = no presentado (cuenta 0).</small>;
 }
