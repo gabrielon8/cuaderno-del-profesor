@@ -1,5 +1,7 @@
 # Revisión de Additio: qué uso, qué tiene ya la app y qué construir
 
+> **Orden de prioridades: el de [PRIORIDADES.md](PRIORIDADES.md)**, escrito por el maestro. Aquí queda el detalle técnico; donde las prioridades no coincidan, manda PRIORIDADES.md.
+
 Fecha: 16-12-2026.
 
 **Fuentes.** Dos revisiones de Additio, hechas por Claude in Chrome en el navegador del maestro, solo mirando:

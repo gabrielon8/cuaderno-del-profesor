@@ -1,0 +1,105 @@
+# Funciones de Additio que uso de verdad (para diseñar mi cuaderno del profesor)
+
+> **Esta es la lista que manda.** La escribió el maestro. La app es para el curso **2027-28**; en 2026-27 sigue con Additio, así que no hace falta importar nada de este año. El orden de trabajo es el de «Prioridades para mi app» (al final). `ADDITIO-REVISION.md` queda como detalle técnico.
+
+Revisión del 16-12-2026, hecha solo mirando y apartado por apartado del menú lateral. El objetivo es construir **mi propia app para el curso que viene**, con lo que uso y mejor. No importan ni mis alumnos ni cómo están montadas mis asignaturas este año. Aquí no hay nombres, notas ni observaciones.
+
+Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
+
+## Menú lateral de Additio (lo que hay)
+
+- Hoy…
+- Evaluación y grupos
+- Unidades didácticas y proyectos
+- Programación y seguimiento
+- Instrumentos de evaluación: Tipos de evaluación, Rúbricas, Quizzes, Valores condicionales, Competencias clave, Competencias específicas, Criterios de evaluación
+- Calendario y recursos: Horario, Calendario, Anotaciones, Recursos
+- Informes
+- Configuración
+- Ayuda (no revisada)
+
+## Lo que uso: hay que construirlo
+
+### ✅ Cuaderno de notas (grupos y pestañas)
+- Unos 7 grupos por curso: tutoría, asignaturas y un grupo pequeño de apoyo (MAE). Cada grupo tiene su color, que se ve en todas partes (Hoy, horario, programación).
+- Una pestaña por trimestre. Dentro, carpetas por tema, categorías (Trabajo, Exámenes, Participación, más una propia de la asignatura) y columnas.
+- **Cálculos que uso:** media ponderada por pesos (%) en temas y categorías, con la opción de omitir celdas sin nota; nota final del trimestre como media de los temas; columna final redondeada aparte.
+- Additio ofrece estos tipos de cálculo: media, media ignorando vacías, media ponderada, suma, media con distintas bases y ninguno.
+- **Redondeo configurable por columna** (por ejemplo, hacia arriba a 0,5), con la opción de usar el valor redondeado en las fórmulas.
+- **Introducir notas rápido:** al tocar una celda sale una ventanita con el nombre del alumno y el valor, y una casilla para «saltar al siguiente alumno». Al pulsar Intro se guarda y pasa al siguiente.
+- **Comentarios en celdas** con clic derecho («no hizo el examen», «examen sin acabar», «no vino»…). El menú de clic derecho de una celda tiene: Nota, Icono, Comentario, Recursos y Enviar nota.
+- **Iconos o marcas en celdas**, sobre todo en Tutoría (casillas tipo lista de control: material, ficha de datos, autorizaciones de excursión…).
+- **Colores por nota** (colores condicionales).
+- Columnas de texto libre (Tutoría).
+- Copiar una estructura de un grupo a otro. Ojo: me dejó subcarpetas basura copiadas; mi app debe permitir copiar una **plantilla limpia**.
+
+### ✅ Hoy
+- Pantalla de inicio con las sesiones del día sacadas del horario, con el color de cada grupo y botones para ir directamente a la programación y al cuaderno de esa clase.
+- Tiene pestañas Ayer, Hoy y Mañana.
+
+### ✅ Horario
+- Horario semanal de sesiones por grupo: unas 23 a la semana. Es la base de Hoy y de la programación.
+
+### ✅ Programación y seguimiento (diario de sesiones)
+- **Vista Semana:** cada sesión del horario tiene un título de lo que se hace (examen, página del libro, Plickers, juego…).
+- **Detalle de cada sesión:** Objetivos, Recursos, Actividades (con «añadir actividad»), Seguimiento, «Añadir sección» y un botón «Generar sesión con IA».
+- **Vista Unidades:** una columna por grupo con las fechas del curso y todas las sesiones numeradas a lo largo del año, cada una con fecha y hora.
+- **Uso real:** solo lo relleno desde finales de noviembre. Ahí relleno el título de casi todas las sesiones (15-21 de 23 por semana); antes, nada. Uso sobre todo el **título** y casi nada el detalle.
+
+### ✅ Calendario de eventos
+- Vistas Semana y Mes. Los días de vacaciones salen sombreados (se configuran en Ajustes).
+- **Uso real:** 3 eventos en septiembre, 3 en octubre, 23 en noviembre y 12 en diciembre (hasta hoy). De enero en adelante está vacío.
+- **Qué meto:** tutorías con familias (con diferencia lo que más), exámenes, reuniones (ciclo, evaluación…), salidas o excursiones, formación y otros.
+- Cada evento tiene título, fecha y hora de inicio y fin, y un botón para **crearle una anotación ligada** (con título, etiquetas y texto con formato).
+- Los eventos no se ven vinculados a un grupo, ni hay tipos o colores de evento. Eso hay que mejorarlo en mi app.
+
+### ✅ Anotaciones (notas del profesor)
+- Organizadas en 6 carpetas.
+- **Uso real:** la carpeta de Tutoría tiene unas 24 notas, casi todas de principios de septiembre (una por alumno, información inicial). Hay 2 notas de reuniones de ciclo y unas pocas más sueltas. Dos carpetas tipo «tareas pendientes» están **vacías**.
+- Cada nota lleva título, etiquetas, texto con formato y fecha y hora. Tienen buscador.
+
+### 🟡 Recursos (archivos)
+- Unos 46 recursos en 4 carpetas (Imprimir, Compensatoria, Profesor y por asignatura) y sueltos.
+- **Tipos:** PDF (~12), PowerPoint (5), Word, imágenes y **enlaces** (~9: vídeos, Wordwall…).
+- Los recursos se pueden vincular a sesiones y a celdas.
+- **Uso real:** la mayoría son del curso pasado. Este curso apenas he subido nada.
+
+### 🟡 Rúbricas
+- 30 rúbricas en 5 carpetas; unas 8 son de este curso y 5 están generadas con IA.
+- **Estructura:** filas de criterios (nombre y descripción) × columnas de niveles con puntuación (Excelente 10, Satisfactorio 7, En proceso 5, Necesita mejora 2), con una barra de color de verde a rojo.
+- **Para qué las hago:** expresión oral (la mayoría), evaluación inicial, listas de control de material y escritura (redacción, carta, dictado).
+- No he comprobado si alguna está vinculada a una columna del cuaderno. Sí sé que las creo, sobre todo con IA.
+
+### 🟡 Tipos de evaluación y valores condicionales
+- Tipos de evaluación que uso: numérico 0-10 (casi todo), iconos o casillas (Tutoría) y texto.
+- Additio trae también: selector 0-10, selector 0-100, Insuficiente…Sobresaliente, A-E, caras, Asistencia y Sí/No.
+- Valores condicionales: 1, que convierte la nota numérica en texto (Insuficiente…Sobresaliente).
+
+## Lo que no uso: se puede dejar fuera o para el final
+
+- ⬜ **Informes:** hay 3 creados en septiembre, pero los 3 están **vacíos**. Los informes de la junta los hago fuera de Additio (PDF con colores, resumen por asignatura y por alumno, y regla de compensatoria). **Mi app sí necesita un buen generador de informes de junta**, porque es justo lo que Additio no me resuelve.
+- ⬜ **Asistencia / pase de lista:** no hay pase de lista; solo existe el tipo «Asistencia» sin usar.
+- ⬜ **Plano de clase:** sin configurar.
+- ⬜ **Competencias y criterios LOMLOE:** están cargados como pestañas especiales, pero no están vinculados a ninguna columna.
+- ⬜ **Quizzes:** 2, de prueba.
+- ⬜ **Unidades didácticas y proyectos:** 8, casi todas de prueba.
+- ⬜ **Contactar con familias, Enviar nota.**
+- ⬜ **Google Classroom, Moodle, Teams.**
+- ⬜ **Grupos de trabajo e importar notas.**
+- ❔ **Alumno aleatorio y Magic Box (IA):** están en el menú de cada grupo, pero no se puede saber si los uso.
+- ❔ **Exportar datos, copiar o compartir grupo:** existen. Copiar estructura sí lo he usado.
+
+## Otras opciones de Additio (referencia)
+- **Menú de cada grupo:** Programación, Magic Box, Plano de clase, Alumno aleatorio (con «reiniciar ciclo»), Editar grupo, Deshacer/Rehacer, Alumnos (importar alumnos y fotos, edición masiva, importar notas, grupos de trabajo, contactar), Compartir/Copiar (copiar grupo, compartir grupo, compartir o importar estructura, exportar datos), Classroom/Moodle/Teams, Ordenar/Mostrar (ordenar elementos, columnas y pestañas ocultas) y Calendario y eventos del grupo.
+- **Ajustes:** datos de usuario, exportar datos, idioma, cómo se muestran los alumnos, alumno aleatorio de ciclo completo, opciones de calendario y **periodos de vacaciones**.
+
+## Prioridades para mi app
+
+1. **Cuaderno:** grupos con color, trimestres → temas → categorías → columnas, pesos que sumen 100 %, cálculos, redondeo configurable, introducción rápida de notas, comentarios e iconos en celdas, colores por nota y **plantillas limpias reutilizables**.
+2. **Hoy, Horario y Programación semanal:** con título por sesión y detalle opcional.
+3. **Calendario de eventos:** mejor que el de Additio, con tipos y colores (tutoría, examen, reunión, salida, formación…), vínculo a grupo y, si quiero, a un alumno; nota ligada al evento; vacaciones y festivos; sincronización con Google Calendar.
+4. **Anotaciones:** carpetas, etiquetas, buscador y ficha inicial por alumno.
+5. **Informes de junta en PDF** (lo que hoy hago fuera): colores, resúmenes, observaciones y regla de compensatoria.
+6. **Rúbricas** (criterios × niveles) creadas con ayuda de IA y vinculables a columnas.
+7. **Recursos:** archivos y enlaces, vinculables a sesiones.
+8. **Más adelante:** asistencia, plano de clase, alumno aleatorio, LOMLOE y familias.
