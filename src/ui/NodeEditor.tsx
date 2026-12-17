@@ -6,7 +6,8 @@ import { CALC_MODES, childrenOf, fmt, gradeId, live, ROUND_STEPS, roundTo, parse
 import { applyPasted, parsePasted, type PastedRow } from '../model/pasteGrades';
 import type { CalcMode, ColumnType, Doc, Node, NodeRound, ScaleOption } from '../model/types';
 import { ask, notify } from './dialogs';
-import { Modal } from './Modal';
+import { Modal, PromptModal } from './Modal';
+import { saveTemplate, templateFromFolder } from '../model/templates';
 import { RubricAIModal, RubricEditor } from './Rubrics';
 import { CriteriaPicker } from './Curriculum';
 import { openQuickEntry } from './QuickEntry';
@@ -38,6 +39,8 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [round, setRound] = useState<NodeRound | undefined>(node.round);
   const [adding, setAdding] = useState<Node['kind'] | null>(null);
   const weightsSave = useRef<(() => boolean) | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [withCols, setWithCols] = useState(true);
 
   const term = doc.terms[node.termId];
   const notebook = doc.notebooks[term.notebookId];
@@ -87,7 +90,16 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
       {!isCol && <div className="row wrap">
         <button className="primary" onClick={() => setAdding(adding === 'column' ? null : 'column')}>＋ Columna dentro</button>
         <button onClick={() => setAdding(adding === 'folder' ? null : 'folder')}>＋ Subcarpeta o categoría dentro</button>
+        <button onClick={() => setNaming(true)} title="Para usar esta misma organización en otro tema u otra clase">💾 Guardar como plantilla…</button>
       </div>}
+      {naming && <PromptModal title={`Guardar «${node.name}» como plantilla`} label="Nombre de la plantilla" initial={`${notebook.subject} · ${node.name.replace(/\s*\d+\s*$/, '')}`} okLabel="Guardar"
+        extra={<label className="check"><input type="checkbox" checked={withCols} onChange={(e) => setWithCols(e.target.checked)} /> Con las columnas (sin notas)</label>}
+        onClose={() => setNaming(false)}
+        onOk={(tplName) => {
+          if (!tplName.trim()) return;
+          saveTemplate({ name: tplName, scope: 'topic', subject: notebook.subject, nodes: templateFromFolder(doc, node.id, { clean: true, columns: withCols }) });
+          notify(`Guardada «${tplName.trim()}». Úsala en «Plantillas» de cualquier cuaderno o al crear uno nuevo.`);
+        }} />}
       {!isCol && adding && <fieldset className="field">
         <legend>Añadir dentro de «{current?.name ?? node.name}»</legend>
         <AddNodeForm key={adding} doc={doc} termId={node.termId} parentId={node.id} defaultKind={adding} />

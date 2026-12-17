@@ -150,7 +150,7 @@ id = fecha `AAAA-MM-DD`. `note?` («Fiesta local»).
 Nota de junta: la manual si existe; si no, 4 para los alumnos de compensatoria en esa
 asignatura (la real se ve tachada) y, si no, la redondeada.
 
-### `templates`: plantillas de estructura
+### `templates`: plantillas de estructura (y de colores: `scope: "colors"` con `bands`)
 `name`, `scope` (`"topic"`: un tema que se añade numerado «Tema N»; `"term"`: una pestaña entera), `subject?`, `nodes`: árbol de
 `{ kind, name, weight, calc?, type?, max?, rubricId?, options?, description?, criteria?, children? }`, sin ids ni notas.
 Las plantillas «de serie» (Matemáticas 10/50/10/30, Sociales 70/30…) no se guardan: están en `src/model/templates.ts`.

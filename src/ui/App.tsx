@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
-import { builtinTopic, templatesFor } from '../model/templates';
+import { applyTemplate, builtinTopic, copyNotebookStructure, templatesFor } from '../model/templates';
 import { TemplatesModal, WeightWarnings } from './Templates';
 import { live } from '../model/grading';
-import { localBackup, redo, undo, useStore } from '../model/store';
+import { getDoc, localBackup, redo, undo, useStore } from '../model/store';
 import type { Doc, Node } from '../model/types';
 import { Attendance } from './Attendance';
 import { Backups } from './Backups';
@@ -286,31 +286,59 @@ function NewNotebook({ groupId, onClose, onCreated }: { groupId: string; onClose
   const [subject, setSubject] = useState('Matemáticas');
   const [topics, setTopics] = useState('3');
   const { doc } = useStore();
+  const [mode, setMode] = useState<'empty' | 'topics' | 'term' | 'copy'>('empty');
   const tpls = templatesFor(doc, subject.trim()).filter((t) => t.scope === 'topic');
+  const termTpls = templatesFor(doc, subject.trim()).filter((t) => t.scope === 'term');
+  const others = live(doc.notebooks).map((n) => ({ id: n.id, label: `${doc.groups[n.groupId]?.name ?? ''} · ${n.subject}` })).sort((a, b) => a.label.localeCompare(b.label, 'es'));
   const [tplId, setTplId] = useState('');
+  const [termTplId, setTermTplId] = useState('');
+  const [fromNb, setFromNb] = useState('');
   const tpl = tpls.find((t) => t.id === tplId) ?? tpls.find((t) => t.subject === subject.trim()) ?? builtinTopic(subject.trim() || 'Asignatura');
+  const termTpl = termTpls.find((t) => t.id === termTplId) ?? termTpls[0];
+  const src = fromNb || others[0]?.id;
+  const create = () => {
+    const name = subject.trim() || 'Asignatura';
+    const id = createNotebook(groupId, name, mode === 'topics' ? Math.max(0, parseInt(topics) || 0) : 0, mode === 'topics' ? tpl.nodes[0] : undefined);
+    if (mode === 'term' && termTpl) for (const t of live(getDoc().terms).filter((t) => t.notebookId === id)) applyTemplate(termTpl, t.id);
+    if (mode === 'copy' && src) copyNotebookStructure(src, id);
+    onClose(); onCreated(id);
+  };
+  const opt = (k: typeof mode, label: string, disabled = false) => (
+    <label className="check"><input type="radio" name="nb-mode" checked={mode === k} disabled={disabled} onChange={() => setMode(k)} /> {label}</label>
+  );
   return (
     <Modal title="Nuevo cuaderno" onClose={onClose} actions={<>
       <button onClick={onClose}>Cancelar</button>
-      <button className="primary" onClick={() => {
-        const id = createNotebook(groupId, subject.trim() || 'Asignatura', Math.max(0, parseInt(topics) || 0), tpl.nodes[0]);
-        onClose(); onCreated(id);
-      }}>Crear</button>
+      <button className="primary" onClick={create}>Crear</button>
     </>}>
       <label className="field"><span>Asignatura</span>
         <input list="subjects" value={subject} onChange={(e) => setSubject(e.target.value)} />
         <datalist id="subjects">{Object.keys(DEFAULT_CATEGORIES).map((s) => <option key={s} value={s} />)}</datalist>
       </label>
-      <label className="field"><span>Temas por trimestre (carpetas «Tema 1», «Tema 2»…)</span>
-        <input inputMode="numeric" value={topics} onChange={(e) => setTopics(e.target.value)} />
-      </label>
-      <label className="field"><span>Plantilla de cada tema</span>
-        <select value={tpl.id} onChange={(e) => setTplId(e.target.value)}>
-          {tpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      </label>
-      <p className="hint">Se crean las pestañas «1.º», «2.º» y «3.º trimestre» y, en cada tema:
-        {' '}{(() => { const ch = tpl.nodes[0]?.children ?? []; const sum = ch.reduce((a, n) => a + n.weight, 0) || 1; return ch.map((n) => `${n.name} ${Math.round((n.weight / sum) * 100)} %`).join(', ') || 'sin categorías'; })()}. Luego puedes cambiarlo todo.</p>
+      <fieldset className="field"><legend>Cómo empezar</legend>
+        {opt('empty', 'Vacío: solo los tres trimestres, lo organizo yo')}
+        {opt('copy', 'Igual que otro cuaderno (copia temas, categorías, columnas y %; sin notas)', !others.length)}
+        {mode === 'copy' && <select value={src} onChange={(e) => setFromNb(e.target.value)}>
+          {others.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+        </select>}
+        {opt('term', 'Con una plantilla de trimestre que guardé', !termTpls.length)}
+        {mode === 'term' && termTpl && <select value={termTpl.id} onChange={(e) => setTermTplId(e.target.value)}>
+          {termTpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>}
+        {opt('topics', 'Con temas («Tema 1», «Tema 2»…) de una plantilla')}
+        {mode === 'topics' && <>
+          <label className="field"><span>Temas por trimestre</span>
+            <input inputMode="numeric" value={topics} onChange={(e) => setTopics(e.target.value)} />
+          </label>
+          <label className="field"><span>Plantilla de cada tema</span>
+            <select value={tpl.id} onChange={(e) => setTplId(e.target.value)}>
+              {tpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+          <p className="hint">En cada tema: {(() => { const ch = tpl.nodes[0]?.children ?? []; const sum = ch.reduce((a, n) => a + n.weight, 0) || 1; return ch.map((n) => `${n.name} ${Math.round((n.weight / sum) * 100)} %`).join(', ') || 'sin categorías'; })()}.</p>
+        </>}
+      </fieldset>
+      <p className="hint">Siempre se crean las pestañas «1.º», «2.º» y «3.º trimestre». Luego puedes cambiarlo todo.</p>
     </Modal>
   );
 }

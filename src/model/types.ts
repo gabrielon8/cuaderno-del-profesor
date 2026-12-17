@@ -155,7 +155,9 @@ export interface TemplateNode {
 export interface Template extends Meta {
   id: string;
   name: string;
-  scope: 'term' | 'topic';
+  scope: 'term' | 'topic' | 'colors';
+  /** Solo en las plantillas de colores. */
+  bands?: ColorBand[];
   subject?: string;
   nodes: TemplateNode[];
 }

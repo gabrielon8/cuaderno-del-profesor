@@ -73,16 +73,16 @@ export const countNodes = (ns: TemplateNode[]): { folders: number; categories: n
 
 // ---------- Guardar y aplicar ----------
 
-export function saveTemplate(t: { id?: string; name: string; scope: Template['scope']; subject?: string; nodes: TemplateNode[] }): string {
+export function saveTemplate(t: { id?: string; name: string; scope: Template['scope']; subject?: string; nodes: TemplateNode[]; bands?: Template['bands'] }): string {
   const id = t.id ?? uid('tpl_');
-  transact(t.id ? 'Editar plantilla' : 'Guardar plantilla', (tx) => tx.put('templates', { id, name: t.name.trim(), scope: t.scope, subject: t.subject, nodes: t.nodes }));
+  transact(t.id ? 'Editar plantilla' : 'Guardar plantilla', (tx) => tx.put('templates', { id, name: t.name.trim(), scope: t.scope, subject: t.subject, nodes: t.nodes, ...(t.bands ? { bands: t.bands } : {}) }));
   return id;
 }
 export function renameTemplate(id: string, name: string) { transact('Renombrar plantilla', (tx) => tx.patch('templates', id, { name: name.trim() })); }
 export function removeTemplate(id: string) { transact('Borrar plantilla', (tx) => tx.remove('templates', id)); }
 
 export function templatesFor(doc: Doc, subject?: string): Template[] {
-  const saved = live(doc.templates).sort((a, b) =>
+  const saved = live(doc.templates).filter((t) => t.scope !== 'colors').sort((a, b) =>
     Number(b.subject === subject) - Number(a.subject === subject) || a.name.localeCompare(b.name, 'es'));
   const builtins = Object.keys(DEFAULT_TOPICS).map(builtinTopic);
   if (subject && !DEFAULT_TOPICS[subject]) builtins.unshift({ ...builtinTopic(subject), nodes: builtinTopic(subject).nodes });
@@ -223,4 +223,23 @@ export function addNextTopic(termId: string, subject: string): { id: string; nam
     tx.patch('nodes', added.id, { weight: w[w.length - 1] });
   });
   return { id: added.id, name: added.name };
+}
+
+/** Plantillas de colores guardadas por el maestro. */
+export function colorTemplates(doc: Doc): Template[] {
+  return live(doc.templates).filter((t) => t.scope === 'colors' && t.bands?.length).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/** Copia la estructura (carpetas, categorías, columnas y %; sin notas) de un cuaderno a otro, trimestre a trimestre. */
+export function copyNotebookStructure(fromNb: string, toNb: string): number {
+  const doc = getDoc();
+  const terms = (nb: string) => live(doc.terms).filter((t) => t.notebookId === nb).sort((a, b) => a.order - b.order);
+  const src = terms(fromNb), dst = terms(toNb);
+  let n = 0;
+  src.forEach((t, i) => {
+    if (!dst[i]) return;
+    const nodes = templateFromTerm(doc, t.id, { clean: false, columns: true });
+    if (nodes.length) n += applyTemplate({ name: 'Copia', scope: 'term', nodes }, dst[i].id);
+  });
+  return n;
 }

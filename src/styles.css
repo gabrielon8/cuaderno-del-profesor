@@ -436,3 +436,4 @@ th.final-head.clickable:hover { text-decoration: underline dotted; }
 #update-banner button { background: #fff; color: #1f4e79; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 600; cursor: pointer; }
 .band-legend { display: inline-flex; gap: 3px; flex-wrap: wrap; }
 .band-chip { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid #d5dbe2; }
+.tpl-chip { display: inline-flex; gap: 2px; align-items: center; }

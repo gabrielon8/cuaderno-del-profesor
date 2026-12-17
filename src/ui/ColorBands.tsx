@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { allNotebookIds, BAND_PRESETS, bandsOf, DEFAULT_BANDS, normalizeBands, setBands } from '../model/colors';
 import { updateNotebook } from '../model/actions';
 import type { ColorBand, Notebook } from '../model/types';
-import { Modal } from './Modal';
-import { ask } from './dialogs';
+import { Modal, PromptModal } from './Modal';
+import { useStore } from '../model/store';
+import { colorTemplates, removeTemplate, saveTemplate } from '../model/templates';
+import { ask, notify } from './dialogs';
 
 const show = (n: number) => String(n).replace('.', ',');
 const SWATCHES = ['#fde2e2', '#ffe8cc', '#fff4b8', '#d8f0da', '#dbe8fb', '#ede1f7', '#f1f1f1'];
@@ -31,6 +33,9 @@ export function ColorBandsModal({ nb, onClose }: { nb: Notebook; onClose: () => 
   const [fromText, setFromText] = useState<string[]>(() => bands.map((b) => show(b.from)));
   const set = (list: ColorBand[]) => { setBandsState(list); setFromText(list.map((b) => show(b.from))); };
   const upd = (i: number, p: Partial<ColorBand>) => setBandsState(bands.map((b, j) => (j === i ? { ...b, ...p } : b)));
+  const { doc } = useStore();
+  const mine = colorTemplates(doc);
+  const [naming, setNaming] = useState(false);
   const result = () => normalizeBands(bands.map((b, i) => ({ ...b, from: parseFloat((fromText[i] ?? '').replace(',', '.')) })));
 
   const save = (all: boolean) => {
@@ -53,6 +58,18 @@ export function ColorBandsModal({ nb, onClose }: { nb: Notebook; onClose: () => 
         <div className="field"><span>Empezar con</span>
           <div className="row wrap">
             {BAND_PRESETS.map((p) => <button key={p.name} onClick={() => set(p.bands)}>{p.name}</button>)}
+          </div>
+        </div>
+        <div className="field"><span>Mis plantillas de colores</span>
+          <div className="row wrap">
+            {mine.map((t) => (
+              <span key={t.id} className="tpl-chip">
+                <button onClick={() => set([...t.bands!].sort((a, b) => a.from - b.from))} title="Usar estos colores">{t.name}</button>
+                <button className="small" aria-label={`Borrar la plantilla ${t.name}`} onClick={() => ask(`¿Borrar la plantilla «${t.name}»?`).then((ok) => ok && removeTemplate(t.id))}>✕</button>
+              </span>
+            ))}
+            {!mine.length && <small>Todavía no has guardado ninguna.</small>}
+            <button onClick={() => setNaming(true)}>💾 Guardar estos colores como plantilla…</button>
           </div>
         </div>
         <table className="weights-table">
@@ -82,6 +99,13 @@ export function ColorBandsModal({ nb, onClose }: { nb: Notebook; onClose: () => 
         }}>+ Tramo</button></div>
         <small className="hint">Cada color va desde su nota hasta la del tramo siguiente. Por ejemplo «8» incluye 8,0 y todo lo que sea mayor. Las notas sobre otra escala (sobre 8 preguntas, sumas) se colorean según su equivalente sobre 10. La junta de evaluación sigue usando Insuficiente → Sobresaliente.</small>
       </>}
+      {naming && <PromptModal title="Guardar plantilla de colores" label="Nombre de la plantilla" initial="" okLabel="Guardar"
+        onClose={() => setNaming(false)}
+        onOk={(name) => {
+          if (!name.trim()) return;
+          saveTemplate({ name, scope: 'colors', nodes: [], bands: result() });
+          notify(`Guardada «${name.trim()}». La tienes en «Elegir colores…» de cualquier cuaderno.`);
+        }} />}
     </Modal>
   );
 }
