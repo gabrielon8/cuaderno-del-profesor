@@ -11,6 +11,8 @@ import type { Doc, SessionLink } from '../model/types';
 import { today } from './Attendance';
 import { ask, notify } from './dialogs';
 import { Modal, PromptModal } from './Modal';
+import { TodoBoard } from './Todos';
+import { pendingTodos, urgentCount } from '../model/todos';
 import { eventsOn, eventTime, kindInfo } from '../model/calendar';
 
 /** Eventos del calendario de ese día, en pequeño. */
@@ -64,6 +66,9 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
   const [date, setDate] = useState(() => toSchoolDay(today()));
   const monday = weekStart(date);
   const [editTimetable, setEditTimetable] = useState(false);
+  const [showTodos, setShowTodos] = useState(false);
+  const urg = urgentCount(doc, today());
+  const nTodo = urg.overdue + urg.today || pendingTodos(doc).length;
   const [open, setOpen] = useState<{ date: string; periodId: string } | null>(null);
   const [offFor, setOffFor] = useState<string | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
@@ -106,6 +111,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
         <input type="date" aria-label="Ir a la fecha" value={date} onChange={(e) => e.target.value && setDate(toSchoolDay(e.target.value))} />
         <span className="spacer" />
         <button onClick={() => setEditTimetable(true)}>🕘 Horario</button>
+        <button className={`todo-chip inline${urg.overdue ? ' late' : urg.today ? ' today' : ''}`} onClick={() => setShowTodos(true)}>✅ Tareas{nTodo ? <b> {nTodo}</b> : null}</button>
         <button onClick={() => setPdfOpen(true)}>⬇ PDF…</button>
       </div>
       {!Object.values(doc.slots).some((x) => !x._del) && <div className="info-box">
@@ -164,6 +170,11 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
       </>}
 
       {editTimetable && <TimetableEditor doc={doc} onClose={() => setEditTimetable(false)} />}
+      {showTodos && (
+        <Modal wide title="✅ Tareas" onClose={() => setShowTodos(false)} actions={<button className="primary" onClick={() => setShowTodos(false)}>Cerrar</button>}>
+          <TodoBoard doc={doc} />
+        </Modal>
+      )}
       {pdfOpen && <PlannerPdfModal doc={doc} date={date} onClose={() => setPdfOpen(false)} />}
       {open && <SessionEditor doc={doc} {...open} {...nav} onClose={() => setOpen(null)} />}
       {offFor && <PromptModal title={`No lectivo · ${longDate(offFor)}`} label="Motivo (opcional)" initial=""

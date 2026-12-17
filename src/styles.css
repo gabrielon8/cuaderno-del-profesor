@@ -453,7 +453,7 @@ th.final-head.clickable:hover { text-decoration: underline dotted; }
 .todo-hint { font-size: 13px; color: #546e7a; margin: 4px 2px 10px; min-height: 18px; }
 .todo-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; align-items: start; }
 .todo-col { border-radius: 12px; padding: 8px 10px; border-top: 5px solid #90a4ae; }
-.todo-col h3 { margin: 2px 0 6px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.todo-col h3 { border: 0; padding: 0; margin: 2px 0 6px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 .todo-col.b-overdue { box-shadow: 0 0 0 2px var(--red) inset; }
 .todo-col.b-done { background: #f1f8e9; border-top-color: #7cb342; }
 .todo-col.b-done h3 { color: #558b2f; }
@@ -475,3 +475,4 @@ th.final-head.clickable:hover { text-decoration: underline dotted; }
 .todo-old { margin-top: 8px; max-width: 520px; }
 .todo-chip .m-only { display: none; }
 @media (max-width: 600px) { .todo-chip .m-only { display: inline; } }
+.todo-chip.inline { border-radius: 6px; min-height: 34px; }
