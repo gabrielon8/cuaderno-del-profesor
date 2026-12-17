@@ -16,6 +16,7 @@ import { SyncBadge } from '../sync/DrivePanel';
 import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
 import { AddNodeForm, NodeEditor } from './NodeEditor';
+import { WeightsEditor } from './Weights';
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
 import { StudentFileHost } from './StudentFile';
@@ -52,6 +53,8 @@ export function App() {
   const [view, setViewRaw] = useState<View>(loadView);
   const [menu, setMenu] = useState(false);
   const [editNode, setEditNode] = useState<Node | null>(null);
+  const [addInside, setAddInside] = useState<Node | null>(null);
+  const [editFinal, setEditFinal] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
@@ -113,7 +116,7 @@ export function App() {
           : termId === 'criterios' ? <CriteriaGrid doc={doc} nb={nb} />
           : termId === 'junta' ? <NotebookJunta doc={doc} nb={nb} />
           : termId === 'diario' ? <Diary doc={doc} nb={nb} onOpenPlanner={() => setView({ k: 'planner' })} {...nav} />
-          : termId && <><WeightWarnings doc={doc} termId={termId} /><Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} /></>}
+          : termId && <><WeightWarnings doc={doc} termId={termId} /><Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} onAddInside={setAddInside} onEditFinal={() => setEditFinal(termId)} /></>}
         {isTerm && <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>}
       </>
     );
@@ -215,6 +218,16 @@ export function App() {
       <StudentFileHost />
       <DialogHost />
       {editNode && <NodeEditor key={editNode.id} doc={doc} node={editNode} onClose={() => setEditNode(null)} />}
+      {addInside && <Modal title={`Añadir dentro de «${addInside.name}»`} onClose={() => setAddInside(null)} actions={<button className="primary" onClick={() => setAddInside(null)}>Hecho</button>}>
+        <AddNodeForm doc={doc} termId={addInside.termId} parentId={addInside.id} defaultKind="column" />
+      </Modal>}
+      {editFinal && doc.terms[editFinal] && <Modal wide title={`Nota final · ${doc.terms[editFinal].name}`} onClose={() => setEditFinal(null)} actions={<button onClick={() => setEditFinal(null)}>Cerrar</button>}>
+        <p>Elige qué carpetas cuentan para la nota final de {doc.terms[editFinal].name} y cuánto vale cada una.</p>
+        <WeightsEditor key={live(doc.nodes).filter((n) => n.termId === editFinal && !n.parentId).length} doc={doc} termId={editFinal} parentId={null} />
+        <details className="field"><summary>+ Añadir otra carpeta a la nota final</summary>
+          <AddNodeForm doc={doc} termId={editFinal} parentId={null} defaultKind="folder" />
+        </details>
+      </Modal>}
       {dialog === 'group' && (
         <PromptModal title="Nuevo grupo" label="Nombre del grupo" initial="3.º A"
           onOk={(name) => name.trim() && createGroup(name.trim())} onClose={() => setDialog(null)} />

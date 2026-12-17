@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  addNode, COLOR_PRESET, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
+  addNode, COLOR_PRESET, suggestedPercent, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
 } from '../model/actions';
 import { CALC_MODES, childrenOf, fmt, gradeId, live, ROUND_STEPS, roundTo, parseGradeInput, weightPercent } from '../model/grading';
 import { applyPasted, parsePasted, type PastedRow } from '../model/pasteGrades';
@@ -10,6 +10,7 @@ import { Modal } from './Modal';
 import { RubricAIModal, RubricEditor } from './Rubrics';
 import { CriteriaPicker } from './Curriculum';
 import { openQuickEntry } from './QuickEntry';
+import { WeightsEditor } from './Weights';
 
 const KIND_LABEL = { folder: 'Carpeta', category: 'Categoría', column: 'Columna' };
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
@@ -35,6 +36,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [criteria, setCriteria] = useState<string[]>(node.criteria ?? []);
   const [pickCriteria, setPickCriteria] = useState(false);
   const [round, setRound] = useState<NodeRound | undefined>(node.round);
+  const [adding, setAdding] = useState<Node['kind'] | null>(null);
 
   const term = doc.terms[node.termId];
   const notebook = doc.notebooks[term.notebookId];
@@ -80,11 +82,25 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
       <label className="field"><span>Nombre</span>
         <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </label>
+      {!isCol && <div className="row wrap">
+        <button className="primary" onClick={() => setAdding(adding === 'column' ? null : 'column')}>＋ Columna dentro</button>
+        <button onClick={() => setAdding(adding === 'folder' ? null : 'folder')}>＋ Subcarpeta o categoría dentro</button>
+      </div>}
+      {!isCol && adding && <fieldset className="field">
+        <legend>Añadir dentro de «{current?.name ?? node.name}»</legend>
+        <AddNodeForm key={adding} doc={doc} termId={node.termId} parentId={node.id} defaultKind={adding} />
+      </fieldset>}
+      {!isCol && calc === 'weighted' && children > 0 && (
+        <fieldset className="field">
+          <legend>Porcentajes de lo que hay dentro de «{current?.name ?? node.name}»</legend>
+          <WeightsEditor key={children} doc={doc} termId={node.termId} parentId={node.id} />
+        </fieldset>
+      )}
 
       {parentMode === 'weighted' ? (
-        <label className="field"><span>Peso (ahora {Math.round(weightPercent(doc, node))} % de «{parent?.name ?? term.name}»)</span>
+        <label className="field"><span>Porcentaje (ahora vale el {Math.round(weightPercent(doc, node))} % de «{parent?.name ?? term.name}»)</span>
           <input value={weight} inputMode="decimal" onChange={(e) => setWeight(e.target.value)} />
-          <small>Relativo a sus hermanos: 60 y 40 es lo mismo que 3 y 2. Pon 0 para que no cuente.</small>
+          <small>Pon 0 para que no cuente. Si los de su nivel no suman 100, cada uno pesa en proporción.</small>
           {(() => {
             const sib = childrenOf(doc, node.termId, node.parentId).filter((n) => n.id !== node.id && n.weight > 0);
             const w = num(weight);
@@ -96,8 +112,12 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
           })()}
         </label>
       ) : (
-        <label className="check"><input type="checkbox" checked={num(weight) > 0} onChange={(e) => setWeight(e.target.checked ? '1' : '0')} />
-          Cuenta para «{parent?.name}» ({CALC_MODES.find((m) => m.value === parentMode)?.label.toLowerCase()})</label>
+        <div className="field">
+          <label className="check"><input type="checkbox" checked={num(weight) > 0} onChange={(e) => setWeight(e.target.checked ? '1' : '0')} />
+            Cuenta para «{parent?.name}» ({CALC_MODES.find((m) => m.value === parentMode)?.label.toLowerCase()})</label>
+          <small>«{parent?.name}» no usa porcentajes: todo vale igual.{' '}
+            <button className="link" onClick={() => { updateNode(parent!.id, { calc: 'weighted' }); onClose(); }}>Cambiar «{parent?.name}» a media ponderada para poner %</button></small>
+        </div>
       )}
 
       {!isCol && <>
@@ -191,12 +211,6 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="p. ej. Unidad 2: el verbo to be" />
       </label>
 
-      {!isCol && (
-        <fieldset className="field">
-          <legend>Añadir dentro de «{current?.name ?? node.name}»</legend>
-          <AddNodeForm doc={doc} termId={node.termId} parentId={node.id} defaultKind="column" />
-        </fieldset>
-      )}
       <fieldset className="field">
         <legend>Copiar {isCol ? 'la columna' : 'con todo lo que contiene'} (sin las notas)</legend>
         <div className="row wrap">
@@ -257,7 +271,8 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
   const [calc, setCalc] = useState<CalcMode>('weighted');
   const [type, setType] = useState<ColumnType>('number');
   const [max, setMax] = useState('10');
-  const [weight, setWeight] = useState('1');
+  const sibW = () => childrenOf(doc, termId, parentId).map((n) => n.weight);
+  const [weight, setWeight] = useState(() => String(suggestedPercent(sibW())));
   const [rubricId, setRubricId] = useState('');
   const [newRubric, setNewRubric] = useState<ReturnType<typeof newRubricTemplate> | null>(null);
   const [aiRubric, setAiRubric] = useState(false);
@@ -278,6 +293,7 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
       ? { type, max: type === 'number' && m > 0 ? m : 10, weight: w >= 0 ? w : 1, rubricId: type === 'rubric' ? rubricId : undefined }
       : { calc, max: calc === 'sum' && m > 0 ? m : undefined, weight: w >= 0 ? w : 1 });
     setAdded(label); setName('');
+    setWeight(String(suggestedPercent([...sibW(), w >= 0 ? w : 1])));
     onDone?.();
   };
   return (
@@ -290,7 +306,7 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
           <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()}
             placeholder={kind === 'column' ? 'Examen unidad 1' : kind === 'folder' ? 'Tema 4' : 'Exámenes'} />
         </label>
-        {parentMode === 'weighted' && <label className="field"><span>Peso</span>
+        {parentMode === 'weighted' && <label className="field"><span>Vale (%)</span>
           <input className="num-in" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} />
         </label>}
       </div>
@@ -327,6 +343,11 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
           </label>}
         </div>
       )}
+      {parentMode !== 'weighted' && parent && <small className="hint">«{parent.name}» usa {CALC_MODES.find((m) => m.value === parentMode)?.label.toLowerCase()}: lo que añadas vale igual que lo demás. Para poner %, cambia «{parent.name}» a media ponderada.</small>}
+      {parentMode === 'weighted' && (() => {
+        const sum = sibW().filter((x) => x > 0).reduce((a, b) => a + b, 0) + (num(weight) > 0 ? num(weight) : 0);
+        return sibW().some((x) => x > 0) ? <small className={Math.abs(sum - 100) < 0.01 ? 'hint' : 'bad'}>Con esto, lo de «{parent?.name ?? 'la nota final'}» suma {String(Math.round(sum * 100) / 100).replace('.', ',')} %{Math.abs(sum - 100) < 0.01 ? ' ✓' : '. Luego puedes reajustar el reparto en «Porcentajes» de la carpeta.'}</small> : null;
+      })()}
       {kind === 'column' && type === 'number' && parentMode !== 'sum' && <ScaleHint max={num(max)} />}
       <small className="hint">{kind === 'column' ? '' : CALC_MODES.find((m) => m.value === calc)?.help}</small>
       <div className="row">

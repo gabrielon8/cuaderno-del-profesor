@@ -334,3 +334,19 @@ export function setRubricGrade(columnId: string, studentId: string, sel: Record<
     else tx.put('grades', { id, columnId, studentId, value, rubric: clean, ...(cur?.comment ? { comment: cur.comment } : {}) });
   });
 }
+
+/** Cambia de una vez los pesos de varios nodos (p. ej. el reparto de porcentajes de una carpeta). */
+export function setWeights(weights: Record<string, number>, label = 'Cambiar porcentajes') {
+  transact(label, (tx) => { for (const [id, w] of Object.entries(weights)) if (tx.get('nodes', id)) tx.patch('nodes', id, { weight: w }); });
+}
+
+/** Porcentaje que se propone para algo nuevo: lo que falta hasta 100, o 100 si no hay nada. */
+export function suggestedPercent(siblingWeights: number[]): number {
+  const pos = siblingWeights.filter((w) => w > 0);
+  if (!pos.length) return 100;
+  const sum = pos.reduce((a, b) => a + b, 0);
+  const looksPct = sum >= 20 || pos.some((w) => w >= 5);
+  if (!looksPct) return 1;
+  // Si ya suman 100, se propone un 10 % y luego se reajusta el reparto.
+  return sum < 100 ? Math.round((100 - sum) * 100) / 100 : 10;
+}

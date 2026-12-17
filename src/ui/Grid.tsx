@@ -117,8 +117,9 @@ function GridOptions({ sort, setSort, avg, setAvg, quick, setQuick, notebook }: 
 const pref = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const savePref = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
-export function Grid({ doc, notebook, termId, onEditNode }: {
+export function Grid({ doc, notebook, termId, onEditNode, onAddInside, onEditFinal }: {
   doc: Doc; notebook: Notebook; termId: string; onEditNode: (n: Node) => void;
+  onAddInside?: (n: Node) => void; onEditFinal?: () => void;
 }) {
   const [sort, setSortRaw] = useState<SortMode>(() => pref('cuaderno-sort', 'list'));
   const [avg, setAvgRaw] = useState<boolean>(() => pref('cuaderno-avg', false));
@@ -147,7 +148,13 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
           <div className="h-name">Nota {node.name}</div>
         </th>
       ) : (
-        <th key={node.id} colSpan={span} rowSpan={rowSpan} className={`h-${node.kind}`} onClick={() => onEditNode(node)} title="Pulsa para editar">
+        <th key={node.id} colSpan={span} rowSpan={rowSpan} className={`h-${node.kind}`} onClick={() => onEditNode(node)}
+          onContextMenu={node.kind !== 'column' && onAddInside ? (e) => { e.preventDefault(); onAddInside(node); } : undefined}
+          title={node.kind === 'column' ? 'Pulsa para editar' : 'Pulsa para editar · mantén pulsado (o clic derecho) o usa ＋ para añadir dentro'}>
+          {node.kind !== 'column' && onAddInside && (
+            <button className="h-add" title={`Añadir columna o carpeta dentro de «${node.name}»`} aria-label={`Añadir dentro de «${node.name}»`}
+              onClick={(e) => { e.stopPropagation(); onAddInside(node); }}>＋</button>
+          )}
           <div className="h-name">{node.name}</div>
           <div className="h-weight">{subLabel(doc, node)}</div>
           {node.kind === 'column' && students.length > 0 && (
@@ -157,7 +164,8 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
         </th>
       ))}
       {d === 0 && <>
-        <th rowSpan={maxDepth} className="final-head">Nota final<br />{doc.terms[termId]?.name}</th>
+        <th rowSpan={maxDepth} className={`final-head${onEditFinal ? ' clickable' : ''}`} onClick={onEditFinal}
+          title="Pulsa para elegir qué cuenta y con qué porcentaje">Nota final<br />{doc.terms[termId]?.name}{onEditFinal && <div className="h-weight">⚙ porcentajes</div>}</th>
         <th rowSpan={maxDepth} className="final-head">Nota final<br />redondeada</th>
       </>}
     </tr>

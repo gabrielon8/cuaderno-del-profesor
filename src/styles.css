@@ -424,3 +424,11 @@ button.nb-btn { border: 1px solid #0001; font-weight: 600; }
 .radio-row { display: flex; gap: 12px; flex-wrap: wrap; margin: -4px 0 8px; font-size: 13px; }
 button.link { background: none; border: none; padding: 2px 0; color: var(--blue, #1f4e79); text-decoration: underline dotted; cursor: pointer; align-self: flex-start; }
 .info-box { background: #eaf2fb; border: 1px solid #b7d0ea; border-radius: 6px; padding: 8px 10px; margin: 6px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.weights-table { border-collapse: collapse; margin: 4px 0 8px; }
+.weights-table th, .weights-table td { padding: 3px 8px; border-bottom: 1px solid #e3e7ec; text-align: left; }
+.weights-table tr.off td:nth-child(2) { color: #999; text-decoration: line-through; }
+.weights-table tfoot td { font-weight: 600; border-bottom: none; }
+.weights-table .good { color: #2e7d32; } .weights-table .bad { color: #c62828; }
+th .h-add { position: absolute; top: 2px; left: 2px; border: none; background: rgba(255,255,255,.7); border-radius: 4px; padding: 0 5px; font-weight: 700; cursor: pointer; line-height: 18px; }
+th.final-head.clickable { cursor: pointer; }
+th.final-head.clickable:hover { text-decoration: underline dotted; }
