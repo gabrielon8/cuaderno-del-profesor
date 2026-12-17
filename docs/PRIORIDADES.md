@@ -96,10 +96,10 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 ## Prioridades para mi app
 
 1. **Cuaderno:** grupos con color, trimestres → temas → categorías → columnas, pesos que sumen 100 %, cálculos, redondeo configurable, introducción rápida de notas, comentarios e iconos en celdas, colores por nota y **plantillas limpias reutilizables**.
-2. **Hoy, Horario y Programación semanal:** con título por sesión y detalle opcional.
+2. **Horario y Programación semanal:** con título por sesión y detalle opcional. *(La pantalla «Hoy» completa —Ayer/Hoy/Mañana— baja a prioridad baja: el maestro no la quiere de momento, 17-12-2026.)*
 3. **Calendario de eventos:** mejor que el de Additio, con tipos y colores (tutoría, examen, reunión, salida, formación…), vínculo a grupo y, si quiero, a un alumno; nota ligada al evento; vacaciones y festivos; sincronización con Google Calendar.
 4. **Anotaciones:** carpetas, etiquetas, buscador y ficha inicial por alumno.
 5. **Informes de junta en PDF** (lo que hoy hago fuera): colores, resúmenes, observaciones y regla de compensatoria.
 6. **Rúbricas** (criterios × niveles) creadas con ayuda de IA y vinculables a columnas.
 7. **Recursos:** archivos y enlaces, vinculables a sesiones.
-8. **Más adelante:** asistencia, plano de clase, alumno aleatorio, LOMLOE y familias.
+8. **Más adelante:** pantalla «Hoy» completa (Ayer · Hoy · Mañana, con color por grupo y botones a programación y cuaderno); asistencia, plano de clase, alumno aleatorio, LOMLOE y familias.
