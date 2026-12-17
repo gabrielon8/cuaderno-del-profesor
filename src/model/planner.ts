@@ -1,6 +1,6 @@
 // Planificador semanal y cuaderno de clase (diario de sesiones).
 import { live } from './grading';
-import { getDoc, transact } from './store';
+import { getDoc, transact, uid } from './store';
 import type { Doc, Period, Session } from './types';
 
 export const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
@@ -45,7 +45,23 @@ export const manualPeriod = (notebookId: string) => `nb:${notebookId}`;
 const alive = <T extends { _del?: true }>(r: T | undefined) => (r && !r._del ? r : undefined);
 export const slotAt = (doc: Doc, day: number, periodId: string) => alive(doc.slots[slotId(day, periodId)]);
 export const sessionAt = (doc: Doc, date: string, periodId: string) => alive(doc.sessions[sessionId(date, periodId)]);
-export const isDayOff = (doc: Doc, date: string) => !!alive(doc.days[date]);
+/** El periodo de vacaciones o festivo en el que cae una fecha, si cae en alguno. */
+export const holidayOn = (doc: Doc, date: string) =>
+  Object.values(doc.holidays ?? {}).find((h) => !h._del && h.from <= date && date <= h.to);
+export const isDayOff = (doc: Doc, date: string) => !!alive(doc.days[date]) || !!holidayOn(doc, date);
+/** Por qué no es lectivo: el nombre del periodo o la nota del día («No lectivo» si no hay ninguna). */
+export const dayOffNote = (doc: Doc, date: string): string =>
+  holidayOn(doc, date)?.name || alive(doc.days[date])?.note || '';
+
+export function saveHoliday(h: { id?: string; name: string; from: string; to?: string }): string {
+  const id = h.id ?? uid('hol_');
+  const to = h.to && h.to >= h.from ? h.to : h.from;
+  transact(h.id ? `Editar «${h.name}»` : `Añadir «${h.name}»`, (tx) => tx.put('holidays', { id, name: h.name.trim() || 'No lectivo', from: h.from, to }));
+  return id;
+}
+export function removeHoliday(id: string) {
+  transact('Borrar periodo no lectivo', (tx) => tx.remove('holidays', id));
+}
 
 /** Cuaderno que se da en esa fecha y franja: el de la sesión si lo tiene, si no el del horario. */
 export function notebookAt(doc: Doc, date: string, periodId: string): string | undefined {

@@ -143,14 +143,34 @@ function clean(e: EventData & { id: string }): Omit<CalEvent, '_ts' | '_dev' | '
   return out;
 }
 
-export function saveEvent(e: EventData): string {
+/** Id de la anotación de la ficha del alumno ligada a un evento. */
+export const eventAnnotationId = (eventId: string) => `a_ev_${eventId}`;
+
+/**
+ * Guarda un evento. Con `toFile`, si el evento tiene alumno y nota, la nota se guarda también
+ * en la ficha del alumno (como «Familia» en las tutorías) y se mantiene al día al editarlo.
+ */
+export function saveEvent(e: EventData, opts: { toFile?: boolean } = {}): string {
   const id = e.id ?? uid('ev_');
-  transact(e.id ? `Editar evento «${e.title}»` : `Nuevo evento «${e.title}»`, (tx) => tx.put('events', clean({ ...e, id })));
+  transact(e.id ? `Editar evento «${e.title}»` : `Nuevo evento «${e.title}»`, (tx) => {
+    tx.put('events', clean({ ...e, id }));
+    const aid = eventAnnotationId(id);
+    const note = e.notes?.trim();
+    if (opts.toFile && e.studentId && note) {
+      tx.put('annotations', {
+        id: aid, studentId: e.studentId, date: e.date, kind: e.kind === 'tutoria' ? 'familia' : 'nota',
+        text: `${e.title.trim()}: ${note}`, ...(e.notebookId ? { notebookId: e.notebookId } : {}),
+      });
+    } else if (tx.get('annotations', aid)) tx.remove('annotations', aid);
+  });
   return id;
 }
 
 export function removeEvent(id: string) {
-  transact('Borrar evento', (tx) => tx.remove('events', id));
+  transact('Borrar evento', (tx) => {
+    tx.remove('events', id);
+    if (tx.get('annotations', eventAnnotationId(id))) tx.remove('annotations', eventAnnotationId(id));
+  });
 }
 
 // ---------- Google Calendar ----------

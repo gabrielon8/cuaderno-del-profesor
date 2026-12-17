@@ -4,13 +4,14 @@ import {
   removeEvent, saveEvent, type EventData,
 } from '../model/calendar';
 import { live } from '../model/grading';
-import { addDays, isDayOff, longDate, shortDate, weekStart, weekday } from '../model/planner';
+import { addDays, dayOffNote, isDayOff, removeHoliday, saveHoliday, longDate, shortDate, weekStart, weekday } from '../model/planner';
 import type { CalEvent, Doc, EventKind } from '../model/types';
 import { useCalSync } from '../sync/gcal';
 import { useSync } from '../sync/sync';
 import { today } from './Attendance';
 import { ask } from './dialogs';
 import { Modal } from './Modal';
+import { eventAnnotationId } from '../model/calendar';
 import { allNotebooks } from './Planner';
 import { openStudent } from './StudentFile';
 import { askNotifications, notificationsOn, notificationsSupported } from './reminders';
@@ -39,6 +40,7 @@ export function CalendarView({ doc, initialEvent }: { doc: Doc; initialEvent?: s
   const [edit, setEdit] = useState<EventData | null>(() => (initialEvent && doc.events[initialEvent] ? doc.events[initialEvent] : null));
   const [hidden, setHidden] = useState<Set<EventKind>>(new Set());
   const [notif, setNotif] = useState(notificationsOn());
+  const [holidays, setHolidays] = useState(false);
   const drive = useSync();
   const cal = useCalSync();
   const show = (e: CalEvent) => !hidden.has(e.kind);
@@ -65,6 +67,7 @@ export function CalendarView({ doc, initialEvent }: { doc: Doc; initialEvent?: s
         </div>}
         {nav && <button onClick={() => setDate(t)}>Hoy</button>}
         <span className="spacer" />
+        <button onClick={() => setHolidays(true)}>🏖 Vacaciones y festivos</button>
         <button className="primary" onClick={() => newOn(mode === 'month' && firstOfMonth(date) !== firstOfMonth(t) ? firstOfMonth(date) : t)}>+ Evento</button>
       </div>
       <div className="chips cal-legend">
@@ -92,6 +95,7 @@ export function CalendarView({ doc, initialEvent }: { doc: Doc; initialEvent?: s
       </div>
 
       {edit && <EventEditor key={edit.id ?? 'new'} doc={doc} initial={edit} onClose={() => setEdit(null)} />}
+      {holidays && <HolidaysEditor doc={doc} onClose={() => setHolidays(false)} />}
     </>
   );
 }
@@ -100,8 +104,8 @@ function Chip({ e, onClick, compact }: { e: CalEvent; onClick: () => void; compa
   const k = kindInfo(e.kind);
   return (
     <button className={`ev-chip${e.start ? '' : ' allday'}`} style={{ background: e.start ? k.bg : k.color, color: e.start ? '#222' : '#fff', borderLeftColor: k.color }}
-      title={`${k.label} · ${eventTime(e)} · ${e.title}`} onClick={(x) => { x.stopPropagation(); onClick(); }}>
-      {e.start && <b>{e.start}</b>} {compact && e.title.length > 22 ? e.title.slice(0, 21) + '…' : e.title}
+      title={`${k.label} · ${eventTime(e)} · ${e.title}${e.notes ? `\n📝 ${e.notes}` : ''}`} onClick={(x) => { x.stopPropagation(); onClick(); }}>
+      {e.start && <b>{e.start}</b>} {compact && e.title.length > 22 ? e.title.slice(0, 21) + '…' : e.title}{e.notes ? ' 📝' : ''}
     </button>
   );
 }
@@ -126,8 +130,9 @@ function MonthGrid({ doc, date, show, onDay, onEvent }: ViewProps) {
         const cls = ['m-day', d.slice(0, 7) !== month ? 'other' : '', weekday(d) > 5 || isDayOff(doc, d) ? 'off' : '', d === t ? 'today' : ''].join(' ');
         return (
           <div key={d} className={cls} role="button" tabIndex={0} onClick={() => onDay(d)} onKeyDown={(e) => e.key === 'Enter' && onDay(d)}
-            title={isDayOff(doc, d) ? doc.days[d]?.note || 'No lectivo' : 'Añadir evento este día'}>
+            title={isDayOff(doc, d) ? dayOffNote(doc, d) || 'No lectivo' : 'Añadir evento este día'}>
             <span className="m-num">{Number(d.slice(8))}</span>
+            {weekday(d) <= 5 && dayOffNote(doc, d) && <span className="m-off">{dayOffNote(doc, d)}</span>}
             {evs.slice(0, 4).map((e) => <Chip key={e.id} e={e} compact onClick={() => onEvent(e)} />)}
             {evs.length > 4 && <small>+{evs.length - 4} más</small>}
           </div>
@@ -147,7 +152,7 @@ function WeekList({ doc, date, show, onDay, onEvent }: ViewProps) {
         const evs = eventsOn(doc, d).filter(show);
         return (
           <div key={d} className={`w-day${d === t ? ' today' : ''}${i > 4 || isDayOff(doc, d) ? ' off' : ''}`}>
-            <div className="w-head"><b>{longDate(d)}</b>{isDayOff(doc, d) && <small> · No lectivo{doc.days[d]?.note ? `: ${doc.days[d].note}` : ''}</small>}
+            <div className="w-head"><b>{longDate(d)}</b>{isDayOff(doc, d) && <small> · No lectivo{dayOffNote(doc, d) ? `: ${dayOffNote(doc, d)}` : ''}</small>}
               <span className="spacer" /><button className="small" onClick={() => onDay(d)}>+</button></div>
             {evs.map((e) => <EventRow key={e.id} doc={doc} e={e} onClick={() => onEvent(e)} />)}
           </div>
@@ -194,6 +199,7 @@ function EventRow({ doc, e, onClick }: { doc: Doc; e: CalEvent; onClick: () => v
       <span className="ev-main"><b>{e.title}</b>
         <small><span className="dot" style={{ background: k.color }} /> {k.label}{who ? ` · ${who}` : ''}{e.place ? ` · ${e.place}` : ''}
           {e.end && e.end !== e.date ? ` · hasta el ${shortDate(e.end)}` : ''}{e.remind?.length ? ' · 🔔' : ''}</small>
+        {e.notes && <span className="ev-note">📝 {e.notes.length > 140 ? e.notes.slice(0, 139) + '…' : e.notes}</span>}
       </span>
     </button>
   );
@@ -203,6 +209,7 @@ function EventRow({ doc, e, onClick }: { doc: Doc; e: CalEvent; onClick: () => v
 export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: EventData; onClose: () => void }) {
   const [e, setE] = useState<EventData>(initial);
   const [touchedRemind, setTouchedRemind] = useState(!!initial.id);
+  const [toFile, setToFile] = useState(() => (initial.id ? !!doc.annotations[eventAnnotationId(initial.id)] && !doc.annotations[eventAnnotationId(initial.id)]._del : true));
   const set = (p: Partial<EventData>) => setE((x) => ({ ...x, ...p }));
   const allDay = !e.start;
   const k = kindInfo(e.kind);
@@ -227,7 +234,7 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
         .then((y) => { if (y) { removeEvent(initial.id!); onClose(); } })}>Borrar</button>}
       <span className="spacer" />
       <button onClick={onClose}>Cancelar</button>
-      <button className="primary" disabled={!ok} onClick={() => { saveEvent({ ...e, title: e.title.trim() }); onClose(); }}>Guardar</button>
+      <button className="primary" disabled={!ok} onClick={() => { saveEvent({ ...e, title: e.title.trim() }, { toFile }); onClose(); }}>Guardar</button>
     </>}>
       <label className="field"><span>Título</span>
         <input autoFocus value={e.title} onChange={(x) => set({ title: x.target.value })} placeholder="p. ej. Tutoría con la familia de…, Examen tema 3, Claustro" />
@@ -277,7 +284,13 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
         </label>
       )}
       <label className="field"><span>Lugar (opcional)</span><input value={e.place ?? ''} onChange={(x) => set({ place: x.target.value })} placeholder="p. ej. Aula 3.º, sala de profesores, videollamada" /></label>
-      <label className="field"><span>Notas (opcional)</span><textarea rows={3} value={e.notes ?? ''} onChange={(x) => set({ notes: x.target.value })} placeholder="Qué preparar, de qué se habló…" /></label>
+      <label className="field"><span>📝 Nota del evento (opcional)</span>
+        <textarea rows={5} value={e.notes ?? ''} onChange={(x) => set({ notes: x.target.value })} placeholder={NOTE_HINT[e.kind]} />
+      </label>
+      {e.studentId && doc.students[e.studentId] && (
+        <label className="check"><input type="checkbox" checked={toFile} onChange={(x) => setToFile(x.target.checked)} />
+          Guardar la nota también en la ficha de {doc.students[e.studentId].firstName}{e.kind === 'tutoria' ? ' (como 👪 Familia)' : ''}</label>
+      )}
 
       <div className="field"><span>Avisos {remind.length ? '' : '(ninguno)'}</span>
         <div className="chips">
@@ -293,6 +306,61 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
           ))}
         </div>
         <small>Avisan en este dispositivo con la app abierta y, si está conectado, en tu móvil a través de Google Calendar.</small>
+      </div>
+    </Modal>
+  );
+}
+
+const NOTE_HINT: Record<EventKind, string> = {
+  tutoria: 'Qué se habló, acuerdos con la familia, próximos pasos…',
+  examen: 'Qué entra, páginas, material que necesitan…',
+  reunion: 'Orden del día, acuerdos, qué me toca hacer…',
+  salida: 'Autorizaciones, dinero, horario de salida y vuelta, qué llevar…',
+  formacion: 'Qué se vio, enlaces, ideas para clase…',
+  otro: 'Qué preparar, de qué se habló…',
+};
+
+const QUICK_NAMES = ['Navidad', 'Semana Santa', 'Puente', 'Festivo', 'Día no lectivo'];
+
+/** Periodos de vacaciones y festivos: se ven sombreados y el planificador se los salta. */
+function HolidaysEditor({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const list = live(doc.holidays ?? {}).sort((a, b) => a.from.localeCompare(b.from));
+  const blank = { id: undefined as string | undefined, name: '', from: '', to: '' };
+  const [f, setF] = useState(blank);
+  const ok = f.name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.from) && (!f.to || f.to >= f.from);
+  const save = () => { if (!ok) return; saveHoliday({ id: f.id, name: f.name, from: f.from, to: f.to || f.from }); setF(blank); };
+  const range = (a: string, b: string) => (a === b ? longDate(a) : `${shortDate(a)} – ${shortDate(b)}`);
+  const overlap = f.from && list.find((h) => h.id !== f.id && h.from <= (f.to || f.from) && f.from <= h.to);
+  return (
+    <Modal wide title="🏖 Vacaciones y festivos" onClose={onClose} actions={<button className="primary" onClick={onClose}>Hecho</button>}>
+      <p className="hint">Los días de estos periodos salen sombreados en el calendario y el planificador, y al retrasar o adelantar
+        sesiones se los salta. Las fechas oficiales las publica la Comunidad de Madrid en el calendario escolar de cada curso;
+        los festivos locales, tu ayuntamiento.</p>
+      {list.length ? (
+        <ul className="hol-list">
+          {list.map((h) => (
+            <li key={h.id}>
+              <span><b>{h.name}</b> <small>{range(h.from, h.to)}</small></span>
+              <span className="spacer" />
+              <button className="small" onClick={() => setF({ id: h.id, name: h.name, from: h.from, to: h.to === h.from ? '' : h.to })}>Editar</button>
+              <button className="small" aria-label={`Borrar ${h.name}`} onClick={() => ask(`¿Borrar «${h.name}»? Esos días volverán a ser lectivos. Se puede deshacer.`).then((y) => y && removeHoliday(h.id))}>✕</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted">Aún no hay periodos. Añade, por ejemplo, Navidad, Semana Santa y los festivos.</p>}
+      <div className="card">
+        <h4>{f.id ? 'Editar periodo' : 'Añadir periodo o festivo'}</h4>
+        <div className="chips">{QUICK_NAMES.map((n) => <button key={n} type="button" className="chip" aria-pressed={f.name === n} onClick={() => setF({ ...f, name: n })}>{n}</button>)}</div>
+        <div className="row wrap">
+          <label className="field"><span>Nombre</span><input value={f.name} onChange={(x) => setF({ ...f, name: x.target.value })} placeholder="p. ej. Navidad, San Isidro" /></label>
+          <label className="field"><span>Desde</span><input type="date" value={f.from} onChange={(x) => setF({ ...f, from: x.target.value })} /></label>
+          <label className="field"><span>Hasta (incluido; vacío si es un día)</span><input type="date" min={f.from} value={f.to} onChange={(x) => setF({ ...f, to: x.target.value })} /></label>
+        </div>
+        {overlap && <p className="hint">Se solapa con «{overlap.name}».</p>}
+        <div className="row">
+          {f.id && <button onClick={() => setF(blank)}>Cancelar</button>}
+          <button className="primary" disabled={!ok} onClick={save}>{f.id ? 'Guardar cambios' : 'Añadir'}</button>
+        </div>
       </div>
     </Modal>
   );

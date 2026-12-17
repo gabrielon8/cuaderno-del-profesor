@@ -193,6 +193,15 @@ borrarlo, `_del: true`.
 }
 ```
 
+### `holidays`: vacaciones y festivos
+`{ id, name, from, to }` (fechas `AAAA-MM-DD`, `to` incluido; igual que `from` si es un solo día). Sus días son no lectivos
+igual que los de `days`: salen sombreados con el nombre y el planificador se los salta al retrasar o adelantar.
+
+### Nota del evento en la ficha del alumno
+Si un evento tiene alumno y nota, y se marca «Guardar la nota también en la ficha», la app mantiene una anotación con id
+`a_ev_<id del evento>` (tipo `familia` en tutorías, `nota` en lo demás; texto «título: nota»). Se actualiza al editar el evento
+y se borra con él.
+
 ### `todos`: lista de tareas del maestro
 `{ id, text, order, due?, time?, important?, done?, doneOn?, notebookId?, groupId?, phone? }`.
 `due` es la fecha (`AAAA-MM-DD`; sin ella, «sin fecha»), `time` la hora del aviso. Con `phone: true` y fecha,

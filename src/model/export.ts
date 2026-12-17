@@ -5,7 +5,7 @@ import {
   type Curriculum,
 } from './curriculum';
 import {
-  addDays, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, sessionAt, shortDate, slotAt, weekStart, weekday, type DiaryEntry,
+  addDays, DAY_NAMES, dayOffNote, isDayOff, longDate, notebookAt, periodsOf, sessionAt, shortDate, slotAt, weekStart, weekday, type DiaryEntry,
 } from './planner';
 import {
   blockMeans, calInfo, CALS, groupSheet, juntaId, juntaRow, pct, statsOf, type Period as JPeriod,
@@ -186,7 +186,7 @@ function weekBody(doc: Doc, days: string[], notebookId?: string, from?: string, 
     if (p.label) return [{ content: `${p.start}–${p.end}  ${p.label}`, colSpan: 6, styles: { fillColor: [238, 243, 248], halign: 'center' } }];
     return [`${p.start}\n${p.end}`, ...days.map((d, i) => {
       if ((from && d < from) || (to && d > to)) return '';
-      if (isDayOff(doc, d)) return `No lectivo${doc.days[d]?.note ? `: ${doc.days[d].note}` : ''}`;
+      if (isDayOff(doc, d)) return `No lectivo${dayOffNote(doc, d) ? `: ${dayOffNote(doc, d)}` : ''}`;
       const nbId = notebookAt(doc, d, p.id);
       if (notebookId && nbId !== notebookId) return '';
       const slot = slotAt(doc, i + 1, p.id);
@@ -236,7 +236,7 @@ export async function exportPlannerPdf(doc: Doc, o: PlannerPdfOpts) {
   const body: any[] = [];
   for (let d = o.from; d <= o.to; d = addDays(d, 1)) {
     if (weekday(d) > 5) continue;
-    if (isDayOff(doc, d)) { body.push([{ content: `${longDate(d)} · No lectivo${doc.days[d]?.note ? `: ${doc.days[d].note}` : ''}`, colSpan: 5, styles: { fillColor: [245, 245, 245], fontStyle: 'italic' } }]); continue; }
+    if (isDayOff(doc, d)) { body.push([{ content: `${longDate(d)} · No lectivo${dayOffNote(doc, d) ? `: ${dayOffNote(doc, d)}` : ''}`, colSpan: 5, styles: { fillColor: [245, 245, 245], fontStyle: 'italic' } }]); continue; }
     const rows = periodsOf(doc).filter((p) => !p.label).map((p) => {
       const nbId = notebookAt(doc, d, p.id);
       if (!nbId || (o.notebookId && nbId !== o.notebookId)) return null;

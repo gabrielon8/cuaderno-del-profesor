@@ -476,3 +476,7 @@ th.final-head.clickable:hover { text-decoration: underline dotted; }
 .todo-chip .m-only { display: none; }
 @media (max-width: 600px) { .todo-chip .m-only { display: inline; } }
 .todo-chip.inline { border-radius: 6px; min-height: 34px; }
+.m-off { display: block; font-size: 11px; color: #6d4c41; font-style: italic; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-note { display: block; font-size: 13px; color: #455a64; white-space: pre-line; margin-top: 2px; }
+.hol-list { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.hol-list li { display: flex; align-items: center; gap: 8px; background: #fbf3e8; border-left: 4px solid #e0a060; border-radius: 6px; padding: 6px 10px; }

@@ -179,3 +179,51 @@ describe('enlaces de sesión', () => {
     expect(linkLabel({ url: 'https://example.org/a', title: ' Ficha ' })).toBe('Ficha');
   });
 });
+
+describe('vacaciones y festivos', () => {
+  beforeEach(() => __reset());
+
+  it('un periodo hace no lectivos sus días y retrasar se los salta', async () => {
+    const { holidayOn, dayOffNote, isDayOff, saveHoliday, removeHoliday } = await import('./planner');
+    const g = createGroup('3.º A');
+    const mat = createNotebook(g, 'Matemáticas', 0);
+    createDefaultPeriods();
+    const p1 = periodsOf(getDoc())[0];
+    setSlot(1, p1.id, { notebookId: mat }); // lunes
+    const id = saveHoliday({ name: 'Navidad', from: '2026-12-23', to: '2027-01-07' });
+    expect(isDayOff(getDoc(), '2026-12-28')).toBe(true);
+    expect(isDayOff(getDoc(), '2027-01-08')).toBe(false);
+    expect(dayOffNote(getDoc(), '2027-01-04')).toBe('Navidad');
+    expect(holidayOn(getDoc(), '2026-12-22')).toBeUndefined();
+    // Lunes 21 dic → el siguiente lunes lectivo es el 11 de enero.
+    saveSession('2026-12-21', p1.id, { plan: 'Problemas' });
+    shiftPlans(mat, '2026-12-21', p1.id, 1);
+    expect(sessionAt(getDoc(), '2027-01-11', p1.id)?.plan).toBe('Problemas');
+    // Un festivo de un día: «hasta» vacío.
+    saveHoliday({ name: 'San Isidro', from: '2027-05-15' });
+    expect(dayOffNote(getDoc(), '2027-05-15')).toBe('San Isidro');
+    removeHoliday(id);
+    expect(isDayOff(getDoc(), '2026-12-28')).toBe(false);
+  });
+});
+
+describe('nota del evento en la ficha del alumno', () => {
+  beforeEach(() => __reset());
+
+  it('se guarda, se actualiza y se quita con el evento', async () => {
+    const { saveEvent, removeEvent, eventAnnotationId } = await import('./calendar');
+    const g = createGroup('3.º A');
+    addStudents(g, [{ firstName: 'Leo', lastName: 'Ruiz' }]);
+    const st = live(getDoc().students)[0].id;
+    const id = saveEvent({ title: 'Tutoría', date: '2026-12-18', kind: 'tutoria', studentId: st, notes: 'Revisarán la agenda.' }, { toFile: true });
+    const a = () => getDoc().annotations[eventAnnotationId(id)];
+    expect(a()).toMatchObject({ kind: 'familia', studentId: st, date: '2026-12-18', text: 'Tutoría: Revisarán la agenda.' });
+    saveEvent({ ...getDoc().events[id], notes: 'Revisarán la agenda cada día.' }, { toFile: true });
+    expect(a().text).toBe('Tutoría: Revisarán la agenda cada día.');
+    saveEvent({ ...getDoc().events[id] }, { toFile: false });
+    expect(a()._del).toBe(true);
+    saveEvent({ ...getDoc().events[id] }, { toFile: true });
+    removeEvent(id);
+    expect(a()._del).toBe(true);
+  });
+});

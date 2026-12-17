@@ -4,7 +4,7 @@ import { exportPlannerPdf, notebookLabel, type PlannerPdfOpts } from '../model/e
 import { termRanges } from '../model/planner';
 import {
   linkLabel, normalizeUrl,
-  addDays, addPeriod, createDefaultPeriods, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, removePeriod,
+  addDays, addPeriod, createDefaultPeriods, DAY_NAMES, dayOffNote, holidayOn, isDayOff, longDate, notebookAt, periodsOf, removePeriod,
   saveSession, sessionAt, setSlot, shiftPlans, shortDate, slotAt, toggleDayOff, updatePeriod, weekStart, weekday,
 } from '../model/planner';
 import type { Doc, SessionLink } from '../model/types';
@@ -144,7 +144,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
                 {days.map((d, i) => {
                   if (isDayOff(doc, d)) {
                     const first = p === periods.find((x) => !x.label);
-                    return <td key={d} className="p-off">{first && <>No lectivo{doc.days[d]?.note ? <><br /><small>{doc.days[d].note}</small></> : null}</>}</td>;
+                    return <td key={d} className="p-off">{first && <>No lectivo{dayOffNote(doc, d) ? <><br /><small>{dayOffNote(doc, d)}</small></> : null}</>}</td>;
                   }
                   const nbId = notebookAt(doc, d, p.id);
                   const slot = slotAt(doc, i + 1, p.id);
@@ -361,8 +361,10 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
       <DayEvents doc={doc} date={date} />
       {off ? (
         <div className="card p-off day-off">
-          <b>No lectivo</b>{doc.days[date]?.note ? ` · ${doc.days[date].note}` : ''}
-          <div><button onClick={() => ask(`¿Volver a hacer lectivo el ${longDate(date)}?`).then((ok) => ok && toggleDayOff(date))}>Volver a hacerlo lectivo</button></div>
+          <b>No lectivo</b>{dayOffNote(doc, date) ? ` · ${dayOffNote(doc, date)}` : ''}
+          {holidayOn(doc, date) && !doc.days[date]
+            ? <div><small>Es parte de un periodo de vacaciones o festivo. Se cambia en Calendario › 🏖 Vacaciones y festivos.</small></div>
+            : <div><button onClick={() => ask(`¿Volver a hacer lectivo el ${longDate(date)}?`).then((ok) => ok && toggleDayOff(date))}>Volver a hacerlo lectivo</button></div>}
         </div>
       ) : periods.map((p) => {
         if (p.label) return <div key={p.id} className="dv-break">{p.start}–{p.end} · {p.label}</div>;

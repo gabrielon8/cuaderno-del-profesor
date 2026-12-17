@@ -340,12 +340,13 @@ export interface Collections {
   events: Record<string, CalEvent>;
   templates: Record<string, Template>;
   todos: Record<string, Todo>;
+  holidays: Record<string, Holiday>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays',
 ];
 
 export interface Doc extends Collections {
@@ -356,7 +357,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {},
   };
 }
 
@@ -364,6 +365,14 @@ export type AnyRecord = Collections[CollectionName][string];
 
 /** Tramo de color de las notas: desde esa nota (sobre 10) hasta el siguiente tramo. bg vacío = sin color. */
 export interface ColorBand { from: number; bg: string; label?: string }
+
+/** Periodo de vacaciones o festivo (de un día o de varios): no lectivo en el calendario y el planificador. */
+export interface Holiday extends Meta {
+  id: string;
+  name: string;   // «Navidad», «Puente de mayo»…
+  from: string;   // AAAA-MM-DD
+  to: string;     // AAAA-MM-DD, incluido (igual que from si es un solo día)
+}
 
 /** Tarea de la lista de pendientes del maestro. */
 export interface Todo extends Meta {

@@ -4,7 +4,7 @@ import type { Seating } from './types';
 import { addNode, addStudents, createGroup, createNotebook, newRubricTemplate, saveRubric, setComment, setGrade, setRubricGrade, updateNode } from './actions';
 import { childrenOf, live } from './grading';
 import { getDoc, transact, uid } from './store';
-import { addDays, createDefaultPeriods, periodsOf, saveSession, setSlot, weekStart } from './planner';
+import { addDays, createDefaultPeriods, saveHoliday, periodsOf, saveSession, setSlot, weekStart } from './planner';
 
 // Datos de ejemplo inventados, para ver la app con contenido.
 const NAMES = [
@@ -118,6 +118,10 @@ export function loadDemo() {
     ['Pedir material de plástica', undefined],
   ];
   const t0 = new Date().toISOString().slice(0, 10);
+  // Vacaciones de ejemplo del curso en el que estamos (fechas orientativas).
+  const y = Number(t0.slice(0, 4)) - (Number(t0.slice(5, 7)) < 9 ? 1 : 0);
+  saveHoliday({ name: 'Navidad', from: `${y}-12-23`, to: `${y + 1}-01-07` });
+  saveHoliday({ name: 'Puente de la Constitución', from: `${y}-12-07`, to: `${y}-12-08` });
   transact('Tareas de ejemplo', (tx) => tasks.forEach(([text, d, important, nb], i) => tx.put('todos', {
     id: uid('td_'), text, order: i, ...(d !== undefined ? { due: addDays(t0, d) } : {}),
     ...(important ? { important: true } : {}), ...(nb ? { notebookId: nb } : {}),
