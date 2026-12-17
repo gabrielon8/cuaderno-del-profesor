@@ -3,9 +3,11 @@ import { compact } from '../model/merge';
 import { exportDoc, getLocalVersion, mergeIn, onLocalChange } from '../model/store';
 import { APP_FOLDER, CLAUDE_FOLDER, type DriveApi } from './drive';
 import { applyAcciones, isAccionesFile, type Informe } from '../model/claudeActions';
+import { fileName, setRemoteFiles, uploadPending } from '../model/files';
 
 export const MAIN_FILE = 'cuaderno.json';
 export const BACKUP_FOLDER = 'copias';
+export const FILES_FOLDER = 'archivos';
 const KEEP_BACKUPS = 30;
 
 
@@ -31,7 +33,7 @@ export interface SyncState {
   claudeApplied?: number; // cambios de Claude aplicados en la última sincronización
 }
 
-interface Ctx { folderId: string; fileId?: string; backupsId?: string; claudeId?: string | null }
+interface Ctx { folderId: string; fileId?: string; backupsId?: string; claudeId?: string | null; filesId?: string }
 
 /** Fecha local AAAA-MM-DD (no UTC). */
 export const localDay = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -108,6 +110,16 @@ export async function syncOnce(api: DriveApi, meta = loadMeta(), today = localDa
   const all = todays ? backups : [...backups, { id: '', name: todayName }];
   for (const old of all.slice(0, Math.max(0, all.length - KEEP_BACKUPS))) if (old.id) await api.remove(old.id);
 
+  // Fotos (tutorías): se suben las nuevas de este dispositivo a «archivos».
+  if (api.uploadBlob) {
+    try {
+      await uploadPending(async (id, b) => {
+        ctx.filesId ??= (await api.findFile(FILES_FOLDER, ctx.folderId))?.id ?? (await api.createFolder(FILES_FOLDER, ctx.folderId)).id;
+        if (!(await api.findFile(fileName(id), ctx.filesId))) await api.uploadBlob!(fileName(id), ctx.filesId, b);
+      });
+    } catch (e) { console.warn('Subida de fotos', e); }
+  }
+
   const next = { ctx, applied, lastSync: Date.now() };
   saveMeta(next);
   return { changed, claudeApplied, meta: next };
@@ -130,6 +142,14 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 export function startSync(driveApi: DriveApi) {
   api = driveApi;
+  // Fotos que no están en este dispositivo: se traen de Drive al abrirlas.
+  setRemoteFiles(async (id) => {
+    const ctx = loadMeta().ctx;
+    if (!ctx?.folderId || !driveApi.readBlob) return null;
+    const folder = ctx.filesId ?? (await driveApi.findFile(FILES_FOLDER, ctx.folderId))?.id;
+    const f = folder ? await driveApi.findFile(fileName(id), folder) : null;
+    return f ? driveApi.readBlob(f.id) : null;
+  });
   set({ phase: 'idle', pending: true });
   onLocalChange(() => {
     set({ pending: true });

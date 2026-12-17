@@ -53,3 +53,32 @@ describe('órdenes de Claude', () => {
     expect(findStudent(list, 'Jo')).toBeUndefined();
   });
 });
+
+describe('alumno y tutoría por órdenes', () => {
+  beforeEach(() => __reset());
+  it('crea el alumno con sus datos y luego los completa sin duplicar', async () => {
+    const { parseAccionesText } = await import('./claudeActions');
+    createGroup('3.º A (ejemplo)');
+    const txt = '```json\n' + JSON.stringify({ 'cuaderno-acciones': 1, acciones: [{
+      tipo: 'alumno', grupo: '3A', nombre: 'Ana', apellidos: 'Prueba Inventada', nacimiento: '01/02/2018', nia: '123',
+      direccion: 'Calle Falsa 1', telefono: '600000000', observaciones: 'esto es una prueba',
+      contactos: [{ nombre: 'Eva Inventada', parentesco: 'Madre', telefono: '600000001', tutorLegal: true, recoge: true },
+        { nombre: 'Tío Ficticio', parentesco: 'Tío', telefono: '600000002', recoge: true }],
+      otrosProfesores: [{ texto: 'Le cuesta empezar las tareas', curso: '2.º' }],
+    }] }) + '\n```';
+    const acc = parseAccionesText(txt);
+    const r = applyAcciones(acc, 'x1');
+    expect(r.problemas).toEqual([]);
+    const ana = () => live(getDoc().students).find((s) => s.firstName === 'Ana')!;
+    expect(ana()).toMatchObject({ birthDate: '2018-02-01', nia: '123', address: 'Calle Falsa 1', notes: 'esto es una prueba' });
+    expect(ana().contacts).toHaveLength(2);
+    expect(ana().contacts![0]).toMatchObject({ guardian: true, canPickUp: true });
+    applyAcciones(acc, 'x1');
+    applyAcciones([{ tipo: 'alumno', grupo: '3A', nombre: 'Ana', apellidos: 'Prueba Inventada', salud: 'Asma' }], 'x2');
+    expect(live(getDoc().students)).toHaveLength(1);
+    expect(ana()).toMatchObject({ health: 'Asma', nia: '123' });
+    applyAcciones([{ tipo: 'tutoria', grupo: '3A', alumno: 'Ana', fecha: '2027-10-01', con: 'Madre', resumen: 'Bien adaptada' }], 'x3');
+    expect(live(getDoc().tutorias)[0]).toMatchObject({ studentId: ana().id, with: 'Madre' });
+    expect(() => parseAccionesText('hola')).toThrow(/No encuentro/);
+  });
+});

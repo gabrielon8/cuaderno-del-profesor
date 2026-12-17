@@ -29,6 +29,9 @@ export interface DriveApi {
   createJson(name: string, parentId: string, data: unknown): Promise<DriveFile>;
   updateJson(id: string, data: unknown): Promise<void>;
   remove(id: string): Promise<void>;
+  /** Archivos (fotos de tutorías). Opcionales para que las pruebas no los necesiten. */
+  uploadBlob?(name: string, parentId: string, blob: Blob): Promise<DriveFile>;
+  readBlob?(id: string): Promise<Blob>;
 }
 
 export class DriveError extends Error {
@@ -87,6 +90,15 @@ export function restDrive(getToken: () => Promise<string>): DriveApi {
     },
     async updateJson(id, data) { await multipart('PATCH', `${UPLOAD}/files/${id}?uploadType=multipart`, {}, data); },
     async remove(id) { await call(`${API}/files/${id}`, { method: 'DELETE' }); },
+    async uploadBlob(name, parentId, blob) {
+      const boundary = 'cuaderno' + Math.random().toString(36).slice(2);
+      const body = new Blob([
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [parentId] })}\r\n--${boundary}\r\nContent-Type: ${blob.type || 'application/octet-stream'}\r\n\r\n`,
+        blob, `\r\n--${boundary}--`,
+      ]);
+      return (await call(`${UPLOAD}/files?uploadType=multipart&fields=id,name,modifiedTime`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body })).json();
+    },
+    async readBlob(id) { return (await call(`${API}/files/${id}?alt=media`)).blob(); },
   };
 }
 

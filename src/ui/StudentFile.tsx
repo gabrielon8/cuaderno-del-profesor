@@ -3,7 +3,8 @@ import { exportStudentPdf } from '../model/export';
 import { fmt, live } from '../model/grading';
 import { addAnnotation, ANNOTATION_KINDS, removeAnnotation, studentFile, updateAnnotation } from '../model/student';
 import { useStore } from '../model/store';
-import type { Annotation, Contact, Student } from '../model/types';
+import type { Annotation, Contact, Student, StudentHistory } from '../model/types';
+import { TutoriasTab } from './Tutorias';
 import { transact } from '../model/store';
 import { today } from './Attendance';
 import { ask } from './dialogs';
@@ -29,13 +30,13 @@ const dmy = (d: string) => d.split('-').reverse().join('/');
 function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string }) {
   const { doc } = useStore();
   const s = doc.students[id];
-  const [tab, setTab] = useState<'notas' | 'anot' | 'asist' | 'familia'>('notas');
+  const [tab, setTab] = useState<'notas' | 'anot' | 'asist' | 'familia' | 'tut'>('notas');
   const [draft, setDraft] = useState<{ kind: Annotation['kind']; text: string; date: string; notebookId?: string }>(
     { kind: 'positivo', text: '', date: today(), notebookId });
   const [editing, setEditing] = useState<string | null>(null);
   useEffect(() => { if (!s || s._del) close(); }, [s]);
   if (!s || s._del) return null;
-  const f = studentFile(doc, id);
+  const f = { ...studentFile(doc, id), tutorias: live(doc.tutorias ?? {}).filter((t) => t.studentId === id).length };
   const nbs = live(doc.notebooks).filter((n) => n.groupId === s.groupId);
   const siblings = live(doc.students).filter((x) => x.groupId === s.groupId).sort((a, b) => a.order - b.order);
   const idx = siblings.findIndex((x) => x.id === id);
@@ -77,10 +78,12 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
         <button className={tab === 'notas' ? 'on' : ''} onClick={() => setTab('notas')}>Notas</button>
         <button className={tab === 'anot' ? 'on' : ''} onClick={() => setTab('anot')}>Anotaciones ({f.annotations.length})</button>
         <button className={tab === 'asist' ? 'on' : ''} onClick={() => setTab('asist')}>Asistencia</button>
-        <button className={tab === 'familia' ? 'on' : ''} onClick={() => setTab('familia')}>👪 Familia{s.contacts?.length ? ` (${s.contacts.length})` : ''}</button>
+        <button className={tab === 'familia' ? 'on' : ''} onClick={() => setTab('familia')}>👪 Datos y familia{s.contacts?.length ? ` (${s.contacts.length})` : ''}</button>
+        <button className={tab === 'tut' ? 'on' : ''} onClick={() => setTab('tut')}>📝 Tutorías{f.tutorias ? ` (${f.tutorias})` : ''}</button>
       </div>
 
       {tab === 'familia' && <FamilyTab s={s} />}
+      {tab === 'tut' && <TutoriasTab s={s} />}
 
       {tab === 'notas' && <>
         {!f.subjects.length && <p className="hint">El grupo aún no tiene cuadernos.</p>}
@@ -183,28 +186,50 @@ function FamilyTab({ s }: { s: Student }) {
   const pick = contacts.filter((c) => c.canPickUp);
   const age = s.birthDate ? Math.floor((Date.now() - Date.parse(s.birthDate)) / (365.25 * 864e5)) : null;
   if (edit) return <FamilyEditor s={s} onDone={() => setEdit(false)} />;
+  const guardians = contacts.filter((c) => c.guardian);
+  const others = contacts.filter((c) => !c.guardian);
+  const contactList = (list: Contact[]) => (
+    <ul className="contacts">
+      {list.map((c, i) => (
+        <li key={i}>
+          <div><b>{c.name}</b>{c.relation && <small> · {c.relation}</small>}{c.guardian && <span className="tag">Tutor legal</span>}{c.canPickUp && <span className="tag pos">Puede recogerle</span>}</div>
+          <div className="row wrap">
+            {c.phone && <a className="btn small" href={telHref(c.phone)}>📞 {c.phone}</a>}
+            {c.phone2 && <a className="btn small" href={telHref(c.phone2)}>🚨 Urgencias {c.phone2}</a>}
+            {c.email && <a className="btn small" href={`mailto:${c.email}`}>✉ {c.email}</a>}
+          </div>
+          {c.notes && <small className="hint">{c.notes}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+  const hasData = s.nia || s.fileNo || s.address || s.phone || s.phoneUrgent || s.email || s.birthDate;
   return (
     <div className="family">
       {s.health && <div className="health-box">⚠ <b>Salud / alergias:</b> {s.health}</div>}
-      {contacts.length ? (
-        <ul className="contacts">
-          {contacts.map((c, i) => (
-            <li key={i}>
-              <div><b>{c.name}</b>{c.relation && <small> · {c.relation}</small>}{c.canPickUp && <span className="tag pos">Puede recogerle</span>}</div>
-              <div className="row wrap">
-                {c.phone && <a className="btn small" href={telHref(c.phone)}>📞 {c.phone}</a>}
-                {c.phone2 && <a className="btn small" href={telHref(c.phone2)}>📞 {c.phone2}</a>}
-                {c.email && <a className="btn small" href={`mailto:${c.email}`}>✉ {c.email}</a>}
-              </div>
-              {c.notes && <small className="hint">{c.notes}</small>}
-            </li>
-          ))}
-        </ul>
-      ) : <p className="hint">Aún no hay datos de contacto. Puedes añadirlos aquí o pegarlos para toda la clase en Alumnos › «👪 Datos de familias».</p>}
+      {hasData && (
+        <dl className="kv">
+          {s.birthDate && <><dt>Nacimiento</dt><dd>{s.birthDate.split('-').reverse().join('/')}{age !== null ? ` (${age} años)` : ''}</dd></>}
+          {s.nia && <><dt>NIA</dt><dd>{s.nia}</dd></>}
+          {s.fileNo && <><dt>Expediente</dt><dd>{s.fileNo}</dd></>}
+          {s.address && <><dt>Dirección</dt><dd>{s.address}</dd></>}
+          {s.phone && <><dt>Teléfono</dt><dd><a href={telHref(s.phone)}>📞 {s.phone}</a></dd></>}
+          {s.phoneUrgent && <><dt>Urgencias</dt><dd><a href={telHref(s.phoneUrgent)}>🚨 {s.phoneUrgent}</a></dd></>}
+          {s.email && <><dt>Correo</dt><dd><a href={`mailto:${s.email}`}>✉ {s.email}</a></dd></>}
+        </dl>
+      )}
+      {guardians.length > 0 && <><h4>Tutores legales</h4>{contactList(guardians)}</>}
+      {others.length > 0 && <><h4>{guardians.length ? 'Otros contactos y autorizados' : 'Contactos'}</h4>{contactList(others)}</>}
+      {contacts.length ? null : <p className="hint">Aún no hay datos de contacto. Puedes añadirlos aquí o pegarlos para toda la clase en Alumnos › «👪 Datos de familias».</p>}
       <p><b>Autorizados a recogerle:</b> {pick.length ? pick.map((c) => `${c.name}${c.relation ? ` (${c.relation})` : ''}`).join(', ') : <span className="hint">sin indicar</span>}</p>
       {s.family && <p><b>Situación familiar:</b> {s.family}</p>}
-      {s.birthDate && <p><b>Fecha de nacimiento:</b> {s.birthDate.split('-').reverse().join('/')}{age !== null ? ` (${age} años)` : ''}</p>}
-      <button className="primary" onClick={() => setEdit(true)}>Editar datos de familia</button>
+      <h4>Lo que cuentan otros profesores / cursos anteriores</h4>
+      {s.history?.length ? (
+        <ul className="history">
+          {s.history.map((h, i) => <li key={i}><div>{h.text}</div><small className="hint">{[h.author, h.course, h.date && h.date.split('-').reverse().join('/')].filter(Boolean).join(' · ')}</small></li>)}
+        </ul>
+      ) : <p className="hint">Nada apuntado todavía.</p>}
+      <button className="primary" onClick={() => setEdit(true)}>Editar datos</button>
     </div>
   );
 }
@@ -214,17 +239,34 @@ function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
   const [health, setHealth] = useState(s.health ?? '');
   const [family, setFamily] = useState(s.family ?? '');
   const [birth, setBirth] = useState(s.birthDate ?? '');
+  const [info, setInfo] = useState({ nia: s.nia ?? '', fileNo: s.fileNo ?? '', address: s.address ?? '', phone: s.phone ?? '', phoneUrgent: s.phoneUrgent ?? '', email: s.email ?? '' });
+  const [history, setHistory] = useState<StudentHistory[]>(s.history ?? []);
+  const setH = (i: number, p: Partial<StudentHistory>) => setHistory(history.map((h, j) => (j === i ? { ...h, ...p } : h)));
   const setC = (i: number, p: Partial<Contact>) => setContacts(contacts.map((c, j) => (j === i ? { ...c, ...p } : c)));
   const save = () => {
     const clean = contacts.map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== '' && v !== false && v !== undefined)) as unknown as Contact)
       .filter((c) => c.name?.trim() || c.phone || c.email).map((c) => ({ ...c, name: c.name?.trim() || c.relation || 'Contacto' }));
     transact('Datos de familia', (tx) => tx.patch('students', s.id, {
       contacts: clean.length ? clean : undefined, health: health.trim() || undefined, family: family.trim() || undefined, birthDate: birth || undefined,
+      ...Object.fromEntries(Object.entries(info).map(([k, v]) => [k, v.trim() || undefined])),
+      history: history.filter((h) => h.text.trim()).length ? history.filter((h) => h.text.trim()) : undefined,
     }));
     onDone();
   };
   return (
     <div className="family">
+      <fieldset className="contact-edit">
+        <legend>Datos del alumno</legend>
+        <div className="row wrap">
+          <label className="field"><span>Fecha de nacimiento</span><input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} /></label>
+          <label className="field"><span>NIA</span><input value={info.nia} onChange={(e) => setInfo({ ...info, nia: e.target.value })} /></label>
+          <label className="field"><span>Nº de expediente</span><input value={info.fileNo} onChange={(e) => setInfo({ ...info, fileNo: e.target.value })} /></label>
+          <label className="field grow"><span>Dirección</span><input value={info.address} onChange={(e) => setInfo({ ...info, address: e.target.value })} /></label>
+          <label className="field"><span>Teléfono</span><input type="tel" value={info.phone} onChange={(e) => setInfo({ ...info, phone: e.target.value })} /></label>
+          <label className="field"><span>Tel. de urgencias</span><input type="tel" value={info.phoneUrgent} onChange={(e) => setInfo({ ...info, phoneUrgent: e.target.value })} /></label>
+          <label className="field"><span>Correo</span><input type="email" value={info.email} onChange={(e) => setInfo({ ...info, email: e.target.value })} /></label>
+        </div>
+      </fieldset>
       {contacts.map((c, i) => (
         <fieldset key={i} className="contact-edit">
           <legend>Contacto {i + 1}</legend>
@@ -232,10 +274,11 @@ function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
             <label className="field"><span>Nombre</span><input value={c.name} onChange={(e) => setC(i, { name: e.target.value })} /></label>
             <label className="field"><span>Parentesco</span><input list="relations" value={c.relation ?? ''} onChange={(e) => setC(i, { relation: e.target.value })} /></label>
             <label className="field"><span>Teléfono</span><input type="tel" value={c.phone ?? ''} onChange={(e) => setC(i, { phone: e.target.value })} /></label>
-            <label className="field"><span>Otro teléfono</span><input type="tel" value={c.phone2 ?? ''} onChange={(e) => setC(i, { phone2: e.target.value })} /></label>
+            <label className="field"><span>Tel. de urgencias</span><input type="tel" value={c.phone2 ?? ''} onChange={(e) => setC(i, { phone2: e.target.value })} /></label>
             <label className="field"><span>Correo</span><input type="email" value={c.email ?? ''} onChange={(e) => setC(i, { email: e.target.value })} /></label>
           </div>
           <div className="row">
+            <label className="check"><input type="checkbox" checked={!!c.guardian} onChange={(e) => setC(i, { guardian: e.target.checked })} /> Tutor legal</label>
             <label className="check"><input type="checkbox" checked={!!c.canPickUp} onChange={(e) => setC(i, { canPickUp: e.target.checked })} /> Puede recogerle</label>
             <span className="spacer" />
             <button className="small" onClick={() => setContacts(contacts.filter((_, j) => j !== i))}>Quitar</button>
@@ -246,7 +289,21 @@ function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
       <button onClick={() => setContacts([...contacts, { name: '' }])}>+ Añadir contacto</button>
       <label className="field"><span>⚠ Alergias y salud</span><textarea rows={2} value={health} onChange={(e) => setHealth(e.target.value)} placeholder="Alergias, intolerancias, medicación…" /></label>
       <label className="field"><span>Situación familiar</span><textarea rows={2} value={family} onChange={(e) => setFamily(e.target.value)} placeholder="Con quién vive, custodia, cosas a tener en cuenta…" /></label>
-      <label className="field"><span>Fecha de nacimiento</span><input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} /></label>
+      <fieldset className="contact-edit">
+        <legend>Lo que cuentan otros profesores / cursos anteriores</legend>
+        {history.map((h, i) => (
+          <div key={i} className="hist-edit">
+            <textarea rows={2} value={h.text} onChange={(e) => setH(i, { text: e.target.value })} placeholder="Lo que te han contado, relevante para su bienestar" />
+            <div className="row wrap">
+              <input placeholder="Quién lo cuenta" value={h.author ?? ''} onChange={(e) => setH(i, { author: e.target.value || undefined })} />
+              <input placeholder="Curso (p. ej. 2.º)" value={h.course ?? ''} onChange={(e) => setH(i, { course: e.target.value || undefined })} />
+              <input type="date" value={h.date ?? ''} onChange={(e) => setH(i, { date: e.target.value || undefined })} />
+              <button className="small" onClick={() => setHistory(history.filter((_, j) => j !== i))}>Quitar</button>
+            </div>
+          </div>
+        ))}
+        <button onClick={() => setHistory([...history, { text: '', date: today() }])}>+ Añadir observación</button>
+      </fieldset>
       <div className="row"><span className="spacer" /><button onClick={onDone}>Cancelar</button><button className="primary" onClick={save}>Guardar</button></div>
     </div>
   );

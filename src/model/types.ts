@@ -51,7 +51,18 @@ export interface Student extends Meta {
   /** Con quién vive y otros datos de la situación familiar. */
   family?: string;
   birthDate?: string; // AAAA-MM-DD
+  /** Datos de secretaría (Raíces). */
+  nia?: string;
+  fileNo?: string;     // nº de expediente en el centro
+  address?: string;
+  phone?: string;      // teléfono del alumno / casa
+  phoneUrgent?: string;
+  email?: string;
+  /** Lo que cuentan otros profesores o de cursos anteriores, relevante para su bienestar. */
+  history?: StudentHistory[];
 }
+
+export interface StudentHistory { date?: string; author?: string; course?: string; text: string }
 
 /** Persona de contacto de un alumno. */
 export interface Contact {
@@ -61,7 +72,18 @@ export interface Contact {
   phone2?: string;
   email?: string;
   canPickUp?: boolean; // autorizado a recogerle
+  guardian?: boolean;  // tutor legal
   notes?: string;
+}
+
+/** Tutoría con la familia: lo que se habló y, si hay, fotos de las notas hechas a mano. */
+export interface Tutoria extends Meta {
+  id: string;
+  studentId: string;
+  date: string;        // AAAA-MM-DD
+  with?: string;       // con quién (madre, padre, los dos…)
+  summary?: string;
+  photos?: string[];   // ids de archivo (ver src/model/files.ts)
 }
 
 /** Un cuaderno = un grupo + una asignatura (como una «clase» de Additio). */
@@ -359,12 +381,13 @@ export interface Collections {
   templates: Record<string, Template>;
   todos: Record<string, Todo>;
   holidays: Record<string, Holiday>;
+  tutorias: Record<string, Tutoria>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias',
 ];
 
 export interface Doc extends Collections {
@@ -375,7 +398,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {},
   };
 }
 

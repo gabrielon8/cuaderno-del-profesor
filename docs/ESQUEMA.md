@@ -196,7 +196,15 @@ borrarlo, `_del: true`.
 ### Datos de familia del alumno (en `students`)
 `contacts?: [{ name, relation?, phone?, phone2?, email?, canPickUp?, notes? }]` (familia y personas de contacto;
 `canPickUp` = autorizado a recogerle), `health?` (alergias, medicación), `family?` (con quién vive, situación familiar),
-`birthDate?` (`AAAA-MM-DD`). Son datos sensibles: no salen en los PDF ni en los informes.
+`birthDate?` (`AAAA-MM-DD`), `nia?`, `fileNo?` (nº de expediente), `address?`, `phone?`, `phoneUrgent?`, `email?`,
+`history?: [{ text, author?, course?, date? }]` (lo que cuentan otros profesores o de cursos anteriores).
+En `contacts`, `guardian?` = tutor legal y `phone2` es el teléfono de urgencias.
+Son datos sensibles: no salen en los PDF ni en los informes.
+
+### `tutorias`: tutorías con la familia
+`studentId`, `date`, `with?` (con quién), `summary?`, `photos?: string[]`. Las fotos no van en el cuaderno: son ids de
+archivo (`f_…`) guardados en el dispositivo (IndexedDB `cuaderno-archivos`) y, con Drive, en
+`Cuaderno del profesor/archivos/<id>.jpg` (ver `src/model/files.ts`).
 
 ### Órdenes de Claude
 Además de archivos con colecciones para fusionar, en la carpeta «Cuaderno del profesor – Claude» puede haber archivos de

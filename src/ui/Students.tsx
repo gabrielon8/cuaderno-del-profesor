@@ -1,3 +1,4 @@
+import { PasteOrdersButton } from './PasteOrders';
 import { useRef, useState } from 'react';
 import { addStudents } from '../model/actions';
 import { live } from '../model/grading';
@@ -38,6 +39,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
         }} />
         <button onClick={sortAlpha}>Ordenar A-Z</button>
         <button onClick={() => setFamilyOpen(true)}>👪 Datos de familias…</button>
+        <PasteOrdersButton />
       </div>
       <label className="field">
         <span>Añadir alumnos: uno por línea («Apellidos, Nombre» o «Nombre Apellidos»)</span>

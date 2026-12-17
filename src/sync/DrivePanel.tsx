@@ -1,3 +1,4 @@
+import { PasteOrdersButton } from '../ui/PasteOrders';
 import { useEffect, useState } from 'react';
 import { connectedEmail, loadGis, restDrive, webTokenProvider } from './drive';
 import { claudeLog, startSync, stopSync, syncNow, useSync, setExtraStep } from './sync';
@@ -58,6 +59,7 @@ export function DrivePanel() {
   useEffect(() => { if (s.phase === 'off' || s.phase === 'needs-login') loadGis().catch(() => {}); }, [s.phase]);
   return (
     <section className="card">
+      <div className="row"><PasteOrdersButton /><span className="hint">Para lo que Claude te prepare en el chat.</span></div>
       <h3>Google Drive</h3>
       {s.phase === 'off' ? <>
         <p>Al conectar, el cuaderno se guarda en la carpeta <b>«Cuaderno del profesor»</b> de tu Drive cada vez que cambias algo

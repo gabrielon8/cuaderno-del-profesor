@@ -486,3 +486,18 @@ th.final-head.clickable:hover { text-decoration: underline dotted; }
 .contacts li { background: #f6f7f9; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .contact-edit { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 8px; }
 a.btn.small { padding: 3px 10px; font-size: 13px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+.kv dt { color: #667; }
+.kv dd { margin: 0; }
+.family h4, .tutorias h4 { margin: 14px 0 4px; }
+.history { padding-left: 18px; }
+.history li { margin-bottom: 6px; }
+.hist-edit { border-bottom: 1px dashed var(--line); padding: 6px 0; }
+.hist-edit textarea { width: 100%; }
+.field.grow { flex: 1 1 260px; }
+.tut-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.pre { white-space: pre-wrap; }
+.thumb { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.thumb-wrap { display: inline-flex; flex-direction: column; gap: 2px; align-items: center; }
+ul.plain { list-style: none; padding: 0; }
+ul.plain li { margin: 4px 0; }

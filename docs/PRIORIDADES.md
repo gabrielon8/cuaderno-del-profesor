@@ -109,6 +109,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **Google Tasks conectado** (17-12-2026): las tareas van a la lista «Cuaderno» (widget de Tasks en el móvil), en los dos sentidos. Google Keep no se puede con una Gmail normal (su API es solo para Workspace).
 
 - **Datos de familia en la ficha** (17-12-2026): contactos (teléfonos, correo, quién puede recogerle), alergias y salud, situación familiar y fecha de nacimiento; pegar los de toda la clase de una vez (también la tabla que saca Claude de una foto).
+- **Ficha completa y tutorías** (17-12-2026): datos de Raíces (NIA, expediente, dirección, teléfonos, tutores legales y autorizados), «lo que cuentan otros profesores», pestaña «📝 Tutorías» con resumen y fotos de las hojas a mano (se guardan en Drive, carpeta `archivos`), y botón «✦ Pegar lo que te dé Claude» para crear o completar alumnos desde el chat.
 - **Trabajar desde el chat de Claude** (17-12-2026): órdenes como «hoy faltan Nerea, Javi y Pepe» que Claude deja en el Drive y la app aplica sola. Falta conectar el conector de Drive de Claude a la Gmail del cuaderno. Ver `docs/CLAUDE-CHAT.md`.
 
 ## En pausa (17-12-2026)
