@@ -1,7 +1,7 @@
 import { calInfo } from '../model/junta';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { setComment, setGrade, updateTerm } from '../model/actions';
-import { childrenOf, courseValue, fmt, gradeId, live, nodeValue, numericValue, roundGrade, termValue, weightPercent, parseGradeInput, colMax, NP } from '../model/grading';
+import { setComment, setGrade, updateNotebook, updateTerm } from '../model/actions';
+import { childrenOf, courseValue, fmt, gradeId, live, numericValue, roundGrade, termValue, weightPercent, parseGradeInput, colMax, NP, roundLabel, roundTo, shownValue } from '../model/grading';
 import type { CalcMode, Doc, Node, Notebook, Student } from '../model/types';
 import { PromptModal } from './Modal';
 import { notify } from './dialogs';
@@ -48,6 +48,9 @@ function layout(doc: Doc, termId: string, avg: boolean) {
   return { rows, leaves, maxDepth };
 }
 
+/** Fondo según la calificación (si están activados los colores por nota). */
+const tint = (on: boolean | undefined, v: number | null) => (on && v !== null ? { background: calInfo(v)?.bg } : undefined);
+
 const MODE_SHORT: Record<CalcMode, string> = { weighted: 'ponderada', mean: 'media', sum: 'suma', max: 'máxima', min: 'mínima' };
 
 /** Texto pequeño bajo el nombre: peso en %, o cómo cuenta según el modo del padre. */
@@ -59,6 +62,7 @@ function subLabel(doc: Doc, n: Node): string {
   else if (pm === 'weighted') parts.push(`${Math.round(weightPercent(doc, n))} %`);
   else if (pm === 'sum' && n.kind === 'column' && (n.type ?? 'number') === 'number') parts.push(`${fmt(n.max ?? 10)} pt`);
   if (n.kind !== 'column' && n.calc && n.calc !== 'weighted') parts.push(n.calc === 'sum' && n.max ? `suma (máx. ${fmt(n.max)})` : MODE_SHORT[n.calc]);
+  if (n.round) parts.push(`red. ${roundLabel(n.round)}`);
   if (n.kind === 'column') {
     if (n.type === 'rubric') parts.push(`rúbrica${n.rubricId && doc.rubrics[n.rubricId] ? '' : ' ⚠'}`);
     if ((n.type ?? 'number') === 'number' && colMax(n) !== 10 && pm !== 'sum') parts.push(`sobre ${fmt(colMax(n))}`);
@@ -91,8 +95,8 @@ function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
   );
 }
 
-function GridOptions({ sort, setSort, avg, setAvg, quick, setQuick }: {
-  sort: SortMode; setSort: (s: SortMode) => void; avg?: boolean; setAvg?: (v: boolean) => void; quick?: boolean; setQuick?: (v: boolean) => void;
+function GridOptions({ sort, setSort, avg, setAvg, quick, setQuick, notebook }: {
+  sort: SortMode; setSort: (s: SortMode) => void; avg?: boolean; setAvg?: (v: boolean) => void; quick?: boolean; setQuick?: (v: boolean) => void; notebook?: Notebook;
 }) {
   return (
     <div className="toolbar small">
@@ -104,6 +108,8 @@ function GridOptions({ sort, setSort, avg, setAvg, quick, setQuick }: {
       {setAvg && <label className="check"><input type="checkbox" checked={!!avg} onChange={(e) => setAvg(e.target.checked)} /> Ver medias de temas y categorías</label>}
       {setQuick && <label className="check" title="Al tocar una celda se abre una tarjeta grande con el alumno; Intro guarda y pasa al siguiente">
         <input type="checkbox" checked={!!quick} onChange={(e) => setQuick(e.target.checked)} /> ⚡ Modo rápido (tocar una celda abre la tarjeta)</label>}
+      {notebook && <label className="check" title="Fondo de cada nota según su calificación: insuficiente, suficiente, bien, notable, sobresaliente">
+        <input type="checkbox" checked={notebook.gradeColors !== false} onChange={(e) => updateNotebook(notebook.id, { gradeColors: e.target.checked })} /> 🎨 Colores por nota</label>}
     </div>
   );
 }
@@ -126,6 +132,7 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
   const [commentFor, setCommentFor] = useState<{ col: Node; s: Student } | null>(null);
   const [rubricFor, setRubricFor] = useState<{ col: Node; i: number } | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const colors = notebook.gradeColors !== false;
 
   const focusCell = (r: number, c: number) => {
     const el = tableRef.current?.querySelector<HTMLElement>(`[data-cell="${r}:${c}"]`);
@@ -158,7 +165,7 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
 
   return (
     <>
-    <GridOptions sort={sort} setSort={setSort} avg={avg} setAvg={setAvg} quick={quick} setQuick={setQuick} />
+    <GridOptions sort={sort} setSort={setSort} avg={avg} setAvg={setAvg} quick={quick} setQuick={setQuick} notebook={notebook} />
     {!students.length && <p className="hint">Este grupo no tiene alumnos todavía. Añádelos en «Alumnos».</p>}
     {!leaves.length && <p className="hint">Esta pestaña está vacía. Usa «+ Carpeta / columna».</p>}
     <div className="grid-wrap">
@@ -173,12 +180,12 @@ export function Grid({ doc, notebook, termId, onEditNode }: {
                 {leaves.map((lf, c) => 'empty' in lf
                   ? <td key={lf.empty.id} className="empty-slot" />
                   : 'avg' in lf
-                    ? <td key={lf.avg.id + '-avg'} className="avg">{fmt(nodeValue(doc, lf.avg, s.id))}</td>
-                    : <Cell key={lf.col.id} doc={doc} col={lf.col} s={s} r={r} c={c} quick={quick}
+                    ? (() => { const av = shownValue(doc, lf.avg, s.id); const n = lf.avg; const on10 = av === null ? null : n.calc === 'sum' ? (n.max ? (av * 10) / n.max : null) : av; return <td key={lf.avg.id + '-avg'} className="avg" style={tint(colors, on10)}>{fmt(av)}</td>; })()
+                    : <Cell key={lf.col.id} doc={doc} col={lf.col} s={s} r={r} c={c} quick={quick} colors={colors}
                         onComment={() => setCommentFor({ col: lf.col, s })}
                         onRubric={() => setRubricFor({ col: lf.col, i: r })}
                         onMove={(dr, dc) => focusCell(r + dr, c + dc)} />)}
-                <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(fin)}</td>
+                <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`} style={tint(colors, fin)}>{fmt(fin)}</td>
                 <RoundedCell v={roundGrade(fin, notebook.rounding)} />
               </tr>
             );
@@ -250,9 +257,9 @@ export function FinalGrid({ doc, notebook }: { doc: Doc; notebook: Notebook }) {
                   <NameCell s={s} notebook={notebook} />
                   {terms.map((t) => {
                     const v = termValue(doc, t.id, s.id);
-                    return <td key={t.id} className={`avg${v !== null && v < 5 ? ' fail' : ''}`}>{fmt(v)}</td>;
+                    return <td key={t.id} className={`avg${v !== null && v < 5 ? ' fail' : ''}`} style={tint(notebook.gradeColors !== false, v)}>{fmt(v)}</td>;
                   })}
-                  <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`}>{fmt(fin)}</td>
+                  <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`} style={tint(notebook.gradeColors !== false, fin)}>{fmt(fin)}</td>
                   <RoundedCell v={roundGrade(fin, notebook.rounding)} />
                 </tr>
               );
@@ -267,8 +274,8 @@ export function FinalGrid({ doc, notebook }: { doc: Doc; notebook: Notebook }) {
 
 const typeLabel = (n: Node) => ({ icon: 'iconos', color: 'colores', text: 'texto', number: '', rubric: 'rúbrica' })[n.type ?? 'number'];
 
-function Cell({ doc, col, s, r, c, quick, onComment, onRubric, onMove }: {
-  doc: Doc; col: Node; s: Student; r: number; c: number; quick?: boolean;
+function Cell({ doc, col, s, r, c, quick, colors, onComment, onRubric, onMove }: {
+  doc: Doc; col: Node; s: Student; r: number; c: number; quick?: boolean; colors?: boolean;
   onComment: () => void; onRubric: () => void; onMove: (dr: number, dc: number) => void;
 }) {
   const g = doc.grades[gradeId(col.id, s.id)];
@@ -300,11 +307,11 @@ function Cell({ doc, col, s, r, c, quick, onComment, onRubric, onMove }: {
   if (type === 'rubric') {
     const v = live_ && typeof live_.value === 'number' ? live_.value : null;
     return (
-      <td className={`${cls}${v !== null && v < 5 ? ' low' : ''}`} {...touch} title={live_?.comment ?? 'Pulsa para evaluar con la rúbrica'}>
+      <td className={`${cls}${v !== null && v < 5 ? ' low' : ''}`} style={tint(colors, v)} {...touch} title={live_?.comment ?? 'Pulsa para evaluar con la rúbrica'}>
         <button className="cell-btn rubric-cell" data-cell={`${r}:${c}`}
           onClick={() => { if (!longPressed.current) onRubric(); }}
           onKeyDown={(e) => { if (e.key === 'Delete' || e.key === 'Backspace') setGrade(col.id, s.id, null); else nav(e); }}>
-          {v === null ? <span className="rub-empty">▦</span> : fmt(v)}
+          {v === null ? <span className="rub-empty">▦</span> : fmt(roundTo(v, col.round))}
         </button>
         {mark}
       </td>
@@ -313,11 +320,11 @@ function Cell({ doc, col, s, r, c, quick, onComment, onRubric, onMove }: {
 
   // Modo rápido: la celda es un botón que abre la tarjeta de ese alumno.
   if (quick) {
-    const v = numericValue(col, live_);
+    const v = type === 'number' ? numericValue(col, live_) : null;
     const opt = (type === 'icon' || type === 'color') ? col.options?.find((o) => o.key === live_?.value) : undefined;
     const shownQ = live_?.value == null ? '' : typeof live_.value === 'number' ? fmt(live_.value) : String(live_.value);
     return (
-      <td className={`${cls}${v !== null && v < 5 && type === 'number' ? ' low' : ''}`} {...touch} title={live_?.comment}>
+      <td className={`${cls}${v !== null && v < 5 && type === 'number' ? ' low' : ''}`} style={tint(colors, v)} {...touch} title={live_?.comment}>
         <button className={`cell-btn quick${type === 'text' ? ' txt' : ''}`} data-cell={`${r}:${c}`}
           onClick={() => { if (!longPressed.current) openQuickEntry(col.id, s.id); }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openQuickEntry(col.id, s.id); } else nav(e); }}>
@@ -372,9 +379,9 @@ function Cell({ doc, col, s, r, c, quick, onComment, onRubric, onMove }: {
   };
   const value = numericValue(col, live_);
   // Columnas sobre otra escala (p. ej. 8 preguntas): se ve también la nota sobre 10.
-  const conv = type === 'number' && colMax(col) !== 10 && value !== null && live_?.value !== NP ? value : null;
+  const conv = type === 'number' && (colMax(col) !== 10 || col.round) && value !== null && live_?.value !== NP ? roundTo(value, col.round) : null;
   return (
-    <td className={`${cls}${value !== null && value < 5 ? ' low' : ''}`} {...touch} title={live_?.comment}>
+    <td className={`${cls}${value !== null && value < 5 ? ' low' : ''}`} style={type === 'number' ? tint(colors, conv ?? value) : undefined} {...touch} title={live_?.comment}>
       <input
         key={shown /* se reinicia si cambia desde fuera (deshacer, sincronizar) */}
         data-cell={`${r}:${c}`}
@@ -396,7 +403,7 @@ function Cell({ doc, col, s, r, c, quick, onComment, onRubric, onMove }: {
           }
         }}
       />
-      {conv !== null && <span className="conv">{fmt(Math.round(conv * 100) / 100)}</span>}
+      {conv !== null && (colMax(col) !== 10 || conv !== value) && <span className="conv">{fmt(Math.round(conv * 100) / 100)}</span>}
       {mark}
     </td>
   );

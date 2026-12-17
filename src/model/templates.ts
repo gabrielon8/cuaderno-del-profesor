@@ -30,7 +30,7 @@ export function builtinTopic(subject: string): Template {
 
 const strip = (n: Node, children?: TemplateNode[]): TemplateNode => {
   const t: TemplateNode = { kind: n.kind, name: n.name, weight: n.weight };
-  for (const k of ['calc', 'type', 'max', 'rubricId', 'options', 'description', 'criteria'] as const) {
+  for (const k of ['calc', 'type', 'max', 'rubricId', 'options', 'description', 'criteria', 'round'] as const) {
     if (n[k] !== undefined) (t as any)[k] = n[k];
   }
   if (children?.length) t.children = children;

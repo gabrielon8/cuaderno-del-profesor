@@ -8,6 +8,7 @@ import type { Doc, Group, Notebook } from '../model/types';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
 import { CurriculumFields } from './Curriculum';
+import { notebookColor, PALETTE } from './Planner';
 
 /** Ajustes de un cuaderno: nombre, redondeo, pestañas y copiar estructura. */
 export function NotebookSettings({ doc, nb, onClose, onDeleted }: { doc: Doc; nb: Notebook; onClose: () => void; onDeleted: () => void }) {
@@ -26,6 +27,17 @@ export function NotebookSettings({ doc, nb, onClose, onDeleted }: { doc: Doc; nb
         <input value={subject} onChange={(e) => setSubject(e.target.value)}
           onBlur={() => subject.trim() && subject.trim() !== nb.subject && updateNotebook(nb.id, { subject: subject.trim() })} />
       </label>
+      <fieldset className="field"><legend>Color de {nb.subject}</legend>
+        <div className="row wrap">
+          {PALETTE.map((c) => (
+            <button key={c} className={`swatch-btn${(notebookColor(doc, nb.id) === c) ? ' on' : ''}`} style={{ background: c }}
+              title={c} aria-label={`Color ${c}`} onClick={() => updateNotebook(nb.id, { color: c })} />
+          ))}
+          <input type="color" value={notebookColor(doc, nb.id) ?? '#dbeafe'} title="Otro color" onChange={(e) => updateNotebook(nb.id, { color: e.target.value })} />
+        </div>
+        <small className="hint">Se ve en el menú, en la cabecera del cuaderno, en el horario, en el planificador y en «Hoy». Mejor un color claro.</small>
+      </fieldset>
+      <label className="check"><input type="checkbox" checked={nb.gradeColors !== false} onChange={(e) => updateNotebook(nb.id, { gradeColors: e.target.checked })} /> Colorear las notas por calificación (rojo, naranja, amarillo, azul, verde)</label>
       <label className="field"><span>Redondeo de la nota final</span>
         <select value={nb.rounding} onChange={(e) => updateNotebook(nb.id, { rounding: e.target.value as Notebook['rounding'] })}>
           <option value="half-up">Al más cercano (4,5 → 5; 4,49 → 4)</option>

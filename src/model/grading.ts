@@ -1,4 +1,4 @@
-import type { CalcMode, Doc, Grade, Node, RoundingMode, Rubric } from './types';
+import type { CalcMode, Doc, Grade, Node, NodeRound, RoundingMode, Rubric } from './types';
 
 export const live = <T extends { _del?: true }>(m: Record<string, T>): T[] =>
   Object.values(m).filter((r) => !r._del);
@@ -89,11 +89,28 @@ export const CALC_MODES: { value: CalcMode; label: string; help: string }[] = [
  * no cuenta: una celda vacía NO es un 0.
  */
 export function nodeValue(doc: Doc, node: Node, studentId: string): number | null {
-  if (node.kind === 'column') {
-    return numericValue(node, doc.grades[gradeId(node.id, studentId)]);
-  }
-  return combine(doc, childrenOf(doc, node.termId, node.id), studentId, node.calc ?? 'weighted', node.max);
+  const v = node.kind === 'column'
+    ? numericValue(node, doc.grades[gradeId(node.id, studentId)])
+    : combine(doc, childrenOf(doc, node.termId, node.id), studentId, node.calc ?? 'weighted', node.max);
+  return node.round?.useInCalc ? roundTo(v, node.round) : v;
 }
+
+/** Lo que se ve de un nodo en la tabla: con su redondeo propio si lo tiene. */
+export function shownValue(doc: Doc, node: Node, studentId: string): number | null {
+  return roundTo(nodeValue(doc, node, studentId), node.round);
+}
+
+/** Redondea a un paso (1, 0,5…) al más cercano, hacia arriba o hacia abajo. */
+export function roundTo(v: number | null, r?: NodeRound): number | null {
+  if (v === null || !r || !(r.step > 0)) return v;
+  const x = v / r.step;
+  const k = r.mode === 'up' ? Math.ceil(x - 1e-9) : r.mode === 'down' ? Math.floor(x + 1e-9) : Math.floor(x + 0.5 + 1e-9);
+  return Math.round(k * r.step * 1000) / 1000 || 0; // sin «-0»
+}
+
+export const ROUND_STEPS = [1, 0.5, 0.25, 0.1];
+export const roundLabel = (r?: NodeRound) => !r ? '' :
+  `${r.mode === 'up' ? '↑' : r.mode === 'down' ? '↓' : '≈'}${String(r.step).replace('.', ',')}`;
 
 function combine(doc: Doc, nodes: Node[], studentId: string, mode: CalcMode, cap?: number): number | null {
   const vals: { v: number; w: number }[] = [];

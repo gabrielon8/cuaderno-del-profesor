@@ -57,6 +57,10 @@ export interface Notebook extends Meta {
   area?: string;
   /** Curso de Primaria (1-6). Si falta, se deduce del nombre del grupo («3.º A» → 3). */
   level?: number;
+  /** Color del cuaderno (fondo claro, «#dbeafe»): tabla, horario, Hoy, menú. Si falta, uno de la paleta por orden. */
+  color?: string;
+  /** Colorear las notas por calificación (rojo, naranja, amarillo, azul, verde). Por defecto, sí. */
+  gradeColors?: boolean;
 }
 
 export type RoundingMode = 'half-up' | 'floor';
@@ -116,6 +120,14 @@ export interface Node extends Meta {
   description?: string;
   /** Columnas: criterios de evaluación que evalúa («1.1», «2.3»…), del área y curso del cuaderno. */
   criteria?: string[];
+  /** Redondeo propio (p. ej. a 0,5 hacia arriba). Se ve en la tabla; con useInCalc, la media de arriba usa el redondeado. */
+  round?: NodeRound;
+}
+
+export interface NodeRound {
+  step: number; // 1, 0.5, 0.25, 0.1
+  mode: 'nearest' | 'up' | 'down';
+  useInCalc?: boolean;
 }
 
 /** Nodo de una plantilla: como Node, sin ids ni pestaña, con sus hijos dentro. */
@@ -130,6 +142,7 @@ export interface TemplateNode {
   options?: ScaleOption[];
   description?: string;
   criteria?: string[];
+  round?: NodeRound;
   children?: TemplateNode[];
 }
 

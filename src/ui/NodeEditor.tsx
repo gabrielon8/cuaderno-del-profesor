@@ -2,9 +2,9 @@ import { useState } from 'react';
 import {
   addNode, COLOR_PRESET, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
 } from '../model/actions';
-import { CALC_MODES, childrenOf, fmt, gradeId, live, parseGradeInput, weightPercent } from '../model/grading';
+import { CALC_MODES, childrenOf, fmt, gradeId, live, ROUND_STEPS, roundTo, parseGradeInput, weightPercent } from '../model/grading';
 import { applyPasted, parsePasted, type PastedRow } from '../model/pasteGrades';
-import type { CalcMode, ColumnType, Doc, Node, ScaleOption } from '../model/types';
+import type { CalcMode, ColumnType, Doc, Node, NodeRound, ScaleOption } from '../model/types';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
 import { RubricAIModal, RubricEditor } from './Rubrics';
@@ -34,6 +34,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [pasting, setPasting] = useState(false);
   const [criteria, setCriteria] = useState<string[]>(node.criteria ?? []);
   const [pickCriteria, setPickCriteria] = useState(false);
+  const [round, setRound] = useState<NodeRound | undefined>(node.round);
 
   const term = doc.terms[node.termId];
   const notebook = doc.notebooks[term.notebookId];
@@ -61,6 +62,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
       patch.calc = calc;
       patch.max = calc === 'sum' && m > 0 ? m : undefined;
     }
+    patch.round = round;
     updateNode(node.id, patch);
     onClose();
   };
@@ -169,6 +171,22 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
           type={type === 'text' ? 'text' : 'number'} onClose={() => setPasting(false)} />}
       </>}
 
+      {(!isCol || type === 'number' || type === 'rubric') && <fieldset className="field">
+        <legend>Redondeo {isCol ? 'de esta columna' : `de la nota de «${name || node.name}»`}</legend>
+        <div className="row wrap">
+          <select value={round ? String(round.step) : ''} onChange={(e) => setRound(e.target.value ? { step: +e.target.value, mode: round?.mode ?? 'nearest', useInCalc: round?.useInCalc } : undefined)}>
+            <option value="">Sin redondeo (decimales)</option>
+            {ROUND_STEPS.map((s) => <option key={s} value={s}>A {String(s).replace('.', ',')}</option>)}
+          </select>
+          {round && <select value={round.mode} onChange={(e) => setRound({ ...round, mode: e.target.value as NodeRound['mode'] })}>
+            <option value="nearest">al más cercano</option>
+            <option value="up">hacia arriba</option>
+            <option value="down">hacia abajo</option>
+          </select>}
+          {round && <label className="check"><input type="checkbox" checked={!!round.useInCalc} onChange={(e) => setRound({ ...round, useInCalc: e.target.checked || undefined })} /> Usar la nota redondeada en las medias</label>}
+        </div>
+        {round && <small className="hint">Ejemplo: 6,3 → {fmt(roundTo(6.3, round))} · 6,7 → {fmt(roundTo(6.7, round))}. {round.useInCalc ? 'Las medias de arriba usarán la redondeada.' : 'Solo cambia cómo se ve; las medias usan la nota con decimales.'}</small>}
+      </fieldset>}
       <label className="field"><span>Descripción (opcional)</span>
         <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="p. ej. Unidad 2: el verbo to be" />
       </label>

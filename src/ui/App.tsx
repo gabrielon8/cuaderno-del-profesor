@@ -163,7 +163,7 @@ export function App() {
               <button onClick={() => setView({ k: 'group', groupId: g.id, tab: 'students' })}>Alumnos</button>
               <button onClick={() => setView({ k: 'group', groupId: g.id, tab: 'attendance' })}>Asistencia</button>
               {notebooksOf(g.id).map((n) => (
-                <button key={n.id} className="primary" onClick={() => setView({ k: 'notebook', notebookId: n.id })}>{n.subject}</button>
+                <button key={n.id} className="nb-btn" style={{ background: notebookColor(doc, n.id) }} onClick={() => setView({ k: 'notebook', notebookId: n.id })}>{n.subject}</button>
               ))}
               <button onClick={() => setDialog({ notebookFor: g.id })}>+ Cuaderno</button>
             </div>
@@ -181,7 +181,7 @@ export function App() {
     <div className="app">
       <header className="top">
         <button className="icon" aria-label="Menú" onClick={() => setMenu(!menu)}>☰</button>
-        <h1>{title}</h1>
+        <h1>{v.k === 'notebook' && doc.notebooks[v.notebookId] && <span className="dot big hdr" style={{ background: notebookColor(doc, v.notebookId) }} />}{title}</h1>
         <span className="spacer" />
         <SyncBadge onOpen={() => setView({ k: 'backups' })} />
         <button className="icon" disabled={!canUndo} title={`Deshacer ${undoLabel}`} onClick={undo}>↶</button>
@@ -195,7 +195,7 @@ export function App() {
               <div className="side-title">{g.name}</div>
               {notebooksOf(g.id).map((n) => (
                 <button key={n.id} className={v.k === 'notebook' && v.notebookId === n.id ? 'on' : ''}
-                  onClick={() => setView({ k: 'notebook', notebookId: n.id })}>{n.subject}</button>
+                  onClick={() => setView({ k: 'notebook', notebookId: n.id })}><span className="dot big" style={{ background: notebookColor(doc, n.id) }} /> {n.subject}</button>
               ))}
               <button onClick={() => setView({ k: 'group', groupId: g.id, tab: 'students' })}>Alumnos</button>
               <button onClick={() => setView({ k: 'group', groupId: g.id, tab: 'attendance' })}>Asistencia</button>

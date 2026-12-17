@@ -2,7 +2,7 @@ import { guessArea, guessLevel } from './curriculum';
 import { childrenOf, gradeId, live, rubricScore } from './grading';
 import { getDoc, transact, uid, type Tx } from './store';
 import { defaultTopic, DEFAULT_TOPICS, putTree } from './templates';
-import type { AttendanceStatus, ColumnType, Node, Rubric, ScaleOption, TemplateNode } from './types';
+import type { AttendanceStatus, ColumnType, Node, Notebook, Rubric, ScaleOption, TemplateNode } from './types';
 
 /** Categorías de un tema por asignatura (los pesos están en templates.ts). */
 export const DEFAULT_CATEGORIES: Record<string, string[]> = Object.fromEntries(
@@ -262,7 +262,7 @@ export function removeNotebook(id: string) {
   transact('Borrar cuaderno', (tx) => removeNotebookTx(tx, id));
 }
 
-export function updateNotebook(id: string, partial: { subject?: string; rounding?: 'half-up' | 'floor'; area?: string; level?: number }) {
+export function updateNotebook(id: string, partial: Partial<Pick<Notebook, 'subject' | 'rounding' | 'area' | 'level' | 'color' | 'gradeColors'>>) {
   transact('Editar cuaderno', (tx) => tx.patch('notebooks', id, partial));
 }
 

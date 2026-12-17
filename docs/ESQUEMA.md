@@ -69,6 +69,8 @@ el `_dev` mayor alfabéticamente). Por eso:
 `ciencias-de-la-naturaleza`, `educacion-artistica`, `educacion-fisica`, `segunda-lengua-extranjera`, `tecnologia-y-robotica`,
 `educacion-en-valores-civicos-y-eticos`), `level?` (curso 1-6). Si faltan, la app los deduce de la asignatura y del nombre del grupo.
 
+Los cuadernos llevan además `color?` (fondo claro, «#dbeafe») y `gradeColors?` (`false` = sin colores por nota).
+
 ### `terms`: pestañas
 `notebookId`, `name` («1.º trimestre»), `order`, `weight?` (peso en la nota final del curso; por defecto 1).
 
@@ -89,6 +91,7 @@ el `_dev` mayor alfabéticamente). Por eso:
 | `rubricId` | Solo columnas `rubric`: id de la rúbrica de la biblioteca. |
 | `options` | Solo `icon` y `color`: `[{ "key": "😀", "label": "Muy bien", "value": 10 }]`. `value: null` = no cuenta. En `color`, `key` es el color (`"#2e7d32"`). |
 | `date?`, `description?` | Opcionales. |
+| `round?` | Redondeo propio: `{ step: 1 \| 0.5 \| 0.25 \| 0.1, mode: "nearest" \| "up" \| "down", useInCalc?: true }`. Se ve en la tabla; con `useInCalc`, la media de arriba usa el valor redondeado. |
 
 ### `grades`: notas
 `id` = `"<columnId>|<studentId>"`.

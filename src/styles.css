@@ -415,3 +415,8 @@ ul.links li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
 .qe-done .row { justify-content: center; }
 .warn-box { background: #fff7e0; border: 1px solid #f0c36d; border-radius: 8px; padding: 6px 10px; margin: 6px 0; font-size: 13px; }
 .warn-box .row { justify-content: space-between; gap: 8px; align-items: center; }
+.swatch-btn { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ccd; padding: 0; }
+.swatch-btn.on { border-color: #1f4e79; box-shadow: 0 0 0 2px #fff inset; }
+.dot.big { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1px solid #0002; vertical-align: middle; }
+.dot.big.hdr { margin-right: 8px; width: 14px; height: 14px; border-color: #fff8; }
+button.nb-btn { border: 1px solid #0001; font-weight: 600; }

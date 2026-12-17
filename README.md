@@ -76,6 +76,8 @@ Hecho:
 
 - Plantillas limpias (botón «Plantillas» en cada trimestre): guardar un tema o una pestaña sin notas ni carpetas vacías, añadir N temas numerados, usarlas al crear un cuaderno; de serie 10/50/10/30. Aviso cuando los pesos de un tema o categoría no suman 100 %, con botón para repartirlos.
 
+- Color por cuaderno (menú, cabecera, horario, planificador, Hoy), colores por nota en todas las celdas y medias (se puede apagar), y redondeo propio por columna, categoría o tema (a 1, 0,5, 0,25 o 0,1; al más cercano, hacia arriba o hacia abajo; opcionalmente usado en las medias).
+
 Pendiente en Fase 1:
 - Probar Drive y Google Calendar con el ID de cliente real (activar también la API de Calendar, ver docs/GOOGLE-CLOUD.md).
 - Publicar la versión web (p. ej. GitHub Pages) para usarla en el portátil con Drive.

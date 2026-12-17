@@ -27,11 +27,12 @@ function DayEvents({ doc, date }: { doc: Doc; date: string }) {
   );
 }
 
-const PALETTE = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#ede9fe', '#ffedd5', '#cffafe', '#e0e7ff', '#f1f5d8', '#fde2e2'];
+export const PALETTE = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#ede9fe', '#ffedd5', '#cffafe', '#e0e7ff', '#f1f5d8', '#fde2e2'];
 
 /** Color fijo de cada cuaderno (por su posición). */
 export function notebookColor(doc: Doc, id?: string): string | undefined {
   if (!id) return undefined;
+  if (doc.notebooks[id]?.color) return doc.notebooks[id].color;
   const all = live(doc.notebooks).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   const i = all.findIndex((n) => n.id === id);
   return i < 0 ? undefined : PALETTE[i % PALETTE.length];
