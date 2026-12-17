@@ -108,6 +108,9 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **Lista de tareas siempre a la vista** (17-12-2026): contador en la barra de arriba (rojo si hay atrasadas), tablero de colores en Inicio, alta escribiendo como se habla y aviso opcional en el móvil vía Google Calendar. En el planificador, botón «✅ Tareas» junto a Horario.
 - **Google Tasks conectado** (17-12-2026): las tareas van a la lista «Cuaderno» (widget de Tasks en el móvil), en los dos sentidos. Google Keep no se puede con una Gmail normal (su API es solo para Workspace).
 
+- **Datos de familia en la ficha** (17-12-2026): contactos (teléfonos, correo, quién puede recogerle), alergias y salud, situación familiar y fecha de nacimiento; pegar los de toda la clase de una vez (también la tabla que saca Claude de una foto).
+- **Trabajar desde el chat de Claude** (17-12-2026): órdenes como «hoy faltan Nerea, Javi y Pepe» que Claude deja en el Drive y la app aplica sola. Falta conectar el conector de Drive de Claude a la Gmail del cuaderno. Ver `docs/CLAUDE-CHAT.md`.
+
 ## En pausa (17-12-2026)
 - **Correo de EducaMadrid → eventos y resumen diario.** Idea: leer los correos que llegan a la cuenta de EducaMadrid, crear en el calendario las reuniones que convoquen y mandar al final del día un resumen. Está en pausa porque EducaMadrid solo deja redirigir el correo a cuentas @madrid.org o @educa.madrid.org, no a Gmail. El maestro quiere retomarlo más adelante; antes hay que tener el visto bueno del centro (el correo lleva datos de alumnos y familias). Mientras tanto, alternativa propuesta y no hecha todavía: un botón «📋 Pegar convocatoria» que lee el texto pegado en el propio dispositivo y crea el evento.
 - **Google Drive y Calendar:** ya conectados con una Gmail dedicada (17-12-2026).

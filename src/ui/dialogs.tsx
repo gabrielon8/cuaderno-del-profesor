@@ -27,7 +27,7 @@ export function DialogHost() {
         ? <><button onClick={() => done(false)}>Cancelar</button><button className="primary" autoFocus onClick={() => done(true)}>Sí, seguir</button></>
         : <button className="primary" autoFocus onClick={() => done(true)}>Entendido</button>
     }>
-      <p>{cur.msg}</p>
+      <p style={{ whiteSpace: 'pre-line' }}>{cur.msg}</p>
     </Modal>
   );
 }

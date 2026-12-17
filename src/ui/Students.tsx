@@ -8,6 +8,9 @@ import { Modal } from './Modal';
 import { ask } from './dialogs';
 import { openStudent } from './StudentFile';
 import { annotationCounts } from '../model/student';
+import { applyFamily, familyPrompt, FAMILY_COLUMNS, parseFamilyTable } from '../model/family';
+import { claudeLink } from '../model/rubricAI';
+import { notify } from './dialogs';
 
 export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
@@ -15,6 +18,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const [pending, setPending] = useState<ParsedStudent[] | null>(null);
   const [editing, setEditing] = useState<Student | null>(null);
   const [paste, setPaste] = useState('');
+  const [familyOpen, setFamilyOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const counts = annotationCounts(doc, groupId);
 
@@ -33,6 +37,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
           e.target.value = '';
         }} />
         <button onClick={sortAlpha}>Ordenar A-Z</button>
+        <button onClick={() => setFamilyOpen(true)}>👪 Datos de familias…</button>
       </div>
       <label className="field">
         <span>Añadir alumnos: uno por línea («Apellidos, Nombre» o «Nombre Apellidos»)</span>
@@ -44,7 +49,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
       </label>
 
       <table className="list">
-        <thead><tr><th>#</th><th>Foto</th><th>Apellidos</th><th>Nombre</th><th>DEA</th><th>Compensatoria</th><th>Usuario juego</th><th>👍 / 👎</th><th /></tr></thead>
+        <thead><tr><th>#</th><th>Foto</th><th>Apellidos</th><th>Nombre</th><th>DEA</th><th>Compensatoria</th><th>Usuario juego</th><th>Familia</th><th>👍 / 👎</th><th /></tr></thead>
         <tbody>
           {students.map((s, i) => (
             <tr key={s.id}>
@@ -55,6 +60,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
               <td>{s.dea ? 'Sí' : ''}</td>
               <td>{notebooks.filter((n) => s.compensatoria?.includes(n.id)).map((n) => n.subject).join(', ')}</td>
               <td>{s.gameUser ?? ''}</td>
+              <td>{s.contacts?.length ? `📞 ${s.contacts.length}` : ''}{s.health ? <span className="tag health" title={s.health}> ⚠</span> : ''}</td>
               <td>{counts[s.id] ? `${counts[s.id].pos} / ${counts[s.id].neg}` : ''}</td>
               <td><button onClick={() => openStudent(s.id)}>Ficha</button> <button onClick={() => setEditing(s)}>Editar</button></td>
             </tr>
@@ -71,6 +77,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
           {!pending.length && <p>No se han encontrado alumnos. La primera fila debe tener «Nombre» y «Apellidos», o una columna «Alumno».</p>}
         </Modal>
       )}
+      {familyOpen && <FamilyImport doc={doc} groupId={groupId} students={students} onClose={() => setFamilyOpen(false)} />}
       {editing && <StudentEditor s={editing} notebooks={notebooks} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -137,4 +144,58 @@ async function shrinkPhoto(file: File): Promise<string> {
   const w = img.width * scale, h = img.height * scale;
   ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
   return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+/** Pegar de una vez los datos de familia de toda la clase (de Excel o de lo que devuelve Claude con una foto). */
+function FamilyImport({ doc, groupId, students, onClose }: { doc: Doc; groupId: string; students: Student[]; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [copied, setCopied] = useState(false);
+  const prompt = familyPrompt(doc.groups[groupId]?.name ?? '', students);
+  const parsed = text.trim() ? parseFamilyTable(text, students) : null;
+  const ok = parsed?.rows.filter((r) => r.studentId) ?? [];
+  const bad = parsed?.rows.filter((r) => !r.studentId) ?? [];
+  const apply = () => {
+    const n = applyFamily(ok, doc.students);
+    onClose();
+    notify(`Datos de familia guardados en la ficha de ${n} alumno${n === 1 ? '' : 's'}.`);
+  };
+  return (
+    <Modal wide title="👪 Datos de familias de la clase" onClose={onClose} actions={<>
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" disabled={!ok.length} onClick={apply}>Guardar en {ok.length} ficha{ok.length === 1 ? '' : 's'}</button>
+    </>}>
+      <h4>1. Con una foto o un documento (con Claude)</h4>
+      <p className="hint">Se abre un chat nuevo de Claude con la petición escrita. Adjunta allí la foto de las hojas de datos, envía y copia la tabla que te devuelva.</p>
+      <div className="row wrap">
+        <a className="btn primary" href={claudeLink(prompt)} target="_blank" rel="noreferrer">✦ Abrir Claude con la petición</a>
+        <button onClick={() => navigator.clipboard?.writeText(prompt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); })}>{copied ? '✓ Copiada' : 'Copiar la petición'}</button>
+      </div>
+      <h4>2. Pega aquí la tabla</h4>
+      <p className="hint">Sirve la tabla de Claude o lo que copies de Excel con estos títulos en la primera fila (no hace falta que estén todos ni en este orden):
+        <br /><small>{FAMILY_COLUMNS.join(' · ')}</small></p>
+      <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="| Alumno | Contacto | Parentesco | Teléfono | …" />
+      {parsed?.error && <p className="err">{parsed.error}</p>}
+      {!!parsed?.rows.length && (
+        <table className="list">
+          <thead><tr><th>Alumno</th><th>Contactos</th><th>Recogen</th><th>Salud</th><th>Situación</th></tr></thead>
+          <tbody>
+            {parsed.rows.map((r, i) => {
+              const s = r.studentId ? doc.students[r.studentId] : undefined;
+              return (
+                <tr key={i} className={s ? '' : 'err'}>
+                  <td>{s ? `${s.firstName} ${s.lastName}` : <>❌ «{r.name}» no está en la clase</>}</td>
+                  <td>{r.contacts.map((c) => `${c.name}${c.relation ? ` (${c.relation})` : ''}${c.phone ? ` ${c.phone}` : ''}`).join(' · ')}</td>
+                  <td>{r.contacts.filter((c) => c.canPickUp).map((c) => c.name).join(', ')}</td>
+                  <td>{r.health ?? ''}</td>
+                  <td>{r.family ?? ''}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {!!bad.length && <p className="hint">Las filas con ❌ no se guardan: corrige el nombre en el texto pegado o añade antes al alumno.</p>}
+      <p className="hint">Si un contacto ya estaba (mismo nombre y parentesco), se actualiza; si no, se añade. Se puede deshacer con ↶.</p>
+    </Modal>
+  );
 }

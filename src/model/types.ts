@@ -44,6 +44,24 @@ export interface Student extends Meta {
   /** Usuario en «Aventura en el Cole». */
   gameUser?: string;
   notes?: string;
+  /** Familia y personas de contacto (también quién puede recogerle). */
+  contacts?: Contact[];
+  /** Alergias, medicación y otros datos de salud que debe saber el maestro. */
+  health?: string;
+  /** Con quién vive y otros datos de la situación familiar. */
+  family?: string;
+  birthDate?: string; // AAAA-MM-DD
+}
+
+/** Persona de contacto de un alumno. */
+export interface Contact {
+  name: string;
+  relation?: string;   // Madre, Padre, Abuela, Tutor legal…
+  phone?: string;
+  phone2?: string;
+  email?: string;
+  canPickUp?: boolean; // autorizado a recogerle
+  notes?: string;
 }
 
 /** Un cuaderno = un grupo + una asignatura (como una «clase» de Additio). */

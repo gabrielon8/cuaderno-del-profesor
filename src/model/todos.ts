@@ -122,10 +122,10 @@ function syncPhoneEvent(tx: Tx, t: Todo) {
 
 // ---------- Acciones ----------
 
-export function addTodo(input: string, today: string, extra: Partial<Pick<Todo, 'notebookId' | 'groupId' | 'phone'>> = {}): string | null {
+export function addTodo(input: string, today: string, extra: Partial<Pick<Todo, 'notebookId' | 'groupId' | 'phone' | 'id'>> = {}): string | null {
   const p = parseTodo(input, today);
   if (!p.text) return null;
-  const id = uid('td_');
+  const id = extra.id ?? uid('td_');
   const order = Math.max(0, ...live(getDoc().todos).map((t) => t.order + 1));
   transact(`Nueva tarea «${p.text}»`, (tx) => {
     const t: Todo = { id, text: p.text, order, ...(p.due ? { due: p.due } : {}), ...(p.time ? { time: p.time } : {}),

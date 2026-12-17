@@ -193,6 +193,15 @@ borrarlo, `_del: true`.
 }
 ```
 
+### Datos de familia del alumno (en `students`)
+`contacts?: [{ name, relation?, phone?, phone2?, email?, canPickUp?, notes? }]` (familia y personas de contacto;
+`canPickUp` = autorizado a recogerle), `health?` (alergias, medicación), `family?` (con quién vive, situación familiar),
+`birthDate?` (`AAAA-MM-DD`). Son datos sensibles: no salen en los PDF ni en los informes.
+
+### Órdenes de Claude
+Además de archivos con colecciones para fusionar, en la carpeta «Cuaderno del profesor – Claude» puede haber archivos de
+órdenes (`"cuaderno-acciones": 1`) que usan nombres en vez de ids. Ver `docs/CLAUDE-CHAT.md`.
+
 ### `holidays`: vacaciones y festivos
 `{ id, name, from, to }` (fechas `AAAA-MM-DD`, `to` incluido; igual que `from` si es un solo día). Sus días son no lectivos
 igual que los de `days`: salen sombreados con el nombre y el planificador se los salta al retrasar o adelantar.

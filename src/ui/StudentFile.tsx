@@ -3,7 +3,8 @@ import { exportStudentPdf } from '../model/export';
 import { fmt, live } from '../model/grading';
 import { addAnnotation, ANNOTATION_KINDS, removeAnnotation, studentFile, updateAnnotation } from '../model/student';
 import { useStore } from '../model/store';
-import type { Annotation } from '../model/types';
+import type { Annotation, Contact, Student } from '../model/types';
+import { transact } from '../model/store';
 import { today } from './Attendance';
 import { ask } from './dialogs';
 import { CalChip } from './Junta';
@@ -28,7 +29,7 @@ const dmy = (d: string) => d.split('-').reverse().join('/');
 function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string }) {
   const { doc } = useStore();
   const s = doc.students[id];
-  const [tab, setTab] = useState<'notas' | 'anot' | 'asist'>('notas');
+  const [tab, setTab] = useState<'notas' | 'anot' | 'asist' | 'familia'>('notas');
   const [draft, setDraft] = useState<{ kind: Annotation['kind']; text: string; date: string; notebookId?: string }>(
     { kind: 'positivo', text: '', date: today(), notebookId });
   const [editing, setEditing] = useState<string | null>(null);
@@ -67,6 +68,7 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
             {f.subjects.filter((x) => x.comp).map((x) => <span key={x.nb.id} className="tag comp">Compensatoria {x.nb.subject}</span>)}
             <span className="tag pos">👍 {pos}</span><span className="tag neg">👎 {neg}</span>
             <span className="tag">Faltas {f.attendance.F + f.attendance.FJ} · Retrasos {f.attendance.R}</span>
+            {s.health && <span className="tag health" title={s.health}>⚠ {s.health.length > 40 ? s.health.slice(0, 39) + '…' : s.health}</span>}
           </div>
           {s.notes && <p className="hint">{s.notes}</p>}
         </div>
@@ -75,7 +77,10 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
         <button className={tab === 'notas' ? 'on' : ''} onClick={() => setTab('notas')}>Notas</button>
         <button className={tab === 'anot' ? 'on' : ''} onClick={() => setTab('anot')}>Anotaciones ({f.annotations.length})</button>
         <button className={tab === 'asist' ? 'on' : ''} onClick={() => setTab('asist')}>Asistencia</button>
+        <button className={tab === 'familia' ? 'on' : ''} onClick={() => setTab('familia')}>👪 Familia{s.contacts?.length ? ` (${s.contacts.length})` : ''}</button>
       </div>
+
+      {tab === 'familia' && <FamilyTab s={s} />}
 
       {tab === 'notas' && <>
         {!f.subjects.length && <p className="hint">El grupo aún no tiene cuadernos.</p>}
@@ -166,5 +171,83 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
         </ul>
       </>}
     </Modal>
+  );
+}
+
+const telHref = (p: string) => `tel:${p.replace(/[^+0-9]/g, '')}`;
+
+/** Familia: contactos (con llamar y escribir), quién puede recogerle, salud y situación familiar. */
+function FamilyTab({ s }: { s: Student }) {
+  const [edit, setEdit] = useState(false);
+  const contacts = s.contacts ?? [];
+  const pick = contacts.filter((c) => c.canPickUp);
+  const age = s.birthDate ? Math.floor((Date.now() - Date.parse(s.birthDate)) / (365.25 * 864e5)) : null;
+  if (edit) return <FamilyEditor s={s} onDone={() => setEdit(false)} />;
+  return (
+    <div className="family">
+      {s.health && <div className="health-box">⚠ <b>Salud / alergias:</b> {s.health}</div>}
+      {contacts.length ? (
+        <ul className="contacts">
+          {contacts.map((c, i) => (
+            <li key={i}>
+              <div><b>{c.name}</b>{c.relation && <small> · {c.relation}</small>}{c.canPickUp && <span className="tag pos">Puede recogerle</span>}</div>
+              <div className="row wrap">
+                {c.phone && <a className="btn small" href={telHref(c.phone)}>📞 {c.phone}</a>}
+                {c.phone2 && <a className="btn small" href={telHref(c.phone2)}>📞 {c.phone2}</a>}
+                {c.email && <a className="btn small" href={`mailto:${c.email}`}>✉ {c.email}</a>}
+              </div>
+              {c.notes && <small className="hint">{c.notes}</small>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="hint">Aún no hay datos de contacto. Puedes añadirlos aquí o pegarlos para toda la clase en Alumnos › «👪 Datos de familias».</p>}
+      <p><b>Autorizados a recogerle:</b> {pick.length ? pick.map((c) => `${c.name}${c.relation ? ` (${c.relation})` : ''}`).join(', ') : <span className="hint">sin indicar</span>}</p>
+      {s.family && <p><b>Situación familiar:</b> {s.family}</p>}
+      {s.birthDate && <p><b>Fecha de nacimiento:</b> {s.birthDate.split('-').reverse().join('/')}{age !== null ? ` (${age} años)` : ''}</p>}
+      <button className="primary" onClick={() => setEdit(true)}>Editar datos de familia</button>
+    </div>
+  );
+}
+
+function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
+  const [contacts, setContacts] = useState<Contact[]>(s.contacts?.length ? s.contacts : [{ name: '' }]);
+  const [health, setHealth] = useState(s.health ?? '');
+  const [family, setFamily] = useState(s.family ?? '');
+  const [birth, setBirth] = useState(s.birthDate ?? '');
+  const setC = (i: number, p: Partial<Contact>) => setContacts(contacts.map((c, j) => (j === i ? { ...c, ...p } : c)));
+  const save = () => {
+    const clean = contacts.map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== '' && v !== false && v !== undefined)) as unknown as Contact)
+      .filter((c) => c.name?.trim() || c.phone || c.email).map((c) => ({ ...c, name: c.name?.trim() || c.relation || 'Contacto' }));
+    transact('Datos de familia', (tx) => tx.patch('students', s.id, {
+      contacts: clean.length ? clean : undefined, health: health.trim() || undefined, family: family.trim() || undefined, birthDate: birth || undefined,
+    }));
+    onDone();
+  };
+  return (
+    <div className="family">
+      {contacts.map((c, i) => (
+        <fieldset key={i} className="contact-edit">
+          <legend>Contacto {i + 1}</legend>
+          <div className="row wrap">
+            <label className="field"><span>Nombre</span><input value={c.name} onChange={(e) => setC(i, { name: e.target.value })} /></label>
+            <label className="field"><span>Parentesco</span><input list="relations" value={c.relation ?? ''} onChange={(e) => setC(i, { relation: e.target.value })} /></label>
+            <label className="field"><span>Teléfono</span><input type="tel" value={c.phone ?? ''} onChange={(e) => setC(i, { phone: e.target.value })} /></label>
+            <label className="field"><span>Otro teléfono</span><input type="tel" value={c.phone2 ?? ''} onChange={(e) => setC(i, { phone2: e.target.value })} /></label>
+            <label className="field"><span>Correo</span><input type="email" value={c.email ?? ''} onChange={(e) => setC(i, { email: e.target.value })} /></label>
+          </div>
+          <div className="row">
+            <label className="check"><input type="checkbox" checked={!!c.canPickUp} onChange={(e) => setC(i, { canPickUp: e.target.checked })} /> Puede recogerle</label>
+            <span className="spacer" />
+            <button className="small" onClick={() => setContacts(contacts.filter((_, j) => j !== i))}>Quitar</button>
+          </div>
+        </fieldset>
+      ))}
+      <datalist id="relations">{['Madre', 'Padre', 'Abuela', 'Abuelo', 'Tía', 'Tío', 'Hermana', 'Hermano', 'Tutor legal', 'Canguro'].map((r) => <option key={r} value={r} />)}</datalist>
+      <button onClick={() => setContacts([...contacts, { name: '' }])}>+ Añadir contacto</button>
+      <label className="field"><span>⚠ Alergias y salud</span><textarea rows={2} value={health} onChange={(e) => setHealth(e.target.value)} placeholder="Alergias, intolerancias, medicación…" /></label>
+      <label className="field"><span>Situación familiar</span><textarea rows={2} value={family} onChange={(e) => setFamily(e.target.value)} placeholder="Con quién vive, custodia, cosas a tener en cuenta…" /></label>
+      <label className="field"><span>Fecha de nacimiento</span><input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} /></label>
+      <div className="row"><span className="spacer" /><button onClick={onDone}>Cancelar</button><button className="primary" onClick={save}>Guardar</button></div>
+    </div>
   );
 }

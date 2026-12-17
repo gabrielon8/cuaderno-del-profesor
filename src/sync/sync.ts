@@ -2,10 +2,26 @@ import { useSyncExternalStore } from 'react';
 import { compact } from '../model/merge';
 import { exportDoc, getLocalVersion, mergeIn, onLocalChange } from '../model/store';
 import { APP_FOLDER, CLAUDE_FOLDER, type DriveApi } from './drive';
+import { applyAcciones, isAccionesFile, type Informe } from '../model/claudeActions';
 
 export const MAIN_FILE = 'cuaderno.json';
 export const BACKUP_FOLDER = 'copias';
 const KEEP_BACKUPS = 30;
+
+
+/** Lo que han hecho las órdenes de Claude en este dispositivo (las 20 últimas). */
+export interface ClaudeLog extends Informe { when: number; file: string }
+const LOG_KEY = 'cuaderno-claude-log';
+export function claudeLog(): ClaudeLog[] {
+  try { return JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]'); } catch { return []; }
+}
+const logSubs = new Set<(l: ClaudeLog) => void>();
+/** Para avisar en pantalla cuando llegan órdenes nuevas. */
+export const onClaudeLog = (fn: (l: ClaudeLog) => void) => { logSubs.add(fn); return () => { logSubs.delete(fn); }; };
+function logClaude(l: ClaudeLog) {
+  try { localStorage.setItem(LOG_KEY, JSON.stringify([l, ...claudeLog()].slice(0, 20))); } catch { /* sin almacenamiento */ }
+  logSubs.forEach((f) => f(l));
+}
 
 export interface SyncState {
   phase: 'off' | 'idle' | 'syncing' | 'error' | 'needs-login';
@@ -61,7 +77,12 @@ export async function syncOnce(api: DriveApi, meta = loadMeta(), today = localDa
     for (const f of await api.listFiles(ctx.claudeId)) {
       if (!f.name.endsWith('.json') || applied[f.id] === f.modifiedTime) continue;
       try {
-        if (mergeIn((await api.readJson(f.id)) as any)) claudeApplied++;
+        const json = (await api.readJson(f.id)) as any;
+        if (isAccionesFile(json)) {
+          const r = applyAcciones(json.acciones, f.id);
+          logClaude({ when: Date.now(), file: f.name, ...r });
+          claudeApplied++;
+        } else if (mergeIn(json)) claudeApplied++;
         applied[f.id] = f.modifiedTime ?? '1';
       } catch (e) {
         console.warn('Archivo de Claude no válido', f.name, e);

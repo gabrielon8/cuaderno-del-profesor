@@ -12,6 +12,7 @@ import { RubricLibrary } from './Rubrics';
 import { GroupSettings, NotebookSettings } from './Settings';
 import { exportNotebookXlsx, exportPdf } from '../model/export';
 import { notify } from './dialogs';
+import { onClaudeLog } from '../sync/sync';
 import { SyncBadge } from '../sync/DrivePanel';
 import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
@@ -68,6 +69,9 @@ export function App() {
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
+  // Órdenes de Claude aplicadas al sincronizar: se enseña qué ha hecho.
+  useEffect(() => onClaudeLog((l) => notify(['✦ Claude ha apuntado:', ...l.hecho.map((h) => `• ${h}`),
+    ...(l.problemas.length ? ['', 'No pudo:', ...l.problemas.map((p) => `• ${p}`)] : [])].join('\n'))), []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;

@@ -480,3 +480,9 @@ th.final-head.clickable:hover { text-decoration: underline dotted; }
 .ev-note { display: block; font-size: 13px; color: #455a64; white-space: pre-line; margin-top: 2px; }
 .hol-list { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
 .hol-list li { display: flex; align-items: center; gap: 8px; background: #fbf3e8; border-left: 4px solid #e0a060; border-radius: 6px; padding: 6px 10px; }
+.tag.health { background: #fde2e2; color: #b71c1c; border-color: #e57373; }
+.health-box { background: #fde2e2; border-left: 5px solid #c62828; padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; }
+.contacts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.contacts li { background: #f6f7f9; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.contact-edit { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 8px; }
+a.btn.small { padding: 3px 10px; font-size: 13px; }

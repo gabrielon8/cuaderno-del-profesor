@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { connectedEmail, loadGis, restDrive, webTokenProvider } from './drive';
-import { startSync, stopSync, syncNow, useSync, setExtraStep } from './sync';
+import { claudeLog, startSync, stopSync, syncNow, useSync, setExtraStep } from './sync';
 import { loadTasksSettings, restTasks, saveTasksSettings, saveTasksMeta, tasksOff, tasksStep, useTasksSync, LIST_NAME } from './gtasks';
 import { calendarOff, calendarStep, loadCalSettings, restCalendar, saveCalSettings, useCalSync, type CalendarApi, type CalendarInfo } from './gcal';
 
@@ -84,7 +84,16 @@ export function DrivePanel() {
             {s.phase === 'needs-login' ? 'Volver a conectar' : 'Sincronizar ahora'}</button>
           <button onClick={() => { provider?.signOut(); put(ON_KEY, null); stopSync(); setExtraStep(undefined); calendarOff(); tasksOff(); }}>Desconectar</button>
         </div>
-        <p className="hint">Los cambios que haga Claude llegan como archivos en la carpeta «Cuaderno del profesor – Claude» y se aplican solos al sincronizar.</p>
+        <p className="hint">Lo que le pidas a Claude en el chat llega como archivos en la carpeta «Cuaderno del profesor – Claude» y se aplica solo al sincronizar.</p>
+        {claudeLog().length > 0 && (
+          <details className="claude-log"><summary>✦ Lo último que ha apuntado Claude</summary>
+            <ul>{claudeLog().slice(0, 8).map((l, i) => (
+              <li key={i}><small className="hint">{new Date(l.when).toLocaleString('es-ES')}</small>
+                {l.hecho.map((h, j) => <div key={j}>✓ {h}</div>)}
+                {l.problemas.map((p, j) => <div key={'p' + j} className="err">✗ {p}</div>)}</li>
+            ))}</ul>
+          </details>
+        )}
         <CalendarPanel />
         <TasksPanel />
       </>}
