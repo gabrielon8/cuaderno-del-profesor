@@ -413,3 +413,5 @@ ul.links li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
 .qe-done { text-align: center; }
 .qe-big { font-size: 22px; font-weight: 600; color: #2e7d32; }
 .qe-done .row { justify-content: center; }
+.warn-box { background: #fff7e0; border: 1px solid #f0c36d; border-radius: 8px; padding: 6px 10px; margin: 6px 0; font-size: 13px; }
+.warn-box .row { justify-content: space-between; gap: 8px; align-items: center; }

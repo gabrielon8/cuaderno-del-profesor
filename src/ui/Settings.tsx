@@ -1,6 +1,7 @@
+import { applyTemplate, templateFromTerm } from '../model/templates';
 import { useState } from 'react';
 import {
-  addTerm, copyTermStructure, removeGroup, removeNotebook, removeTerm, renameGroup, updateNotebook, updateTerm,
+  addTerm, removeGroup, removeNotebook, removeTerm, renameGroup, updateNotebook, updateTerm,
 } from '../model/actions';
 import { live } from '../model/grading';
 import type { Doc, Group, Notebook } from '../model/types';
@@ -49,13 +50,13 @@ export function NotebookSettings({ doc, nb, onClose, onDeleted }: { doc: Doc; nb
       </fieldset>
 
       {terms.length > 1 && <fieldset className="field">
-        <legend>Copiar la estructura de una pestaña a otra (sin notas)</legend>
+        <legend>Copiar la estructura de una pestaña a otra (sin notas ni carpetas vacías)</legend>
         <div className="row wrap">
           <select value={from} onChange={(e) => setFrom(e.target.value)}>{terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
           →
           <select value={to} onChange={(e) => setTo(e.target.value)}>{terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
           <button disabled={!from || !to || from === to} onClick={() => {
-            copyTermStructure(from, to);
+            applyTemplate({ name: 'copia', scope: 'term', nodes: templateFromTerm(doc, from, { clean: true }) }, to);
             notify(`Copiadas las carpetas y columnas de «${doc.terms[from].name}» al final de «${doc.terms[to].name}».`);
           }}>Copiar</button>
         </div>

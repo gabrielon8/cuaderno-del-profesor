@@ -196,7 +196,7 @@ Todo lo demás que dice el README existe en el código: deshacer y rehacer, copi
 - Qué: un modo «poner notas a una columna», con una tarjeta grande con el nombre del alumno, teclado numérico, Intro = guardar y siguiente, saltar a los vacíos, y comentario o NP a mano.
 - Dónde: componente en `Grid.tsx` (o `QuickEntry.tsx`), reutilizando `parseGradeInput` y `setGrade`.
 
-**3. Plantillas limpias y pesos que sumen 100 %.**
+**3. Plantillas limpias y pesos que sumen 100 %.** ✅ Hecho (17-12-2026): `src/model/templates.ts`, `src/ui/Templates.tsx`.
 - Por qué: cada trimestre y asignatura repite la misma estructura, y copiar en Additio deja basura y pesos que suman 90 %.
 - Qué:
   - Plantillas guardadas con nombre (temas, categorías, columnas y pesos, sin notas), que se aplican a una pestaña o a un cuaderno nuevo.

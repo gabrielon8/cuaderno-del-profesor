@@ -118,6 +118,33 @@ export interface Node extends Meta {
   criteria?: string[];
 }
 
+/** Nodo de una plantilla: como Node, sin ids ni pestaña, con sus hijos dentro. */
+export interface TemplateNode {
+  kind: Node['kind'];
+  name: string;
+  weight: number;
+  calc?: CalcMode;
+  type?: ColumnType;
+  max?: number;
+  rubricId?: string;
+  options?: ScaleOption[];
+  description?: string;
+  criteria?: string[];
+  children?: TemplateNode[];
+}
+
+/**
+ * Plantilla de estructura (sin notas). scope «term»: todo lo de una pestaña;
+ * «topic»: una carpeta (un tema) que se añade numerada («Tema 3»).
+ */
+export interface Template extends Meta {
+  id: string;
+  name: string;
+  scope: 'term' | 'topic';
+  subject?: string;
+  nodes: TemplateNode[];
+}
+
 /** Nota de un alumno en una columna. id = `${columnId}|${studentId}`. */
 export interface Grade extends Meta {
   id: string;
@@ -292,12 +319,13 @@ export interface Collections {
   juntas: Record<string, JuntaNote>;
   annotations: Record<string, Annotation>;
   events: Record<string, CalEvent>;
+  templates: Record<string, Template>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates',
 ];
 
 export interface Doc extends Collections {
@@ -308,7 +336,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {},
   };
 }
 

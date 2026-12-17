@@ -1,14 +1,12 @@
 import { guessArea, guessLevel } from './curriculum';
 import { childrenOf, gradeId, live, rubricScore } from './grading';
 import { getDoc, transact, uid, type Tx } from './store';
-import type { AttendanceStatus, ColumnType, Node, Rubric, ScaleOption } from './types';
+import { defaultTopic, DEFAULT_TOPICS, putTree } from './templates';
+import type { AttendanceStatus, ColumnType, Node, Rubric, ScaleOption, TemplateNode } from './types';
 
-export const DEFAULT_CATEGORIES: Record<string, string[]> = {
-  'Matemáticas': ['Trabajo', 'Exámenes', 'Cálculo mental', 'Participación'],
-  'Lengua': ['Trabajo', 'Exámenes', 'Lectura', 'Participación'],
-  'Inglés': ['Trabajo', 'Exámenes', 'Speaking', 'Participación'],
-  'Sociales': ['Trabajo', 'Exámenes', 'Participación'],
-};
+/** Categorías de un tema por asignatura (los pesos están en templates.ts). */
+export const DEFAULT_CATEGORIES: Record<string, string[]> = Object.fromEntries(
+  Object.entries(DEFAULT_TOPICS).map(([k, v]) => [k, v.map(([n]) => n)]));
 
 export const ICON_PRESET: ScaleOption[] = [
   { key: '😀', label: 'Muy bien', value: 10 },
@@ -40,19 +38,19 @@ export function addStudents(groupId: string, list: { firstName: string; lastName
   });
 }
 
-function addTermStructure(tx: Tx, termId: string, topics: number, categories: string[]) {
+function addTermStructure(tx: Tx, termId: string, topics: number, categories: [string, number][]) {
   for (let t = 1; t <= topics; t++) {
     const folderId = uid('n_');
     tx.put('nodes', { id: folderId, termId, parentId: null, kind: 'folder', name: `Tema ${t}`, weight: 1, order: t });
-    categories.forEach((cat, i) =>
-      tx.put('nodes', { id: uid('n_'), termId, parentId: folderId, kind: 'category', name: cat, weight: 1, order: i }));
+    categories.forEach(([cat, weight], i) =>
+      tx.put('nodes', { id: uid('n_'), termId, parentId: folderId, kind: 'category', name: cat, weight, order: i }));
   }
 }
 
 /** Crea un cuaderno con 3 trimestres y, si se pide, carpetas por tema con sus categorías. */
-export function createNotebook(groupId: string, subject: string, topicsPerTerm = 0): string {
+export function createNotebook(groupId: string, subject: string, topicsPerTerm = 0, topic?: TemplateNode): string {
   const id = uid('nb_');
-  const categories = DEFAULT_CATEGORIES[subject] ?? ['Trabajo', 'Exámenes', 'Participación'];
+  const categories = defaultTopic(subject);
   transact(`Crear cuaderno ${subject}`, (tx) => {
     const g = getDoc().groups[groupId];
     tx.put('notebooks', {
@@ -62,7 +60,10 @@ export function createNotebook(groupId: string, subject: string, topicsPerTerm =
     ['1.º trimestre', '2.º trimestre', '3.º trimestre'].forEach((name, i) => {
       const termId = uid('t_');
       tx.put('terms', { id: termId, notebookId: id, name, order: i });
-      if (topicsPerTerm > 0) addTermStructure(tx, termId, topicsPerTerm, categories);
+      if (topicsPerTerm > 0 && topic) {
+        const base = topic.name.replace(/\s*\d+\s*$/, '') || 'Tema';
+        for (let t = 1; t <= topicsPerTerm; t++) putTree(tx, termId, null, [topic], t, () => `${base} ${t}`);
+      } else if (topicsPerTerm > 0) addTermStructure(tx, termId, topicsPerTerm, categories);
     });
   });
   return id;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   addNode, COLOR_PRESET, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
 } from '../model/actions';
-import { CALC_MODES, fmt, gradeId, live, parseGradeInput, weightPercent } from '../model/grading';
+import { CALC_MODES, childrenOf, fmt, gradeId, live, parseGradeInput, weightPercent } from '../model/grading';
 import { applyPasted, parsePasted, type PastedRow } from '../model/pasteGrades';
 import type { CalcMode, ColumnType, Doc, Node, ScaleOption } from '../model/types';
 import { ask, notify } from './dialogs';
@@ -83,6 +83,15 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         <label className="field"><span>Peso (ahora {Math.round(weightPercent(doc, node))} % de «{parent?.name ?? term.name}»)</span>
           <input value={weight} inputMode="decimal" onChange={(e) => setWeight(e.target.value)} />
           <small>Relativo a sus hermanos: 60 y 40 es lo mismo que 3 y 2. Pon 0 para que no cuente.</small>
+          {(() => {
+            const sib = childrenOf(doc, node.termId, node.parentId).filter((n) => n.id !== node.id && n.weight > 0);
+            const w = num(weight);
+            const sum = Math.round((sib.reduce((a, n) => a + n.weight, 0) + (w > 0 ? w : 0)) * 100) / 100;
+            const looksPct = sum >= 20 || sib.some((n) => n.weight >= 5) || w >= 5;
+            return sib.length > 0 && looksPct
+              ? <small className={Math.abs(sum - 100) < 0.01 ? 'hint' : 'bad'}>Con este peso, los de «{parent?.name ?? term.name}» suman {String(sum).replace('.', ',')} %{Math.abs(sum - 100) < 0.01 ? ' ✓' : ' (no 100 %)'}: {sib.map((n) => `${n.name} ${n.weight}`).join(', ')}.</small>
+              : null;
+          })()}
         </label>
       ) : (
         <label className="check"><input type="checkbox" checked={num(weight) > 0} onChange={(e) => setWeight(e.target.checked ? '1' : '0')} />

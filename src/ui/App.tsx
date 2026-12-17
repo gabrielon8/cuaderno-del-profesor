@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
+import { builtinTopic, templatesFor } from '../model/templates';
+import { TemplatesModal, WeightWarnings } from './Templates';
 import { live } from '../model/grading';
 import { localBackup, redo, undo, useStore } from '../model/store';
 import type { Doc, Node } from '../model/types';
@@ -50,7 +52,7 @@ export function App() {
   const [view, setViewRaw] = useState<View>(loadView);
   const [menu, setMenu] = useState(false);
   const [editNode, setEditNode] = useState<Node | null>(null);
-  const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } }>(null);
+  const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   useEffect(() => {
@@ -102,6 +104,7 @@ export function App() {
           <button className={termId === 'diario' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'diario' })}>Diario</button>
           <span className="spacer" />
           {isTerm && <button className="primary" onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
+          {isTerm && <button onClick={() => setDialog({ templates: nb.id, termId: termId! })}>Plantillas</button>}
           {(isTerm || termId === 'final') && <button onClick={() => setDialog({ exportFor: nb.id, termId: termId! })}>Exportar</button>}
           <button title="Ajustes del cuaderno" onClick={() => setDialog({ nbSettings: nb.id })}>⚙ Ajustes</button>
           <button className="ask" onClick={() => setDialog({ requests: { notebookId: nb.id } })}>✦ Pedir a Claude</button>
@@ -110,7 +113,7 @@ export function App() {
           : termId === 'criterios' ? <CriteriaGrid doc={doc} nb={nb} />
           : termId === 'junta' ? <NotebookJunta doc={doc} nb={nb} />
           : termId === 'diario' ? <Diary doc={doc} nb={nb} onOpenPlanner={() => setView({ k: 'planner' })} {...nav} />
-          : termId && <Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} />}
+          : termId && <><WeightWarnings doc={doc} termId={termId} /><Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} /></>}
         {isTerm && <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>}
       </>
     );
@@ -245,6 +248,9 @@ export function App() {
           </Modal>
         );
       })()}
+      {dialog && typeof dialog === 'object' && 'templates' in dialog && doc.notebooks[dialog.templates] && (
+        <TemplatesModal doc={doc} nb={doc.notebooks[dialog.templates]} termId={dialog.termId} onClose={() => setDialog(null)} />
+      )}
       {dialog && typeof dialog === 'object' && 'addTop' in dialog && (
         <AddTop termId={dialog.addTop} onClose={() => setDialog(null)} />
       )}
@@ -255,11 +261,15 @@ export function App() {
 function NewNotebook({ groupId, onClose, onCreated }: { groupId: string; onClose: () => void; onCreated: (id: string) => void }) {
   const [subject, setSubject] = useState('Matemáticas');
   const [topics, setTopics] = useState('3');
+  const { doc } = useStore();
+  const tpls = templatesFor(doc, subject.trim()).filter((t) => t.scope === 'topic');
+  const [tplId, setTplId] = useState('');
+  const tpl = tpls.find((t) => t.id === tplId) ?? tpls.find((t) => t.subject === subject.trim()) ?? builtinTopic(subject.trim() || 'Asignatura');
   return (
     <Modal title="Nuevo cuaderno" onClose={onClose} actions={<>
       <button onClick={onClose}>Cancelar</button>
       <button className="primary" onClick={() => {
-        const id = createNotebook(groupId, subject.trim() || 'Asignatura', Math.max(0, parseInt(topics) || 0));
+        const id = createNotebook(groupId, subject.trim() || 'Asignatura', Math.max(0, parseInt(topics) || 0), tpl.nodes[0]);
         onClose(); onCreated(id);
       }}>Crear</button>
     </>}>
@@ -270,8 +280,13 @@ function NewNotebook({ groupId, onClose, onCreated }: { groupId: string; onClose
       <label className="field"><span>Temas por trimestre (carpetas «Tema 1», «Tema 2»…)</span>
         <input inputMode="numeric" value={topics} onChange={(e) => setTopics(e.target.value)} />
       </label>
-      <p className="hint">Se crean las pestañas «1.º», «2.º» y «3.º trimestre» y, en cada tema, las categorías
-        {' '}{(DEFAULT_CATEGORIES[subject] ?? ['Trabajo', 'Exámenes', 'Participación']).join(', ')}, todas con el mismo peso. Luego puedes cambiarlo todo.</p>
+      <label className="field"><span>Plantilla de cada tema</span>
+        <select value={tpl.id} onChange={(e) => setTplId(e.target.value)}>
+          {tpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      <p className="hint">Se crean las pestañas «1.º», «2.º» y «3.º trimestre» y, en cada tema:
+        {' '}{(() => { const ch = tpl.nodes[0]?.children ?? []; const sum = ch.reduce((a, n) => a + n.weight, 0) || 1; return ch.map((n) => `${n.name} ${Math.round((n.weight / sum) * 100)} %`).join(', ') || 'sin categorías'; })()}. Luego puedes cambiarlo todo.</p>
     </Modal>
   );
 }

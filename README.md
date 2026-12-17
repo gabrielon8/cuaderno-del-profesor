@@ -74,6 +74,8 @@ Hecho:
 - Calendario de eventos (📅): tutoría, examen, reunión, salida, formación y otro, cada uno con su color; con hora o de todo el día, de varios días, con grupo o asignatura, alumno (sale en su ficha), lugar, notas y avisos. Vistas mes, semana y próximos; también en Inicio y en el planificador.
 - Sincronización con Google Calendar en los dos sentidos (lo de la app sale allí con su color y sus avisos; lo que se añade en Google Calendar llega a la app). Claude puede añadir eventos desde un chat con un archivo de cambios. Avisos en la app (notificación del sistema) mientras está abierta. Código probado con un Google Calendar simulado; falta probarlo con el real.
 
+- Plantillas limpias (botón «Plantillas» en cada trimestre): guardar un tema o una pestaña sin notas ni carpetas vacías, añadir N temas numerados, usarlas al crear un cuaderno; de serie 10/50/10/30. Aviso cuando los pesos de un tema o categoría no suman 100 %, con botón para repartirlos.
+
 Pendiente en Fase 1:
 - Probar Drive y Google Calendar con el ID de cliente real (activar también la API de Calendar, ver docs/GOOGLE-CLOUD.md).
 - Publicar la versión web (p. ej. GitHub Pages) para usarla en el portátil con Drive.
