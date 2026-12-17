@@ -13,8 +13,10 @@ const show = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
  * Reparto de porcentajes de lo que hay dentro de una carpeta (o de la nota final
  * del trimestre si parentId es null): qué cuenta y cuánto, todo a la vez.
  */
-export function WeightsEditor({ doc, termId, parentId, onSaved }: {
+export function WeightsEditor({ doc, termId, parentId, onSaved, saveRef }: {
   doc: Doc; termId: string; parentId: string | null; onSaved?: () => void;
+  /** Para que el «Guardar» del diálogo que lo contiene guarde también los porcentajes. */
+  saveRef?: { current: (() => boolean) | null };
 }) {
   const parent = parentId ? doc.nodes[parentId] : undefined;
   const mode = parent ? parent.calc ?? 'weighted' : 'weighted';
@@ -27,6 +29,8 @@ export function WeightsEditor({ doc, termId, parentId, onSaved }: {
     return kids.map((n, i) => ({ id: n.id, name: n.name, kind: n.kind, on: n.weight > 0, pct: n.weight > 0 ? show(pcts[i]) : '' }));
   });
   const [saved, setSaved] = useState('');
+  const [initial, setInitial] = useState(() => JSON.stringify(rows));
+  if (saveRef) saveRef.current = null;
 
   if (!kids.length) return <p className="hint">Todavía no hay nada dentro. Añade columnas o carpetas.</p>;
   if (mode !== 'weighted') {
@@ -47,13 +51,17 @@ export function WeightsEditor({ doc, termId, parentId, onSaved }: {
     setSaved(''); setRows(rows.map((r) => (r.on ? { ...r, pct: show(vals[k++]) } : r)));
   };
 
-  const save = () => {
-    if (!on.length) return notify('Marca al menos una cosa que cuente para la nota.');
-    if (on.some((r) => !(num(r.pct) > 0))) return notify('Pon un porcentaje a todo lo que está marcado (o desmárcalo).');
+  const save = (): boolean => {
+    if (!on.length) { notify('Marca al menos una cosa que cuente para la nota.'); return false; }
+    if (on.some((r) => !(num(r.pct) > 0))) { notify('Pon un porcentaje a todo lo que está marcado (o desmárcalo).'); return false; }
     setWeights(Object.fromEntries(rows.map((r) => [r.id, r.on ? num(r.pct) : 0])), `Porcentajes de ${parent?.name ?? 'la nota final'}`);
     setSaved(ok ? '✓ Guardado.' : `✓ Guardado. Ojo: suman ${show(sum)} %, así que cada uno pesa en proporción.`);
+    setInitial(JSON.stringify(rows));
     onSaved?.();
+    return true;
   };
+  // El «Guardar» del diálogo guarda los % solo si se han cambiado aquí.
+  if (saveRef) saveRef.current = () => (JSON.stringify(rows) === initial ? true : save());
 
   return (
     <div className="weights">

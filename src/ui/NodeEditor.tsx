@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   addNode, COLOR_PRESET, suggestedPercent, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
 } from '../model/actions';
@@ -37,6 +37,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [pickCriteria, setPickCriteria] = useState(false);
   const [round, setRound] = useState<NodeRound | undefined>(node.round);
   const [adding, setAdding] = useState<Node['kind'] | null>(null);
+  const weightsSave = useRef<(() => boolean) | null>(null);
 
   const term = doc.terms[node.termId];
   const notebook = doc.notebooks[term.notebookId];
@@ -49,6 +50,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
   const [copyTo, setCopyTo] = useState(node.termId);
 
   const save = () => {
+    if (weightsSave.current && !weightsSave.current()) return;
     const w = num(weight);
     const patch: Partial<Node> = { name: name.trim() || node.name, weight: w >= 0 ? w : node.weight, description: description.trim() || undefined };
     const m = num(max);
@@ -93,7 +95,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
       {!isCol && calc === 'weighted' && children > 0 && (
         <fieldset className="field">
           <legend>Porcentajes de lo que hay dentro de «{current?.name ?? node.name}»</legend>
-          <WeightsEditor key={children} doc={doc} termId={node.termId} parentId={node.id} />
+          <WeightsEditor key={children} doc={doc} termId={node.termId} parentId={node.id} saveRef={weightsSave} />
         </fieldset>
       )}
 

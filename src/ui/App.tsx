@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
 import { builtinTopic, templatesFor } from '../model/templates';
 import { TemplatesModal, WeightWarnings } from './Templates';
@@ -61,6 +61,7 @@ export function App() {
   const [editNode, setEditNode] = useState<Node | null>(null);
   const [addInside, setAddInside] = useState<Node | null>(null);
   const [editFinal, setEditFinal] = useState<string | null>(null);
+  const finalSave = useRef<(() => boolean) | null>(null);
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
@@ -229,9 +230,9 @@ export function App() {
       {addInside && <Modal title={`Añadir dentro de «${addInside.name}»`} onClose={() => setAddInside(null)} actions={<button className="primary" onClick={() => setAddInside(null)}>Hecho</button>}>
         <AddNodeForm doc={doc} termId={addInside.termId} parentId={addInside.id} defaultKind="column" />
       </Modal>}
-      {editFinal && doc.terms[editFinal] && <Modal wide title={`Nota final · ${doc.terms[editFinal].name}`} onClose={() => setEditFinal(null)} actions={<button onClick={() => setEditFinal(null)}>Cerrar</button>}>
+      {editFinal && doc.terms[editFinal] && <Modal wide title={`Nota final · ${doc.terms[editFinal].name}`} onClose={() => setEditFinal(null)} actions={<><span className="spacer" /><button onClick={() => setEditFinal(null)}>Cancelar</button><button className="primary" onClick={() => { if (!finalSave.current || finalSave.current()) setEditFinal(null); }}>Guardar</button></>}>
         <p>Elige qué carpetas cuentan para la nota final de {doc.terms[editFinal].name} y cuánto vale cada una.</p>
-        <WeightsEditor key={live(doc.nodes).filter((n) => n.termId === editFinal && !n.parentId).length} doc={doc} termId={editFinal} parentId={null} />
+        <WeightsEditor key={live(doc.nodes).filter((n) => n.termId === editFinal && !n.parentId).length} doc={doc} termId={editFinal} parentId={null} saveRef={finalSave} />
         <div className="row"><button className="primary" onClick={() => addTopic(editFinal, doc.notebooks[doc.terms[editFinal].notebookId]?.subject ?? '')}>+ Tema {nextTopicNumber(doc, editFinal)}</button>
           <small className="hint">Con las mismas categorías que el último tema; entra a partes iguales y luego ajustas los %.</small></div>
         <details className="field"><summary>+ Añadir otra carpeta a la nota final</summary>
