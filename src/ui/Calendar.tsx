@@ -80,6 +80,10 @@ export function CalendarView({ doc, initialEvent }: { doc: Doc; initialEvent?: s
         ))}
       </div>
 
+      {!live(doc.holidays ?? {}).length && (
+        <div className="info-box">🏖 Aún no has puesto las vacaciones ni los festivos.
+          <button className="small" onClick={() => setHolidays(true)}>Añadir vacaciones y festivos</button></div>
+      )}
       {mode === 'month' ? <MonthGrid doc={doc} date={date} show={show} onDay={newOn} onEvent={setEdit} />
         : mode === 'week' ? <WeekList doc={doc} date={date} show={show} onDay={newOn} onEvent={setEdit} />
           : <Upcoming doc={doc} show={show} onEvent={setEdit} />}
