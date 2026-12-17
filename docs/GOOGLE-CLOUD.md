@@ -8,10 +8,11 @@ No es secreto: no da acceso a nada por sí solo.
 1. Entra en <https://console.cloud.google.com/> con tu cuenta.
 2. Arriba, selector de proyectos › **Proyecto nuevo** › nombre «Cuaderno del profesor» › **Crear**.
 
-## 2. Activar las API de Drive y de Calendar
+## 2. Activar las API de Drive, Calendar y Tasks
 1. Menú › **APIs y servicios › Biblioteca**.
 2. Busca **Google Drive API** › **Habilitar**.
 3. Vuelve a la Biblioteca, busca **Google Calendar API** › **Habilitar**.
+4. Y otra vez: busca **Google Tasks API** › **Habilitar** (para el widget de tareas del móvil).
 
 ## 3. Pantalla de consentimiento
 1. Menú › **APIs y servicios › Pantalla de consentimiento de OAuth** (o «Google Auth Platform»).
@@ -21,6 +22,7 @@ No es secreto: no da acceso a nada por sí solo.
    - `.../auth/drive.readonly` (leer los cambios que deja Claude en su carpeta)
    - `.../auth/calendar.events` (ver y cambiar los eventos de tus calendarios)
    - `.../auth/calendar.calendarlist.readonly` (ver la lista de tus calendarios, para elegir cuál sincronizar)
+   - `.../auth/tasks` (crear y leer la lista de tareas «Cuaderno» de Google Tasks)
 4. **Público / Usuarios de prueba** › añade tu propio correo. Deja la app en modo **Prueba**.
 
 > Como la app no está «verificada» por Google, la primera vez verás «Google no ha verificado esta app».

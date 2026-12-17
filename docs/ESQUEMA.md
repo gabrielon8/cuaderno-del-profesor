@@ -199,6 +199,7 @@ borrarlo, `_del: true`.
 la app mantiene un evento en `events` con id `ev_t_<id de la tarea>` (título «✅ …», aviso a la hora o a las 08:00)
 que viaja a Google Calendar; se quita al marcar la tarea como hecha o al borrarla. Si Claude añade una tarea,
 basta con `text`, `order` y, si acaso, `due`: el evento lo crea la app al editarla.
+`gtaskId` es el id de la tarea en la lista «Cuaderno» de Google Tasks (lo pone la app al subirla; no lo inventes).
 
 ## Archivos en Google Drive
 

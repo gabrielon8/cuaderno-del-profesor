@@ -381,5 +381,6 @@ export interface Todo extends Meta {
   groupId?: string;
   /** Crear un evento con aviso en Google Calendar para que salte en el móvil. */
   phone?: boolean;
+  gtaskId?: string;  // id de la tarea en Google Tasks (lista «Cuaderno»)
   order: number;
 }

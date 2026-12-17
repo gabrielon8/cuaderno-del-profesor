@@ -9,6 +9,8 @@ export const SCOPES = [
   // Google Calendar: crear y cambiar eventos, y ver la lista de calendarios para elegir uno.
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+  // Google Tasks: la lista «Cuaderno», para el widget de tareas del móvil.
+  'https://www.googleapis.com/auth/tasks',
 ].join(' ');
 export const APP_FOLDER = 'Cuaderno del profesor';
 export const CLAUDE_FOLDER = 'Cuaderno del profesor – Claude';
