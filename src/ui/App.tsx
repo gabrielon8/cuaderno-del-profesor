@@ -112,7 +112,7 @@ export function App() {
           <button title="Ajustes del cuaderno" onClick={() => setDialog({ nbSettings: nb.id })}>⚙ Ajustes</button>
           <button className="ask" onClick={() => setDialog({ requests: { notebookId: nb.id } })}>✦ Pedir a Claude</button>
         </div>
-        {termId === 'final' ? <FinalGrid doc={doc} notebook={nb} />
+        {termId === 'final' ? <FinalGrid doc={doc} notebook={nb} onEditFinal={setEditFinal} />
           : termId === 'criterios' ? <CriteriaGrid doc={doc} nb={nb} />
           : termId === 'junta' ? <NotebookJunta doc={doc} nb={nb} />
           : termId === 'diario' ? <Diary doc={doc} nb={nb} onOpenPlanner={() => setView({ k: 'planner' })} {...nav} />

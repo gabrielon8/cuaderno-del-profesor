@@ -16,5 +16,20 @@ navigator.storage?.persist?.().catch(() => {});
 
 // Funcionar sin conexión: registra el service worker si el navegador lo permite.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* p. ej. dentro de una vista incrustada */ });
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    // Buscar versión nueva al volver a la app y cada hora.
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
+    setInterval(check, 60 * 60 * 1000);
+  }).catch(() => { /* p. ej. dentro de una vista incrustada */ });
+  // Cuando la versión nueva toma el control, avisar para recargar (los datos ya están guardados).
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || document.getElementById('update-banner')) return;
+    const b = document.createElement('div');
+    b.id = 'update-banner';
+    b.innerHTML = 'Hay una versión nueva del cuaderno. <button>Actualizar ahora</button>';
+    b.querySelector('button')!.addEventListener('click', () => location.reload());
+    document.body.appendChild(b);
+  });
 }

@@ -165,7 +165,8 @@ export function Grid({ doc, notebook, termId, onEditNode, onAddInside, onEditFin
       ))}
       {d === 0 && <>
         <th rowSpan={maxDepth} className={`final-head${onEditFinal ? ' clickable' : ''}`} onClick={onEditFinal}
-          title="Pulsa para elegir qué cuenta y con qué porcentaje">Nota final<br />{doc.terms[termId]?.name}{onEditFinal && <div className="h-weight">⚙ porcentajes</div>}</th>
+          onContextMenu={onEditFinal ? (e) => { e.preventDefault(); onEditFinal(); } : undefined}
+          title="Pulsa para elegir qué cuenta y con qué porcentaje">Nota final<br />{doc.terms[termId]?.name}{onEditFinal && <div><button className="small" onClick={(e) => { e.stopPropagation(); onEditFinal(); }}>⚙ Qué cuenta y %</button></div>}</th>
         <th rowSpan={maxDepth} className="final-head">Nota final<br />redondeada</th>
       </>}
     </tr>
@@ -226,7 +227,7 @@ export function Grid({ doc, notebook, termId, onEditNode, onAddInside, onEditFin
 }
 
 /** Pestaña «Final»: nota de cada trimestre y nota final del curso. */
-export function FinalGrid({ doc, notebook }: { doc: Doc; notebook: Notebook }) {
+export function FinalGrid({ doc, notebook, onEditFinal }: { doc: Doc; notebook: Notebook; onEditFinal?: (termId: string) => void }) {
   const [sort, setSortRaw] = useState<SortMode>(() => pref('cuaderno-sort', 'list'));
   const setSort = (v: SortMode) => { setSortRaw(v); savePref('cuaderno-sort', v); };
   const terms = live(doc.terms).filter((t) => t.notebookId === notebook.id).sort((a, b) => a.order - b.order);
@@ -251,6 +252,7 @@ export function FinalGrid({ doc, notebook }: { doc: Doc; notebook: Notebook }) {
                       }} />
                     {' '}({tw ? Math.round((((t.weight ?? 1) > 0 ? t.weight ?? 1 : 0) / tw) * 100) : 0} %)
                   </div>
+                  {onEditFinal && <button className="small" title={`Qué carpetas cuentan para la nota de ${t.name} y con qué %`} onClick={() => onEditFinal(t.id)}>⚙ Qué cuenta</button>}
                 </th>
               ))}
               <th className="final-head">Nota final<br />del curso</th>
