@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadGis, restDrive, webTokenProvider } from './drive';
+import { connectedEmail, loadGis, restDrive, webTokenProvider } from './drive';
 import { startSync, stopSync, syncNow, useSync, setExtraStep } from './sync';
 import { loadTasksSettings, restTasks, saveTasksSettings, saveTasksMeta, tasksOff, tasksStep, useTasksSync, LIST_NAME } from './gtasks';
 import { calendarOff, calendarStep, loadCalSettings, restCalendar, saveCalSettings, useCalSync, type CalendarApi, type CalendarInfo } from './gcal';
@@ -78,6 +78,7 @@ export function DrivePanel() {
           {s.lastSync && <> Última vez: {new Date(s.lastSync).toLocaleString('es-ES')}.</>}
           {!!s.claudeApplied && <> Se aplicaron {s.claudeApplied} archivo(s) de cambios de Claude.</>}
         </p>
+        {connectedEmail() && <p>Cuenta de Google: <b>{connectedEmail()}</b></p>}
         <div className="row wrap">
           <button className="primary" onClick={() => (s.phase === 'needs-login' ? reconnect() : void syncNow())}>
             {s.phase === 'needs-login' ? 'Volver a conectar' : 'Sincronizar ahora'}</button>

@@ -106,25 +106,58 @@ export function loadGis(): Promise<void> {
   return gisLoaded;
 }
 
+const TOKEN_KEY = 'cuaderno-gtoken';   // sessionStorage: sobrevive a recargar la página, no a cerrar el navegador
+const EMAIL_KEY = 'cuaderno-gemail';   // localStorage: la cuenta elegida, para no volver a preguntar cuál
+const ss = (fn: () => void) => { try { fn(); } catch { /* sin almacenamiento */ } };
+
+/** La cuenta de Google con la que está conectada la app (si se sabe). */
+export const connectedEmail = (): string => { try { return localStorage.getItem(EMAIL_KEY) ?? ''; } catch { return ''; } };
+
 /**
  * Pide tokens de acceso con Google Identity Services. La primera vez muestra la
  * ventana de Google; después los renueva sin preguntar mientras la sesión siga abierta.
+ *
+ * Para que Google no saque cada hora la lista de cuentas («Selecciona una cuenta»):
+ *  - el token se guarda en la sesión del navegador, así que recargar la app o actualizarla
+ *    no pide otro;
+ *  - se recuerda la cuenta elegida y se le pasa a Google (login_hint), que entonces
+ *    renueva el permiso de esa cuenta sin preguntar.
  */
 export function webTokenProvider(clientId: string) {
   let token = '';
   let expires = 0;
+  ss(() => {
+    const t = JSON.parse(sessionStorage.getItem(TOKEN_KEY) ?? 'null');
+    if (t?.cid === clientId && t.expires > Date.now()) { token = t.token; expires = t.expires; }
+  });
   let client: any;
+  let clientHint = '';
   let pending: Promise<string> | null = null;
+  const makeClient = () => {
+    clientHint = connectedEmail();
+    client = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId, scope: SCOPES, callback: () => {}, ...(clientHint ? { login_hint: clientHint } : {}),
+    });
+  };
   const request = (prompt: '' | 'consent') => new Promise<string>((resolve, reject) => {
     client.callback = (r: any) => {
       if (r.error) return reject(new Error(r.error_description || r.error));
       token = r.access_token;
       expires = Date.now() + (Number(r.expires_in) - 60) * 1000;
+      ss(() => sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ cid: clientId, token, expires })));
       resolve(token);
     };
     client.error_callback = (e: any) => reject(new Error(e?.message || e?.type || 'Inicio de sesión cancelado'));
     client.requestAccessToken({ prompt });
   });
+  /** Apunta qué cuenta se eligió (con el propio permiso de Drive). */
+  const learnEmail = async (t: string) => {
+    try {
+      const r = await fetch(`${API}/about?fields=user(emailAddress)`, { headers: { Authorization: `Bearer ${t}` } });
+      const email = (await r.json())?.user?.emailAddress;
+      if (email) ss(() => localStorage.setItem(EMAIL_KEY, email));
+    } catch { /* sin conexión: ya se apuntará */ }
+  };
   return {
     /** interactive = true solo cuando el usuario pulsa «Conectar». */
     async get(interactive = false): Promise<string> {
@@ -132,14 +165,19 @@ export function webTokenProvider(clientId: string) {
       if (pending) return pending;
       pending = (async () => {
         await loadGis();
-        client ??= window.google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: SCOPES, callback: () => {} });
-        try { return await request(interactive ? 'consent' : ''); } finally { pending = null; }
+        if (!client || clientHint !== connectedEmail()) makeClient();
+        try {
+          const t = await request(interactive ? 'consent' : '');
+          if (interactive || !connectedEmail()) await learnEmail(t);
+          return t;
+        } finally { pending = null; }
       })();
       return pending;
     },
     signOut() {
       if (token) window.google?.accounts.oauth2.revoke(token, () => {});
       token = ''; expires = 0;
+      ss(() => { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(EMAIL_KEY); });
     },
   };
 }
