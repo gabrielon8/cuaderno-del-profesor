@@ -339,12 +339,13 @@ export interface Collections {
   annotations: Record<string, Annotation>;
   events: Record<string, CalEvent>;
   templates: Record<string, Template>;
+  todos: Record<string, Todo>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos',
 ];
 
 export interface Doc extends Collections {
@@ -355,7 +356,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {},
   };
 }
 
@@ -363,3 +364,22 @@ export type AnyRecord = Collections[CollectionName][string];
 
 /** Tramo de color de las notas: desde esa nota (sobre 10) hasta el siguiente tramo. bg vacío = sin color. */
 export interface ColorBand { from: number; bg: string; label?: string }
+
+/** Tarea de la lista de pendientes del maestro. */
+export interface Todo extends Meta {
+  id: string;
+  text: string;
+  /** Fecha límite (AAAA-MM-DD). Sin fecha = «cuando pueda». */
+  due?: string;
+  /** Hora del aviso en el móvil («08:00»). */
+  time?: string;
+  important?: boolean;
+  done?: boolean;
+  /** Cuándo se marcó como hecha (AAAA-MM-DD). */
+  doneOn?: string;
+  notebookId?: string;
+  groupId?: string;
+  /** Crear un evento con aviso en Google Calendar para que salte en el móvil. */
+  phone?: boolean;
+  order: number;
+}

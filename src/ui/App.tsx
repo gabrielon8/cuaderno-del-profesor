@@ -15,6 +15,8 @@ import { notify } from './dialogs';
 import { SyncBadge } from '../sync/DrivePanel';
 import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
+import { TodoBoard, TodoChip } from './Todos';
+import { pendingTodos } from '../model/todos';
 import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { WeightsEditor } from './Weights';
 import { addNextTopic, nextTopicNumber } from '../model/templates';
@@ -46,6 +48,7 @@ type View =
   | { k: 'rubrics' }
   | { k: 'planner' }
   | { k: 'calendar'; eventId?: string }
+  | { k: 'todos' }
   | { k: 'curriculum' }
   | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
@@ -153,6 +156,9 @@ export function App() {
   } else if (v.k === 'calendar') {
     title = 'Calendario';
     body = <CalendarView key={v.eventId ?? ''} doc={doc} initialEvent={v.eventId} />;
+  } else if (v.k === 'todos') {
+    title = 'Tareas';
+    body = <div className="panel"><TodoBoard doc={doc} /></div>;
   } else if (v.k === 'curriculum') {
     title = 'Currículo LOMLOE · Primaria (Madrid)';
     body = <CurriculumBrowser />;
@@ -165,6 +171,7 @@ export function App() {
   } else {
     body = (
       <div className="panel">
+        <TodoBoard doc={doc} compact onOpenAll={() => setView({ k: 'todos' })} />
         <TodayCard doc={doc} onOpen={() => setView({ k: 'planner' })} onEvent={(eventId) => setView({ k: 'calendar', eventId })} />
         <h2>Mis grupos</h2>
         {!groups.length && <p>Empieza creando un grupo (p. ej. «3.º A»), añade sus alumnos y crea un cuaderno por asignatura.</p>}
@@ -195,6 +202,7 @@ export function App() {
         <button className="icon" aria-label="Menú" onClick={() => setMenu(!menu)}>☰</button>
         <h1>{v.k === 'notebook' && doc.notebooks[v.notebookId] && <span className="dot big hdr" style={{ background: notebookColor(doc, v.notebookId) }} />}{title}</h1>
         <span className="spacer" />
+        <TodoChip doc={doc} onOpen={() => setView({ k: 'todos' })} />
         <SyncBadge onOpen={() => setView({ k: 'backups' })} />
         <button className="icon" disabled={!canUndo} title={`Deshacer ${undoLabel}`} onClick={undo}>↶</button>
         <button className="icon" disabled={!canRedo} title={`Rehacer ${redoLabel}`} onClick={redo}>↷</button>
@@ -215,6 +223,7 @@ export function App() {
             </div>
           ))}
           <hr />
+          <button className={v.k === 'todos' ? 'on' : ''} onClick={() => setView({ k: 'todos' })}>✅ Tareas{(() => { const n = pendingTodos(doc).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
           <button className={v.k === 'calendar' ? 'on' : ''} onClick={() => setView({ k: 'calendar' })}>📅 Calendario</button>
           <button className={v.k === 'planner' ? 'on' : ''} onClick={() => setView({ k: 'planner' })}>🗓 Planificador</button>
           <button className={v.k === 'rubrics' ? 'on' : ''} onClick={() => setView({ k: 'rubrics' })}>▦ Rúbricas</button>

@@ -3,7 +3,7 @@ import { fillSeats, saveSeating } from './seating';
 import type { Seating } from './types';
 import { addNode, addStudents, createGroup, createNotebook, newRubricTemplate, saveRubric, setComment, setGrade, setRubricGrade, updateNode } from './actions';
 import { childrenOf, live } from './grading';
-import { getDoc, transact } from './store';
+import { getDoc, transact, uid } from './store';
 import { addDays, createDefaultPeriods, periodsOf, saveSession, setSlot, weekStart } from './planner';
 
 // Datos de ejemplo inventados, para ver la app con contenido.
@@ -108,6 +108,20 @@ export function loadDemo() {
   const base: Seating = { rows: 3, cols: 8, seats: {}, gaps: ['0,2', '1,2', '2,2', '0,5', '1,5', '2,5'] };
   saveSeating(g, fillSeats(getDoc(), g, base, 'list'), 'Plano de ejemplo');
   demoPlanner(mat, ing);
+  // Tareas de ejemplo (sin aviso en el móvil, para no llenar el Google Calendar de nadie).
+  const tasks: [string, number | undefined, boolean?, string?][] = [
+    ['Pasar notas del control de tablas', -1, true, mat],
+    ['Fotocopias del examen de la unidad 5', 0, true],
+    ['Devolver autorizaciones de la excursión', 0],
+    ['Preparar flashcards Unit 4', 1, false, ing],
+    ['Revisar agendas de los que no traen deberes', 3],
+    ['Pedir material de plástica', undefined],
+  ];
+  const t0 = new Date().toISOString().slice(0, 10);
+  transact('Tareas de ejemplo', (tx) => tasks.forEach(([text, d, important, nb], i) => tx.put('todos', {
+    id: uid('td_'), text, order: i, ...(d !== undefined ? { due: addDays(t0, d) } : {}),
+    ...(important ? { important: true } : {}), ...(nb ? { notebookId: nb } : {}),
+  } as any)));
   return mat;
 }
 

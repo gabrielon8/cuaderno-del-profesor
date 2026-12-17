@@ -193,6 +193,13 @@ borrarlo, `_del: true`.
 }
 ```
 
+### `todos`: lista de tareas del maestro
+`{ id, text, order, due?, time?, important?, done?, doneOn?, notebookId?, groupId?, phone? }`.
+`due` es la fecha (`AAAA-MM-DD`; sin ella, «sin fecha»), `time` la hora del aviso. Con `phone: true` y fecha,
+la app mantiene un evento en `events` con id `ev_t_<id de la tarea>` (título «✅ …», aviso a la hora o a las 08:00)
+que viaja a Google Calendar; se quita al marcar la tarea como hecha o al borrarla. Si Claude añade una tarea,
+basta con `text`, `order` y, si acaso, `due`: el evento lo crea la app al editarla.
+
 ## Archivos en Google Drive
 
 | Carpeta | Quién escribe | Contenido |
