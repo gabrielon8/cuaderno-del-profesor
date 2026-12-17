@@ -10,7 +10,7 @@ describe('porcentajes', () => {
   it('propone lo que falta hasta 100', () => {
     expect(suggestedPercent([])).toBe(100);
     expect(suggestedPercent([60])).toBe(40);
-    expect(suggestedPercent([50, 50])).toBe(10);
+    expect(suggestedPercent([50, 50])).toBe(33);
     expect(suggestedPercent([1, 1])).toBe(1);
   });
 
@@ -61,5 +61,24 @@ describe('añadir tema y colores', () => {
     expect(bandFor(tres, 8)?.label).toBe('De 8 a 10');
     expect(bandFor(tres, null)).toBeUndefined();
     expect(normalizeBands([{ from: 5, bg: 'a' }, { from: 2, bg: 'b' }, { from: 5, bg: 'c' }]).map((b) => b.from)).toEqual([0, 5]);
+  });
+});
+
+describe('añadir con % dentro de una carpeta', () => {
+  beforeEach(() => __reset());
+  it('si pasa de 100, los demás se ajustan en proporción', async () => {
+    const { fitSiblingsTo100 } = await import('./actions');
+    const g = createGroup('3.º A');
+    const nb = createNotebook(g, 'Inglés', 0);
+    const t = live(getDoc().terms).find((x) => x.notebookId === nb)!;
+    const cat = addNode(t.id, null, 'category', 'Nueva categoría', { weight: 100 });
+    const a = addNode(t.id, cat, 'folder', 'A', { weight: suggestedPercent([]) });
+    expect(getDoc().nodes[a].weight).toBe(100);
+    expect(suggestedPercent([100])).toBe(50);
+    const b = addNode(t.id, cat, 'folder', 'B', { weight: 50 });
+    expect(fitSiblingsTo100(b)).toBe('A 50 %, B 50 %');
+    const c = addNode(t.id, cat, 'column', 'C', { weight: 20 });
+    fitSiblingsTo100(c);
+    expect(childrenOf(getDoc(), t.id, cat).map((n) => n.weight)).toEqual([40, 40, 20]);
   });
 });

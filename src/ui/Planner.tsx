@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { live } from '../model/grading';
-import { exportWeekPdf, notebookLabel } from '../model/export';
+import { exportPlannerPdf, notebookLabel, type PlannerPdfOpts } from '../model/export';
+import { termRanges } from '../model/planner';
 import {
   linkLabel, normalizeUrl,
   addDays, addPeriod, createDefaultPeriods, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, removePeriod,
@@ -65,6 +66,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
   const [editTimetable, setEditTimetable] = useState(false);
   const [open, setOpen] = useState<{ date: string; periodId: string } | null>(null);
   const [offFor, setOffFor] = useState<string | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const periods = periodsOf(doc);
   const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
   const t = today();
@@ -104,7 +106,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
         <input type="date" aria-label="Ir a la fecha" value={date} onChange={(e) => e.target.value && setDate(toSchoolDay(e.target.value))} />
         <span className="spacer" />
         <button onClick={() => setEditTimetable(true)}>🕘 Horario</button>
-        <button onClick={() => exportWeekPdf(doc, monday).catch((e) => notify('No se pudo exportar: ' + (e as Error).message))}>PDF de la semana</button>
+        <button onClick={() => setPdfOpen(true)}>⬇ PDF…</button>
       </div>
       {!Object.values(doc.slots).some((x) => !x._del) && <div className="info-box">
         <b>Configura tu horario una sola vez</b> y se repetirá todas las semanas del curso. Después solo tendrás que poner el título de cada sesión.
@@ -162,6 +164,7 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
       </>}
 
       {editTimetable && <TimetableEditor doc={doc} onClose={() => setEditTimetable(false)} />}
+      {pdfOpen && <PlannerPdfModal doc={doc} date={date} onClose={() => setPdfOpen(false)} />}
       {open && <SessionEditor doc={doc} {...open} {...nav} onClose={() => setOpen(null)} />}
       {offFor && <PromptModal title={`No lectivo · ${longDate(offFor)}`} label="Motivo (opcional)" initial=""
         onOk={(note) => toggleDayOff(offFor, note)} onClose={() => setOffFor(null)} />}
@@ -374,5 +377,68 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
       })}
       {!off && <div className="row"><button onClick={onDayOff}>Marcar este día como no lectivo</button></div>}
     </div>
+  );
+}
+
+/** Descargar la planificación en PDF: semana, mes, trimestre o entre fechas. */
+function PlannerPdfModal({ doc, date, onClose }: { doc: Doc; date: string; onClose: () => void }) {
+  const terms = termRanges(date);
+  const curTerm = Math.max(0, terms.findIndex((t) => date >= t.from && date <= t.to));
+  const [what, setWhat] = useState<'week' | 'month' | 'term' | 'range'>('month');
+  const [month, setMonth] = useState(date.slice(0, 7));
+  const [termIdx, setTermIdx] = useState(curTerm);
+  const [from, setFrom] = useState(terms[curTerm].from);
+  const [to, setTo] = useState(terms[curTerm].to);
+  const [layout, setLayout] = useState<PlannerPdfOpts['layout']>('weeks');
+  const [nbId, setNbId] = useState('');
+  const [empty, setEmpty] = useState(false);
+  const range = (): { from: string; to: string; title: string } => {
+    if (what === 'week') { const m = weekStart(date); return { from: m, to: addDays(m, 4), title: 'Planificación semanal' }; }
+    if (what === 'month') {
+      const [y, m] = month.split('-').map(Number);
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const name = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}`, title: `Planificación de ${name}` };
+    }
+    if (what === 'term') return { ...terms[termIdx], title: `Planificación del ${terms[termIdx].name}` };
+    return { from, to, title: 'Planificación' };
+  };
+  const go = () => {
+    const r = range();
+    if (!r.from || !r.to || r.from > r.to) return notify('Revisa las fechas.');
+    exportPlannerPdf(doc, { ...r, layout, notebookId: nbId || undefined, includeEmpty: empty }).catch((e) => notify('No se pudo exportar: ' + (e as Error).message));
+    onClose();
+  };
+  const radio = (k: typeof what, label: string) => <label className="check"><input type="radio" name="pdf-what" checked={what === k} onChange={() => setWhat(k)} /> {label}</label>;
+  return (
+    <Modal title="Descargar la planificación en PDF" onClose={onClose} actions={<>
+      <span className="spacer" />
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" onClick={go}>Descargar PDF</button>
+    </>}>
+      <fieldset className="field"><legend>Qué periodo</legend>
+        {radio('week', 'Esta semana')}
+        {radio('month', 'Un mes')}
+        {what === 'month' && <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />}
+        {radio('term', 'Un trimestre')}
+        {what === 'term' && <select value={termIdx} onChange={(e) => setTermIdx(+e.target.value)}>
+          {terms.map((t, i) => <option key={i} value={i}>{t.name} ({shortDate(t.from)} – {shortDate(t.to)})</option>)}
+        </select>}
+        {radio('range', 'Entre dos fechas')}
+        {what === 'range' && <div className="row"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /> a <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>}
+      </fieldset>
+      <label className="field"><span>Asignatura</span>
+        <select value={nbId} onChange={(e) => setNbId(e.target.value)}>
+          <option value="">Todas</option>
+          {allNotebooks(doc).map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+        </select>
+      </label>
+      <fieldset className="field"><legend>Formato</legend>
+        <label className="check"><input type="radio" name="pdf-layout" checked={layout === 'weeks'} onChange={() => setLayout('weeks')} /> Horario: una página por semana (apaisado)</label>
+        <label className="check"><input type="radio" name="pdf-layout" checked={layout === 'list'} onChange={() => setLayout('list')} /> Lista por días: título, detalle y deberes de cada sesión</label>
+        {layout === 'list' && <label className="check"><input type="checkbox" checked={empty} onChange={(e) => setEmpty(e.target.checked)} /> Incluir también las sesiones sin planificar</label>}
+      </fieldset>
+      <small className="hint">Las fechas de los trimestres son aproximadas; si no cuadran con tu calendario escolar, usa «Entre dos fechas». Los días no lectivos salen marcados.</small>
+    </Modal>
   );
 }

@@ -18,6 +18,17 @@ export const longDate = (d: string) =>
   toDate(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 /** Curso escolar que contiene la fecha: del 1 de septiembre al 30 de junio. */
+/** Fechas aproximadas de los trimestres del curso (se pueden cambiar al descargar). */
+export function termRanges(d: string): { name: string; from: string; to: string }[] {
+  const { start } = schoolYear(d);
+  const y = Number(start.slice(0, 4));
+  return [
+    { name: '1.º trimestre', from: `${y}-09-01`, to: `${y}-12-22` },
+    { name: '2.º trimestre', from: `${y + 1}-01-07`, to: `${y + 1}-03-31` },
+    { name: '3.º trimestre', from: `${y + 1}-04-01`, to: `${y + 1}-06-30` },
+  ];
+}
+
 export function schoolYear(d: string): { start: string; end: string } {
   const [y, m] = d.split('-').map(Number);
   const y0 = m >= 9 ? y : y - 1;

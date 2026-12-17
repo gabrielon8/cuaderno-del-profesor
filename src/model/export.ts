@@ -5,7 +5,7 @@ import {
   type Curriculum,
 } from './curriculum';
 import {
-  addDays, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, sessionAt, shortDate, slotAt, type DiaryEntry,
+  addDays, DAY_NAMES, isDayOff, longDate, notebookAt, periodsOf, sessionAt, shortDate, slotAt, weekStart, weekday, type DiaryEntry,
 } from './planner';
 import {
   blockMeans, calInfo, CALS, groupSheet, juntaId, juntaRow, pct, statsOf, type Period as JPeriod,
@@ -180,28 +180,80 @@ export const notebookLabel = (doc: Doc, id?: string) => {
 };
 
 /** Planificación de una semana (lunes a viernes) en horizontal. */
-export async function exportWeekPdf(doc: Doc, monday: string) {
-  const { pdf, autoTable } = await newPdf('landscape');
-  const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
-  pdf.setFontSize(13);
-  pdf.text(`Planificación semanal · ${shortDate(days[0])} – ${shortDate(days[4])}`, 12, 12);
-  const body = periodsOf(doc).map((p) => {
+/** Cuadrícula de una semana (franjas × días). Con notebookId, solo esa asignatura. */
+function weekBody(doc: Doc, days: string[], notebookId?: string, from?: string, to?: string) {
+  return periodsOf(doc).map((p) => {
     if (p.label) return [{ content: `${p.start}–${p.end}  ${p.label}`, colSpan: 6, styles: { fillColor: [238, 243, 248], halign: 'center' } }];
     return [`${p.start}\n${p.end}`, ...days.map((d, i) => {
+      if ((from && d < from) || (to && d > to)) return '';
       if (isDayOff(doc, d)) return `No lectivo${doc.days[d]?.note ? `: ${doc.days[d].note}` : ''}`;
       const nbId = notebookAt(doc, d, p.id);
+      if (notebookId && nbId !== notebookId) return '';
       const slot = slotAt(doc, i + 1, p.id);
       const s = sessionAt(doc, d, p.id);
       const title = nbId ? notebookLabel(doc, nbId) : slot?.text ?? '';
       return [title, s?.title ? `» ${s.title}` : '', s?.plan, s?.homework ? `Deberes: ${s.homework}` : '', ...(s?.links ?? []).map((l) => `· ${l.title || l.url}`)].filter(Boolean).join('\n');
     })];
   });
+}
+
+export async function exportWeekPdf(doc: Doc, monday: string) {
+  return exportPlannerPdf(doc, { from: monday, to: addDays(monday, 4), layout: 'weeks', title: 'Planificación semanal' });
+}
+
+export interface PlannerPdfOpts { from: string; to: string; layout: 'weeks' | 'list'; notebookId?: string; title?: string; includeEmpty?: boolean }
+
+/**
+ * Planificación de un periodo (semana, mes, trimestre o entre fechas):
+ * una cuadrícula por semana (apaisado) o una lista por días (vertical).
+ */
+export async function exportPlannerPdf(doc: Doc, o: PlannerPdfOpts) {
+  const nbName = o.notebookId ? notebookLabel(doc, o.notebookId) : '';
+  const title = `${o.title ?? 'Planificación'}${nbName ? ` · ${nbName}` : ''} · ${shortDate(o.from)} – ${shortDate(o.to)}`;
+  const file = `planificacion_${o.from}_${o.to}.pdf`;
+  if (o.layout === 'weeks') {
+    const { pdf, autoTable } = await newPdf('landscape');
+    let first = true;
+    for (let monday = weekStart(o.from); monday <= o.to; monday = addDays(monday, 7)) {
+      const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
+      if (!first) pdf.addPage();
+      first = false;
+      pdf.setFontSize(12);
+      pdf.text(`${title}`, 10, 10);
+      pdf.setFontSize(10);
+      pdf.text(`Semana del ${shortDate(days[0])} al ${shortDate(days[4])}`, 10, 15);
+      autoTable(pdf, {
+        head: [['', ...days.map((d, i) => `${DAY_NAMES[i]} ${shortDate(d)}`)]], body: weekBody(doc, days, o.notebookId, o.from, o.to) as any, startY: 18,
+        margin: { left: 8, right: 8 }, styles: { fontSize: 8, cellPadding: 1.5, valign: 'top' }, headStyles: HEAD,
+        columnStyles: { 0: { cellWidth: 14, halign: 'center' } },
+      });
+    }
+    return downloadBlob(pdf.output('blob'), file);
+  }
+  const { pdf, autoTable } = await newPdf('portrait');
+  pdf.setFontSize(12);
+  pdf.text(title, 10, 12);
+  const body: any[] = [];
+  for (let d = o.from; d <= o.to; d = addDays(d, 1)) {
+    if (weekday(d) > 5) continue;
+    if (isDayOff(doc, d)) { body.push([{ content: `${longDate(d)} · No lectivo${doc.days[d]?.note ? `: ${doc.days[d].note}` : ''}`, colSpan: 5, styles: { fillColor: [245, 245, 245], fontStyle: 'italic' } }]); continue; }
+    const rows = periodsOf(doc).filter((p) => !p.label).map((p) => {
+      const nbId = notebookAt(doc, d, p.id);
+      if (!nbId || (o.notebookId && nbId !== o.notebookId)) return null;
+      const s = sessionAt(doc, d, p.id);
+      if (!o.includeEmpty && !s?.title && !s?.plan && !s?.homework) return null;
+      return [`${p.start}`, o.notebookId ? '' : notebookLabel(doc, nbId), s?.title ?? '', s?.plan ?? '', s?.homework ?? ''];
+    }).filter(Boolean) as string[][];
+    if (!rows.length) continue;
+    body.push([{ content: longDate(d), colSpan: 5, styles: { fillColor: [222, 234, 246], fontStyle: 'bold' } }]);
+    body.push(...rows);
+  }
   autoTable(pdf, {
-    head: [['', ...days.map((d, i) => `${DAY_NAMES[i]} ${shortDate(d)}`)]], body: body as any, startY: 17,
+    head: [['Hora', o.notebookId ? '' : 'Asignatura', 'Título', 'Detalle', 'Deberes']], body, startY: 16,
     margin: { left: 8, right: 8 }, styles: { fontSize: 8, cellPadding: 1.5, valign: 'top' }, headStyles: HEAD,
-    columnStyles: { 0: { cellWidth: 14, halign: 'center' } },
+    columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: o.notebookId ? 1 : 38 }, 2: { cellWidth: 35 } },
   });
-  downloadBlob(pdf.output('blob'), `planificacion_${monday}.pdf`);
+  downloadBlob(pdf.output('blob'), file);
 }
 
 /** Cuaderno de clase de una asignatura: sesiones con lo planificado y lo que se hizo. */

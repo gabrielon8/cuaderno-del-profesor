@@ -347,6 +347,37 @@ export function suggestedPercent(siblingWeights: number[]): number {
   const sum = pos.reduce((a, b) => a + b, 0);
   const looksPct = sum >= 20 || pos.some((w) => w >= 5);
   if (!looksPct) return 1;
-  // Si ya suman 100, se propone un 10 % y luego se reajusta el reparto.
-  return sum < 100 ? Math.round((100 - sum) * 100) / 100 : 10;
+  // Si ya suman 100, se propone una parte igual (con uno al 100 % → 50 %) y los demás se reajustan al añadir.
+  return sum < 100 - 0.01 ? Math.round((100 - sum) * 100) / 100 : Math.round(100 / (pos.length + 1));
+}
+
+/** Reparte «total» en proporción a los pesos, con enteros que suman exactamente «total» (si total es entero). */
+function distribute(weights: number[], total: number): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!sum) return weights;
+  const raw = weights.map((w) => (w / sum) * total);
+  const out = raw.map(Math.floor);
+  let rest = Math.round(total - out.reduce((a, b) => a + b, 0));
+  raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (rest > 0) { out[i]++; rest--; } });
+  return out;
+}
+
+/**
+ * Tras añadir algo con su % dentro de una carpeta cuyos pesos son porcentajes:
+ * si ahora pasan de 100, los demás se ajustan en proporción para que todo sume 100.
+ * Devuelve el reparto resultante («A 50 %, B 50 %») o null si no se ha tocado nada.
+ */
+export function fitSiblingsTo100(newId: string): string | null {
+  const doc = getDoc();
+  const n = doc.nodes[newId];
+  if (!n || !(n.weight > 0) || n.weight >= 100) return null;
+  const parent = n.parentId ? doc.nodes[n.parentId] : undefined;
+  if (parent && (parent.calc ?? 'weighted') !== 'weighted') return null;
+  const others = childrenOf(doc, n.termId, n.parentId).filter((x) => x.id !== newId && x.weight > 0);
+  const sum = others.reduce((a, x) => a + x.weight, 0);
+  const looksPct = Math.abs(sum - 100) < 0.01 || sum >= 20 || others.some((x) => x.weight >= 5);
+  if (!others.length || !looksPct || sum + n.weight <= 100 + 0.01) return null;
+  const w = distribute(others.map((x) => x.weight), 100 - n.weight);
+  transact('Ajustar porcentajes a 100', (tx) => others.forEach((x, i) => tx.patch('nodes', x.id, { weight: w[i] })));
+  return [...others.map((x, i) => `${x.name} ${w[i]} %`), `${n.name} ${n.weight} %`].join(', ');
 }

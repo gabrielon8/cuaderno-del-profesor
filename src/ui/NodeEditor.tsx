@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import {
-  addNode, COLOR_PRESET, suggestedPercent, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
+  addNode, COLOR_PRESET, fitSiblingsTo100, suggestedPercent, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
 } from '../model/actions';
 import { CALC_MODES, childrenOf, fmt, gradeId, live, ROUND_STEPS, roundTo, parseGradeInput, weightPercent } from '../model/grading';
+import { getDoc } from '../model/store';
 import { applyPasted, parsePasted, type PastedRow } from '../model/pasteGrades';
 import type { CalcMode, ColumnType, Doc, Node, NodeRound, ScaleOption } from '../model/types';
 import { ask, notify } from './dialogs';
@@ -88,8 +89,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </label>
       {!isCol && <div className="row wrap">
-        <button className="primary" onClick={() => setAdding(adding === 'column' ? null : 'column')}>＋ Columna dentro</button>
-        <button onClick={() => setAdding(adding === 'folder' ? null : 'folder')}>＋ Subcarpeta o categoría dentro</button>
+        <button className={adding ? '' : 'primary'} onClick={() => setAdding(adding ? null : 'column')}>{adding ? '✕ Cerrar «Añadir dentro»' : '＋ Añadir dentro (columna, carpeta o categoría)'}</button>
         <button onClick={() => setNaming(true)} title="Para usar esta misma organización en otro tema u otra clase">💾 Guardar como plantilla…</button>
       </div>}
       {naming && <PromptModal title={`Guardar «${node.name}» como plantilla`} label="Nombre de la plantilla" initial={`${notebook.subject} · ${node.name.replace(/\s*\d+\s*$/, '')}`} okLabel="Guardar"
@@ -303,11 +303,13 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
     const label = name.trim() || (kind === 'column' ? 'Nueva columna' : kind === 'folder' ? 'Nueva carpeta' : 'Nueva categoría');
     const w = num(weight);
     const m = num(max);
-    addNode(termId, parentId, kind, label, kind === 'column'
+    const newId = addNode(termId, parentId, kind, label, kind === 'column'
       ? { type, max: type === 'number' && m > 0 ? m : 10, weight: w >= 0 ? w : 1, rubricId: type === 'rubric' ? rubricId : undefined }
       : { calc, max: calc === 'sum' && m > 0 ? m : undefined, weight: w >= 0 ? w : 1 });
-    setAdded(label); setName('');
-    setWeight(String(suggestedPercent([...sibW(), w >= 0 ? w : 1])));
+    const fitted = parentMode === 'weighted' ? fitSiblingsTo100(newId) : null;
+    setAdded(fitted ? `${label}». Para que sume 100 % queda: ${fitted}` : `${label}»`);
+    setName('');
+    setWeight(String(suggestedPercent(childrenOf(getDoc(), termId, parentId).map((n) => n.weight))));
     onDone?.();
   };
   return (
@@ -360,13 +362,15 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
       {parentMode !== 'weighted' && parent && <small className="hint">«{parent.name}» usa {CALC_MODES.find((m) => m.value === parentMode)?.label.toLowerCase()}: lo que añadas vale igual que lo demás. Para poner %, cambia «{parent.name}» a media ponderada.</small>}
       {parentMode === 'weighted' && (() => {
         const sum = sibW().filter((x) => x > 0).reduce((a, b) => a + b, 0) + (num(weight) > 0 ? num(weight) : 0);
-        return sibW().some((x) => x > 0) ? <small className={Math.abs(sum - 100) < 0.01 ? 'hint' : 'bad'}>Con esto, lo de «{parent?.name ?? 'la nota final'}» suma {String(Math.round(sum * 100) / 100).replace('.', ',')} %{Math.abs(sum - 100) < 0.01 ? ' ✓' : '. Luego puedes reajustar el reparto en «Porcentajes» de la carpeta.'}</small> : null;
+        if (!sibW().some((x) => x > 0)) return null;
+        if (sum > 100.01 && num(weight) < 100) return <small className="hint">Al añadirlo, lo que ya hay se ajusta en proporción para que todo siga sumando 100 %.</small>;
+        return <small className={Math.abs(sum - 100) < 0.01 ? 'hint' : 'bad'}>Con esto, lo de «{parent?.name ?? 'la nota final'}» suma {String(Math.round(sum * 100) / 100).replace('.', ',')} %{Math.abs(sum - 100) < 0.01 ? ' ✓' : ' (puedes cambiar el reparto luego en «Porcentajes»)'}.</small>;
       })()}
       {kind === 'column' && type === 'number' && parentMode !== 'sum' && <ScaleHint max={num(max)} />}
-      <small className="hint">{kind === 'column' ? '' : CALC_MODES.find((m) => m.value === calc)?.help}</small>
+      {kind !== 'column' && <div><small className="hint">{CALC_MODES.find((m) => m.value === calc)?.help}</small></div>}
       <div className="row">
         <button className="primary" onClick={add}>Añadir</button>
-        {added && <span className="hint">✓ Añadido «{added}». Puedes seguir añadiendo.</span>}
+        {added && <span className="hint">✓ Añadido «{added}. Puedes seguir añadiendo.</span>}
       </div>
       {newRubric && <RubricEditor draft={newRubric} onClose={() => setNewRubric(null)} onSaved={(id) => setRubricId(id)} />}
       {aiRubric && <RubricAIModal subject={nb?.subject} course={nb ? courseOf(doc, nb.groupId) : undefined} onClose={() => setAiRubric(false)} onSaved={(id) => setRubricId(id)} />}
