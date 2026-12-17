@@ -61,6 +61,8 @@ export interface Notebook extends Meta {
   color?: string;
   /** Colorear las notas por calificación (rojo, naranja, amarillo, azul, verde). Por defecto, sí. */
   gradeColors?: boolean;
+  /** Tramos de color de las notas (desde → color). Si no hay, los cinco de la junta. */
+  colorBands?: ColorBand[];
 }
 
 export type RoundingMode = 'half-up' | 'floor';
@@ -356,3 +358,6 @@ export function emptyDoc(): Doc {
 }
 
 export type AnyRecord = Collections[CollectionName][string];
+
+/** Tramo de color de las notas: desde esa nota (sobre 10) hasta el siguiente tramo. bg vacío = sin color. */
+export interface ColorBand { from: number; bg: string; label?: string }

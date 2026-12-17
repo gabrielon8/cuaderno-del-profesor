@@ -194,3 +194,33 @@ export function fixWeights(issue: WeightIssue) {
   const w = scaleTo100(issue.children.map((n) => n.weight));
   transact(`Pesos de ${issue.label} al 100 %`, (tx) => issue.children.forEach((n, i) => tx.patch('nodes', n.id, { weight: w[i] })));
 }
+
+/**
+ * Añade el siguiente tema («Tema 3») a una pestaña: con la misma estructura que el
+ * último tema (sus categorías y porcentajes, sin columnas ni notas) o, si no hay,
+ * la de serie de la asignatura. El nuevo tema entra en la nota final a partes
+ * iguales y los demás se reajustan en proporción para seguir sumando 100.
+ */
+export function addNextTopic(termId: string, subject: string): { id: string; name: string } | null {
+  const doc = getDoc();
+  const top = childrenOf(doc, termId, null);
+  const lastFolder = [...top].reverse().find((n) => n.kind === 'folder');
+  const nodes = lastFolder ? templateFromFolder(doc, lastFolder.id, { clean: false, columns: false }) : builtinTopic(subject).nodes;
+  const before = new Set(top.map((n) => n.id));
+  applyTemplate({ name: 'Tema', scope: 'topic', nodes }, termId, { count: 1 });
+  const after = childrenOf(getDoc(), termId, null);
+  const added = after.find((n) => !before.has(n.id));
+  if (!added) return null;
+  const others = after.filter((n) => n.id !== added.id && n.weight > 0);
+  const sum = others.reduce((a, n) => a + n.weight, 0);
+  const looksPct = Math.abs(sum - 100) < 0.5 || others.some((n) => n.weight >= 5);
+  transact('Peso del tema nuevo', (tx) => {
+    if (!others.length) { tx.patch('nodes', added.id, { weight: 100 }); return; }
+    if (!looksPct) { tx.patch('nodes', added.id, { weight: sum / others.length }); return; }
+    const share = 100 / (others.length + 1);
+    const w = scaleTo100([...others.map((n) => (n.weight / sum) * (100 - share)), share]);
+    others.forEach((n, i) => tx.patch('nodes', n.id, { weight: w[i] }));
+    tx.patch('nodes', added.id, { weight: w[w.length - 1] });
+  });
+  return { id: added.id, name: added.name };
+}

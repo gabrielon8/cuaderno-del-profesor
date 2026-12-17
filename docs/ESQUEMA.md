@@ -69,7 +69,7 @@ el `_dev` mayor alfabéticamente). Por eso:
 `ciencias-de-la-naturaleza`, `educacion-artistica`, `educacion-fisica`, `segunda-lengua-extranjera`, `tecnologia-y-robotica`,
 `educacion-en-valores-civicos-y-eticos`), `level?` (curso 1-6). Si faltan, la app los deduce de la asignatura y del nombre del grupo.
 
-Los cuadernos llevan además `color?` (fondo claro, «#dbeafe») y `gradeColors?` (`false` = sin colores por nota).
+Los cuadernos llevan además `color?` (fondo claro, «#dbeafe») y `gradeColors?` (`false` = sin colores por nota). `colorBands?`: tramos de color elegidos por el maestro, `[{ from, bg, label? }]` (desde esa nota sobre 10 hasta el tramo siguiente; `bg` vacío = sin color). Si no hay, los cinco de la junta.
 
 ### `terms`: pestañas
 `notebookId`, `name` («1.º trimestre»), `order`, `weight?` (peso en la nota final del curso; por defecto 1).

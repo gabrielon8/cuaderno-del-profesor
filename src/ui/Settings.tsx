@@ -1,5 +1,6 @@
 import { applyTemplate, templateFromTerm } from '../model/templates';
 import { useState } from 'react';
+import { BandLegend, ColorBandsModal } from './ColorBands';
 import {
   addTerm, removeGroup, removeNotebook, removeTerm, renameGroup, updateNotebook, updateTerm,
 } from '../model/actions';
@@ -13,6 +14,7 @@ import { notebookColor, PALETTE } from './Planner';
 /** Ajustes de un cuaderno: nombre, redondeo, pestañas y copiar estructura. */
 export function NotebookSettings({ doc, nb, onClose, onDeleted }: { doc: Doc; nb: Notebook; onClose: () => void; onDeleted: () => void }) {
   const terms = live(doc.terms).filter((t) => t.notebookId === nb.id).sort((a, b) => a.order - b.order);
+  const [colors, setColors] = useState(false);
   const [subject, setSubject] = useState(nb.subject);
   const [from, setFrom] = useState(terms[0]?.id ?? '');
   const [to, setTo] = useState(terms[1]?.id ?? '');
@@ -37,7 +39,10 @@ export function NotebookSettings({ doc, nb, onClose, onDeleted }: { doc: Doc; nb
         </div>
         <small className="hint">Se ve en el menú, en la cabecera del cuaderno, en el horario, en el planificador y en «Hoy». Mejor un color claro.</small>
       </fieldset>
-      <label className="check"><input type="checkbox" checked={nb.gradeColors !== false} onChange={(e) => updateNotebook(nb.id, { gradeColors: e.target.checked })} /> Colorear las notas por calificación (rojo, naranja, amarillo, azul, verde)</label>
+      <div className="field"><span>Colores de las notas</span>
+        <div className="row wrap"><BandLegend nb={nb} />{nb.gradeColors === false && <small>Apagados</small>}<button onClick={() => setColors(true)}>Elegir colores…</button></div>
+      </div>
+      {colors && <ColorBandsModal nb={nb} onClose={() => setColors(false)} />}
       <label className="field"><span>Redondeo de la nota final</span>
         <select value={nb.rounding} onChange={(e) => updateNotebook(nb.id, { rounding: e.target.value as Notebook['rounding'] })}>
           <option value="half-up">Al más cercano (4,5 → 5; 4,49 → 4)</option>

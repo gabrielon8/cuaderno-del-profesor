@@ -1,13 +1,14 @@
-import { calInfo } from '../model/junta';
+import { bandFor, bandsOf } from '../model/colors';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { setComment, setGrade, updateNotebook, updateTerm } from '../model/actions';
 import { childrenOf, courseValue, fmt, gradeId, live, numericValue, roundGrade, termValue, weightPercent, parseGradeInput, colMax, NP, roundLabel, roundTo, shownValue } from '../model/grading';
-import type { CalcMode, Doc, Node, Notebook, Student } from '../model/types';
+import type { CalcMode, ColorBand, Doc, Node, Notebook, Student } from '../model/types';
 import { PromptModal } from './Modal';
 import { notify } from './dialogs';
 import { RubricEval } from './Rubrics';
 import { openStudent } from './StudentFile';
 import { openQuickEntry, QuickEntryHost } from './QuickEntry';
+import { BandLegend, ColorBandsModal } from './ColorBands';
 
 type Leaf = { col: Node } | { empty: Node } | { avg: Node };
 interface HeadCell { node: Node; span: number; leaf: boolean; avg?: boolean; rowSpan?: number }
@@ -49,7 +50,7 @@ function layout(doc: Doc, termId: string, avg: boolean) {
 }
 
 /** Fondo según la calificación (si están activados los colores por nota). */
-const tint = (on: boolean | undefined, v: number | null) => (on && v !== null ? { background: calInfo(v)?.bg } : undefined);
+const tint = (bands: ColorBand[] | null | undefined, v: number | null) => { const b = bandFor(bands, v); return b?.bg ? { background: b.bg } : undefined; };
 
 const MODE_SHORT: Record<CalcMode, string> = { weighted: 'ponderada', mean: 'media', sum: 'suma', max: 'máxima', min: 'mínima' };
 
@@ -98,6 +99,7 @@ function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
 function GridOptions({ sort, setSort, avg, setAvg, quick, setQuick, notebook }: {
   sort: SortMode; setSort: (s: SortMode) => void; avg?: boolean; setAvg?: (v: boolean) => void; quick?: boolean; setQuick?: (v: boolean) => void; notebook?: Notebook;
 }) {
+  const [editColors, setEditColors] = useState(false);
   return (
     <div className="toolbar small">
       <label className="check">Ordenar:
@@ -108,8 +110,11 @@ function GridOptions({ sort, setSort, avg, setAvg, quick, setQuick, notebook }: 
       {setAvg && <label className="check"><input type="checkbox" checked={!!avg} onChange={(e) => setAvg(e.target.checked)} /> Ver medias de temas y categorías</label>}
       {setQuick && <label className="check" title="Al tocar una celda se abre una tarjeta grande con el alumno; Intro guarda y pasa al siguiente">
         <input type="checkbox" checked={!!quick} onChange={(e) => setQuick(e.target.checked)} /> ⚡ Modo rápido (tocar una celda abre la tarjeta)</label>}
-      {notebook && <label className="check" title="Fondo de cada nota según su calificación: insuficiente, suficiente, bien, notable, sobresaliente">
+      {notebook && <label className="check" title="Fondo de cada nota según los colores que elijas">
         <input type="checkbox" checked={notebook.gradeColors !== false} onChange={(e) => updateNotebook(notebook.id, { gradeColors: e.target.checked })} /> 🎨 Colores por nota</label>}
+      {notebook && <BandLegend nb={notebook} />}
+      {notebook && <button className="small" onClick={() => setEditColors(true)}>Elegir colores…</button>}
+      {notebook && editColors && <ColorBandsModal nb={notebook} onClose={() => setEditColors(false)} />}
     </div>
   );
 }
@@ -133,7 +138,7 @@ export function Grid({ doc, notebook, termId, onEditNode, onAddInside, onEditFin
   const [commentFor, setCommentFor] = useState<{ col: Node; s: Student } | null>(null);
   const [rubricFor, setRubricFor] = useState<{ col: Node; i: number } | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
-  const colors = notebook.gradeColors !== false;
+  const colors = bandsOf(notebook);
 
   const focusCell = (r: number, c: number) => {
     const el = tableRef.current?.querySelector<HTMLElement>(`[data-cell="${r}:${c}"]`);
@@ -195,7 +200,7 @@ export function Grid({ doc, notebook, termId, onEditNode, onAddInside, onEditFin
                         onRubric={() => setRubricFor({ col: lf.col, i: r })}
                         onMove={(dr, dc) => focusCell(r + dr, c + dc)} />)}
                 <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`} style={tint(colors, fin)}>{fmt(fin)}</td>
-                <RoundedCell v={roundGrade(fin, notebook.rounding)} />
+                <RoundedCell v={roundGrade(fin, notebook.rounding)} bands={bandsOf(notebook)} />
               </tr>
             );
           })}
@@ -267,10 +272,10 @@ export function FinalGrid({ doc, notebook, onEditFinal }: { doc: Doc; notebook: 
                   <NameCell s={s} notebook={notebook} />
                   {terms.map((t) => {
                     const v = termValue(doc, t.id, s.id);
-                    return <td key={t.id} className={`avg${v !== null && v < 5 ? ' fail' : ''}`} style={tint(notebook.gradeColors !== false, v)}>{fmt(v)}</td>;
+                    return <td key={t.id} className={`avg${v !== null && v < 5 ? ' fail' : ''}`} style={tint(bandsOf(notebook), v)}>{fmt(v)}</td>;
                   })}
-                  <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`} style={tint(notebook.gradeColors !== false, fin)}>{fmt(fin)}</td>
-                  <RoundedCell v={roundGrade(fin, notebook.rounding)} />
+                  <td className={`final${fin !== null && fin < 5 ? ' fail' : ''}`} style={tint(bandsOf(notebook), fin)}>{fmt(fin)}</td>
+                  <RoundedCell v={roundGrade(fin, notebook.rounding)} bands={bandsOf(notebook)} />
                 </tr>
               );
             })}
@@ -285,7 +290,7 @@ export function FinalGrid({ doc, notebook, onEditFinal }: { doc: Doc; notebook: 
 const typeLabel = (n: Node) => ({ icon: 'iconos', color: 'colores', text: 'texto', number: '', rubric: 'rúbrica' })[n.type ?? 'number'];
 
 function Cell({ doc, col, s, r, c, quick, colors, onComment, onRubric, onMove }: {
-  doc: Doc; col: Node; s: Student; r: number; c: number; quick?: boolean; colors?: boolean;
+  doc: Doc; col: Node; s: Student; r: number; c: number; quick?: boolean; colors?: ColorBand[] | null;
   onComment: () => void; onRubric: () => void; onMove: (dr: number, dc: number) => void;
 }) {
   const g = doc.grades[gradeId(col.id, s.id)];
@@ -420,7 +425,7 @@ function Cell({ doc, col, s, r, c, quick, colors, onComment, onRubric, onMove }:
 }
 
 /** Nota redondeada con el color fijo de su calificación (rojo, naranja, amarillo, azul, verde). */
-function RoundedCell({ v }: { v: number | null }) {
-  const c = calInfo(v);
-  return <td className="final rounded" style={c ? { background: c.bg, color: c.color } : undefined} title={c?.label}>{fmt(v)}</td>;
+function RoundedCell({ v, bands }: { v: number | null; bands: ColorBand[] | null }) {
+  const c = bandFor(bands, v);
+  return <td className="final rounded" style={c?.bg ? { background: c.bg } : undefined} title={c?.label}>{fmt(v)}</td>;
 }

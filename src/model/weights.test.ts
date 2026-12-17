@@ -33,3 +33,33 @@ describe('porcentajes', () => {
     expect(termValue(getDoc(), t.id, s)).toBe(5);
   });
 });
+
+describe('añadir tema y colores', () => {
+  beforeEach(() => __reset());
+
+  it('«+ Tema» copia la estructura del último tema y reparte la nota final', async () => {
+    const { addNextTopic } = await import('./templates');
+    const g = createGroup('3.º A');
+    const nb = createNotebook(g, 'Matemáticas', 2);
+    const t = live(getDoc().terms).find((x) => x.notebookId === nb)!;
+    const top0 = childrenOf(getDoc(), t.id, null);
+    setWeights({ [top0[0].id]: 50, [top0[1].id]: 50 });
+    const r = addNextTopic(t.id, 'Matemáticas')!;
+    expect(r.name).toBe('Tema 3');
+    const top = childrenOf(getDoc(), t.id, null);
+    expect(top.map((n) => n.weight).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(top.map((n) => n.weight).sort()).toEqual([33, 33, 34]);
+    expect(childrenOf(getDoc(), t.id, r.id).map((n) => n.name)).toEqual(childrenOf(getDoc(), t.id, top0[1].id).map((n) => n.name));
+  });
+
+  it('tramos de color', async () => {
+    const { bandFor, normalizeBands, BAND_PRESETS } = await import('./colors');
+    const tres = BAND_PRESETS[2].bands;
+    expect(bandFor(tres, 4.99)?.label).toBe('Suspenso');
+    expect(bandFor(tres, 5)?.label).toBe('De 5 a 8');
+    expect(bandFor(tres, 7.99)?.label).toBe('De 5 a 8');
+    expect(bandFor(tres, 8)?.label).toBe('De 8 a 10');
+    expect(bandFor(tres, null)).toBeUndefined();
+    expect(normalizeBands([{ from: 5, bg: 'a' }, { from: 2, bg: 'b' }, { from: 5, bg: 'c' }]).map((b) => b.from)).toEqual([0, 5]);
+  });
+});

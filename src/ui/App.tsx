@@ -17,6 +17,12 @@ import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
 import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { WeightsEditor } from './Weights';
+import { addNextTopic, nextTopicNumber } from '../model/templates';
+
+function addTopic(termId: string, subject: string) {
+  const r = addNextTopic(termId, subject);
+  if (r) notify(`Añadido «${r.name}». Entra en la nota final a partes iguales: puedes cambiar los % en «Nota final ⚙». Se deshace con ↶.`);
+}
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
 import { StudentFileHost } from './StudentFile';
@@ -106,7 +112,9 @@ export function App() {
           <button className={termId === 'junta' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'junta' })}>Junta</button>
           <button className={termId === 'diario' ? 'tab on extra-tab' : 'tab extra-tab'} onClick={() => setView({ ...v, termId: 'diario' })}>Diario</button>
           <span className="spacer" />
-          {isTerm && <button className="primary" onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
+          {isTerm && <button className="primary" title="Añade el siguiente tema con las mismas categorías que el último y lo mete en la nota final"
+            onClick={() => addTopic(termId!, nb.subject)}>+ Tema {nextTopicNumber(doc, termId!)}</button>}
+          {isTerm && <button onClick={() => setDialog({ addTop: termId })}>+ Carpeta / columna</button>}
           {isTerm && <button onClick={() => setDialog({ templates: nb.id, termId: termId! })}>Plantillas</button>}
           {(isTerm || termId === 'final') && <button onClick={() => setDialog({ exportFor: nb.id, termId: termId! })}>Exportar</button>}
           <button title="Ajustes del cuaderno" onClick={() => setDialog({ nbSettings: nb.id })}>⚙ Ajustes</button>
@@ -224,6 +232,8 @@ export function App() {
       {editFinal && doc.terms[editFinal] && <Modal wide title={`Nota final · ${doc.terms[editFinal].name}`} onClose={() => setEditFinal(null)} actions={<button onClick={() => setEditFinal(null)}>Cerrar</button>}>
         <p>Elige qué carpetas cuentan para la nota final de {doc.terms[editFinal].name} y cuánto vale cada una.</p>
         <WeightsEditor key={live(doc.nodes).filter((n) => n.termId === editFinal && !n.parentId).length} doc={doc} termId={editFinal} parentId={null} />
+        <div className="row"><button className="primary" onClick={() => addTopic(editFinal, doc.notebooks[doc.terms[editFinal].notebookId]?.subject ?? '')}>+ Tema {nextTopicNumber(doc, editFinal)}</button>
+          <small className="hint">Con las mismas categorías que el último tema; entra a partes iguales y luego ajustas los %.</small></div>
         <details className="field"><summary>+ Añadir otra carpeta a la nota final</summary>
           <AddNodeForm doc={doc} termId={editFinal} parentId={null} defaultKind="folder" />
         </details>
