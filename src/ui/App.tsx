@@ -305,7 +305,7 @@ function AddTop({ termId, onClose }: { termId: string; onClose: () => void }) {
 function TodayCard({ doc, onOpen, onEvent }: { doc: Doc; onOpen: () => void; onEvent: (id: string) => void }) {
   const t = today();
   const periods = periodsOf(doc).filter((p) => !p.label);
-  const items = periods.map((p) => ({ p, nb: notebookAt(doc, t, p.id), s: sessionAt(doc, t, p.id) })).filter((x) => x.nb || x.s?.plan);
+  const items = periods.map((p) => ({ p, nb: notebookAt(doc, t, p.id), s: sessionAt(doc, t, p.id) })).filter((x) => x.nb || x.s?.title || x.s?.plan);
   const events = eventsBetween(doc, t, addDays(t, 7));
   if (!periods.length && !events.length) return null;
   const day = (d: string) => (d <= t ? 'Hoy' : d === addDays(t, 1) ? 'Mañana' : longDate(d));
@@ -316,7 +316,7 @@ function TodayCard({ doc, onOpen, onEvent }: { doc: Doc; onOpen: () => void; onE
         <ul className="today-list">
           {items.map(({ p, nb, s }) => (
             <li key={p.id} style={{ background: notebookColor(doc, nb) }}>
-              <b>{p.start}</b> {notebookLabel(doc, nb)}{s?.plan ? <> — {s.plan}</> : null}
+              <b>{p.start}</b> {notebookLabel(doc, nb)}{s?.title || s?.plan ? <> — {s.title ? <b>{s.title}</b> : s.plan}</> : null}
             </li>
           ))}
         </ul>

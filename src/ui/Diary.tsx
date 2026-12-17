@@ -19,7 +19,7 @@ export function Diary({ doc, nb, onOpenPlanner, onAttendance, onOpenNotebook }: 
   const [open, setOpen] = useState<{ date: string; periodId: string } | null>(null);
   const entries = diaryEntries(doc, nb.id, addDays(t, 7));
   const inTimetable = live(doc.slots).some((s) => s.notebookId === nb.id);
-  const shown = entries.filter((e) => !onlyFilled || e.session?.diary || e.session?.plan);
+  const shown = entries.filter((e) => !onlyFilled || e.session?.diary || e.session?.title || e.session?.plan);
   const att = (date: string) => {
     const a = live(doc.attendance).filter((x) => x.groupId === nb.groupId && x.date === date);
     const n = (st: string) => a.filter((x) => x.status === st).length;
@@ -56,10 +56,10 @@ export function Diary({ doc, nb, onOpenPlanner, onAttendance, onOpenNotebook }: 
                 {a && <small className="hint">{a}</small>}
                 <button onClick={() => setOpen({ date: e.date, periodId: e.periodId })}>Editar</button>
               </div>
-              {s?.plan && <p className="d-plan"><small>Planificado:</small> {s.plan}</p>}
+              {(s?.title || s?.plan) && <p className="d-plan"><small>Planificado:</small> {s.title && <b>{s.title}</b>}{s.title && s.plan ? ' · ' : ''}{s.plan}</p>}
               {s?.homework && <p className="d-hw"><small>Deberes:</small> {s.homework}</p>}
               {!!s?.links?.length && <p className="p-links">{s.links.map((l, i) => <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">🔗 {linkLabel(l)}</a>)}</p>}
-              {future && !s?.plan && !s?.homework && <p className="hint">Sin planificar</p>}
+              {future && !s?.title && !s?.plan && !s?.homework && <p className="hint">Sin planificar</p>}
               {(!future || s?.diary) && <textarea key={`${s?._ts ?? 0}`} rows={2} defaultValue={s?.diary ?? ''} aria-label="Qué se hizo"
                 placeholder="Qué se hizo, cómo fue, qué quedó pendiente…"
                 onBlur={(ev) => ev.target.value !== (s?.diary ?? '') && saveSession(e.date, e.periodId, { diary: ev.target.value }, 'Escribir en el diario')} />}

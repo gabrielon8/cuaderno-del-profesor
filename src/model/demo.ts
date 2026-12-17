@@ -129,11 +129,12 @@ function demoPlanner(mat: string, ing: string) {
     [1, 0, 'Problemas de multiplicar (pág. 54).'],
     [2, 0, 'Cálculo mental + juego de tablas por parejas.', undefined, undefined, [{ url: 'https://wordwall.net/', title: 'Juego de tablas (Wordwall)' }]],
     [3, 0, 'Repaso de la unidad 4.', 'Estudiar tablas 6 y 7'],
-    [4, 0, 'Control de tablas.'],
+    [4, 0, 'Tablas del 2 al 7: 20 operaciones, 15 minutos.'],
     [0, 1, 'Unit 3: colours and clothes. Song + flashcards.', undefined, 'Les encantó la canción.'],
     [2, 1, 'Speaking por parejas: What are you wearing?'],
   ];
+  const titles: Record<string, string> = { '-7|0': 'Repaso suma', '-6|0': 'Resta con llevadas', '0|0': 'Pág. 52-53', '1|0': 'Problemas pág. 54', '2|0': 'Wordwall tablas', '3|0': 'Repaso U4', '4|0': 'Control de tablas', '0|1': 'Colours song', '2|1': 'Speaking' };
   for (const [d, pi, plan, homework, diary, links] of plans) {
-    if (ps[pi]) saveSession(addDays(mon, d), ps[pi].id, { plan, homework, diary, links, done: d < 0 || undefined }, 'Planificación de ejemplo');
+    if (ps[pi]) saveSession(addDays(mon, d), ps[pi].id, { title: titles[`${d}|${pi}`], plan, homework, diary, links, done: d < 0 || undefined }, 'Planificación de ejemplo');
   }
 }

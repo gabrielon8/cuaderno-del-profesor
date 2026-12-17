@@ -193,7 +193,7 @@ export async function exportWeekPdf(doc: Doc, monday: string) {
       const slot = slotAt(doc, i + 1, p.id);
       const s = sessionAt(doc, d, p.id);
       const title = nbId ? notebookLabel(doc, nbId) : slot?.text ?? '';
-      return [title, s?.plan, s?.homework ? `Deberes: ${s.homework}` : '', ...(s?.links ?? []).map((l) => `· ${l.title || l.url}`)].filter(Boolean).join('\n');
+      return [title, s?.title ? `» ${s.title}` : '', s?.plan, s?.homework ? `Deberes: ${s.homework}` : '', ...(s?.links ?? []).map((l) => `· ${l.title || l.url}`)].filter(Boolean).join('\n');
     })];
   });
   autoTable(pdf, {
@@ -210,8 +210,8 @@ export async function exportDiaryPdf(doc: Doc, nb: Notebook, entries: DiaryEntry
   pdf.setFontSize(13);
   pdf.text(`${notebookLabel(doc, nb.id)} · Cuaderno de clase`, 12, 12);
   const body = [...entries].reverse()
-    .filter((e) => e.session && (e.session.plan || e.session.diary || e.session.homework))
-    .map((e) => [`${longDate(e.date)}\n${e.time}`, e.session?.plan ?? '', e.session?.diary ?? '', e.session?.homework ?? '']);
+    .filter((e) => e.session && (e.session.title || e.session.plan || e.session.diary || e.session.homework))
+    .map((e) => [`${longDate(e.date)}\n${e.time}`, [e.session?.title, e.session?.plan].filter(Boolean).join('\n'), e.session?.diary ?? '', e.session?.homework ?? '']);
   autoTable(pdf, {
     head: [['Sesión', 'Planificado', 'Qué se hizo', 'Deberes']], body, startY: 17,
     margin: { left: 8, right: 8 }, styles: { fontSize: 8, cellPadding: 1.5, valign: 'top' }, headStyles: HEAD,

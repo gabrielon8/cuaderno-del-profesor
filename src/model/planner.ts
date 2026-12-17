@@ -131,7 +131,7 @@ export function setSlot(day: number, periodId: string, value: { notebookId?: str
 
 // ---------- Sesiones ----------
 
-type SessionData = Partial<Pick<Session, 'plan' | 'diary' | 'homework' | 'links' | 'done' | 'notebookId'>>;
+type SessionData = Partial<Pick<Session, 'title' | 'plan' | 'diary' | 'homework' | 'links' | 'done' | 'notebookId'>>;
 
 const clean = (v: SessionData): SessionData =>
   Object.fromEntries(Object.entries(v).map(([k, x]) => [k, (typeof x === 'string' && !x.trim()) || (Array.isArray(x) && !x.length) ? undefined : x])) as SessionData;
@@ -172,22 +172,22 @@ export function shiftPlans(notebookId: string, date: string, periodId: string, d
   const occ = occurrences(doc, notebookId, date, addDays(schoolYear(date).end, 366))
     .filter((o) => o.date > date || (order.get(o.periodId) ?? 0) >= (order.get(periodId) ?? 0));
   if (!occ.length) return 0;
-  const cur = occ.map((o) => { const s = sessionAt(doc, o.date, o.periodId); return { plan: s?.plan, homework: s?.homework, links: s?.links }; });
-  const last = cur.reduce((i, c, k) => (c.plan || c.homework || c.links?.length ? k : i), -1);
+  const cur = occ.map((o) => { const s = sessionAt(doc, o.date, o.periodId); return { title: s?.title, plan: s?.plan, homework: s?.homework, links: s?.links }; });
+  const last = cur.reduce((i, c, k) => (c.title || c.plan || c.homework || c.links?.length ? k : i), -1);
   if (last < 0) return 0;
   const n = Math.min(occ.length, last + 2);
   const next = dir === 1
-    ? [{ plan: undefined, homework: undefined, links: undefined }, ...cur.slice(0, n - 1)]
-    : [...cur.slice(1, n), { plan: undefined, homework: undefined, links: undefined }];
+    ? [{ title: undefined, plan: undefined, homework: undefined, links: undefined }, ...cur.slice(0, n - 1)]
+    : [...cur.slice(1, n), { title: undefined, plan: undefined, homework: undefined, links: undefined }];
   let changed = 0;
   transact(dir === 1 ? 'Retrasar planificación' : 'Adelantar planificación', (tx) => {
     for (let k = 0; k < n; k++) {
       const a = cur[k], b = next[k];
-      if (a.plan === b.plan && a.homework === b.homework && a.links === b.links) continue;
+      if (a.title === b.title && a.plan === b.plan && a.homework === b.homework && a.links === b.links) continue;
       changed++;
       const id = sessionId(occ[k].date, occ[k].periodId);
-      if (tx.get('sessions', id)) tx.patch('sessions', id, { plan: b.plan, homework: b.homework, links: b.links });
-      else tx.put('sessions', { id, date: occ[k].date, periodId: occ[k].periodId, notebookId, plan: b.plan, homework: b.homework, links: b.links });
+      if (tx.get('sessions', id)) tx.patch('sessions', id, { title: b.title, plan: b.plan, homework: b.homework, links: b.links });
+      else tx.put('sessions', { id, date: occ[k].date, periodId: occ[k].periodId, notebookId, title: b.title, plan: b.plan, homework: b.homework, links: b.links });
     }
   });
   return changed;

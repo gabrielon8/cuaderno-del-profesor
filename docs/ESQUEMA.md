@@ -136,7 +136,7 @@ id = `${day}|${periodId}` (day 1 = lunes … 5 = viernes). `notebookId?` o `text
 
 ### `sessions`: planificador y cuaderno de clase
 id = `${date}|${periodId}`; las sesiones fuera del horario usan `periodId = "nb:<notebookId>"`.
-`date`, `periodId`, `notebookId?`, `plan?` (qué toca), `homework?`, `links?` (`[{ url, title? }]`, recursos de la sesión), `diary?` (qué se hizo), `done?`. Al retrasar o adelantar se mueven `plan`, `homework` y `links`.
+`date`, `periodId`, `notebookId?` (solo si ese día difiere del horario: el horario de `slots` se repite todas las semanas), `title?` (título corto: «Examen», «Pág. 52»), `plan?` (detalle opcional), `homework?`, `links?` (`[{ url, title? }]`, recursos de la sesión), `diary?` (qué se hizo), `done?`. Al retrasar o adelantar se mueven `title`, `plan`, `homework` y `links`.
 
 ### `days`: días no lectivos
 id = fecha `AAAA-MM-DD`. `note?` («Fiesta local»).

@@ -7,7 +7,7 @@ import {
 import { live } from './grading';
 import {
   diaryEntries, occurrences, periodsOf, saveSession, sessionAt, setSlot, shiftPlans, toggleDayOff, weekStart, weekday,
-  createDefaultPeriods, addDays, schoolYear,
+  createDefaultPeriods, addDays, schoolYear, notebookAt,
 } from './planner';
 import { mergeDocs } from './merge';
 import { __reset, getDoc, undo } from './store';
@@ -133,6 +133,17 @@ describe('planificador y cuaderno de clase', () => {
 
     undo(); undo();
     expect(sessionAt(getDoc(), '2026-12-14', p1.id)?.plan).toBe('Sumas');
+  });
+
+  it('el título de la sesión se mueve al retrasar y el horario se repite cada semana', () => {
+    const { mat, p1, p2 } = setup();
+    saveSession('2026-12-14', p1.id, { title: 'Examen' });
+    shiftPlans(mat, '2026-12-14', p1.id, 1);
+    expect(sessionAt(getDoc(), '2026-12-14', p1.id)?.title).toBeUndefined();
+    expect(sessionAt(getDoc(), '2026-12-16', p2.id)?.title).toBe('Examen');
+    // El horario del lunes vale para cualquier lunes del curso.
+    expect(notebookAt(getDoc(), '2027-03-01', p1.id)).toBe(mat);
+    expect(notebookAt(getDoc(), '2028-01-10', p1.id)).toBe(mat);
   });
 
   it('el cuaderno de clase lista las sesiones y se fusiona entre dispositivos', () => {

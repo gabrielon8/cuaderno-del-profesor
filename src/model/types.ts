@@ -246,7 +246,9 @@ export interface Session extends Meta {
   date: string; // AAAA-MM-DD
   periodId: string;
   notebookId?: string;
-  /** Lo que toca (planificación). */
+  /** Título corto de la sesión: «Examen», «Pág. 52», «Plickers»… */
+  title?: string;
+  /** Detalle de lo que toca (opcional). */
   plan?: string;
   /** Lo que se hizo (diario / cuaderno de clase). */
   diary?: string;
