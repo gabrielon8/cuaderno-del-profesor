@@ -103,3 +103,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 6. **Rúbricas** (criterios × niveles) creadas con ayuda de IA y vinculables a columnas.
 7. **Recursos:** archivos y enlaces, vinculables a sesiones.
 8. **Más adelante:** pantalla «Hoy» completa (Ayer · Hoy · Mañana, con color por grupo y botones a programación y cuaderno); asistencia, plano de clase, alumno aleatorio, LOMLOE y familias.
+
+## En pausa (17-12-2026)
+- **Correo de EducaMadrid → eventos y resumen diario.** Idea: leer los correos que llegan a la cuenta de EducaMadrid, crear en el calendario las reuniones que convoquen y mandar al final del día un resumen. Está en pausa porque EducaMadrid solo deja redirigir el correo a cuentas @madrid.org o @educa.madrid.org, no a Gmail. El maestro quiere retomarlo más adelante; antes hay que tener el visto bueno del centro (el correo lleva datos de alumnos y familias). Mientras tanto, alternativa propuesta y no hecha todavía: un botón «📋 Pegar convocatoria» que lee el texto pegado en el propio dispositivo y crea el evento.
+- **Google Drive y Calendar:** ya conectados con una Gmail dedicada (17-12-2026).
