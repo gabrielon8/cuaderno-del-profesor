@@ -105,7 +105,8 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 8. **Más adelante:** pantalla «Hoy» completa (Ayer · Hoy · Mañana, con color por grupo y botones a programación y cuaderno); asistencia, plano de clase, alumno aleatorio, LOMLOE y familias.
 
 ## Hecho fuera de la lista
-- **Lista de tareas siempre a la vista** (17-12-2026): contador en la barra de arriba (rojo si hay atrasadas), tablero de colores en Inicio, alta escribiendo como se habla y aviso opcional en el móvil vía Google Calendar.
+- **Lista de tareas siempre a la vista** (17-12-2026): contador en la barra de arriba (rojo si hay atrasadas), tablero de colores en Inicio, alta escribiendo como se habla y aviso opcional en el móvil vía Google Calendar. En el planificador, botón «✅ Tareas» junto a Horario.
+- **Google Tasks conectado** (17-12-2026): las tareas van a la lista «Cuaderno» (widget de Tasks en el móvil), en los dos sentidos. Google Keep no se puede con una Gmail normal (su API es solo para Workspace).
 
 ## En pausa (17-12-2026)
 - **Correo de EducaMadrid → eventos y resumen diario.** Idea: leer los correos que llegan a la cuenta de EducaMadrid, crear en el calendario las reuniones que convoquen y mandar al final del día un resumen. Está en pausa porque EducaMadrid solo deja redirigir el correo a cuentas @madrid.org o @educa.madrid.org, no a Gmail. El maestro quiere retomarlo más adelante; antes hay que tener el visto bueno del centro (el correo lleva datos de alumnos y familias). Mientras tanto, alternativa propuesta y no hecha todavía: un botón «📋 Pegar convocatoria» que lee el texto pegado en el propio dispositivo y crea el evento.
