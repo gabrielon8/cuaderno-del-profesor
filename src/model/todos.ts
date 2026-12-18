@@ -105,7 +105,7 @@ export const todoEventId = (todoId: string) => `ev_t_${todoId}`;
 const plus15 = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); const x = h * 60 + m + 15; return `${pad(Math.floor(x / 60) % 24)}:${pad(x % 60)}`; };
 
 /** Crea, cambia o quita el evento de aviso de una tarea, según cómo esté. */
-function syncPhoneEvent(tx: Tx, t: Todo) {
+export function syncPhoneEvent(tx: Tx, t: Todo) {
   const id = todoEventId(t.id);
   const want = t.phone && t.due && !t.done;
   if (!want) { if (tx.get('events', id)) tx.remove('events', id); return; }

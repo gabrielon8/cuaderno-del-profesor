@@ -94,6 +94,11 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
+- `castigo`: `{ "tipo": "castigo", "grupo": "3.º A", "alumnos": ["Pepe", "Rosa"], "que": "Sin recreo", "motivo": "Pelea", "fecha": "2027-10-07", "dias": 2 }`
+  (`dias` lectivos seguidos desde `fecha`, saltando el fin de semana; o `"fechas": [...]`). Cada día queda como tarea importante
+  (contador rojo, widget de Google Tasks y aviso a las 9:00 salvo `"aviso": false`), en el recreo del planificador, en la
+  asistencia y como 👎 en la ficha. «Pepe ya ha cumplido» → `{ "tipo": "castigo", "grupo": "3.º A", "alumnos": ["Pepe"], "fecha": "hoy", "cumplido": true }`.
+  «¿Quién está castigado hoy?» → mira `sanctions` (y si su tarea `td_cs_<id>` está `done`).
 - `vacaciones`: día o periodo no lectivo: `{ "tipo": "vacaciones", "nombre": "Navidad", "desde": "2027-12-23", "hasta": "2028-01-07" }`.
 
 ## Qué se puede pedir desde el chat (y qué no)
@@ -108,6 +113,7 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 | Tutorías, actas, llamadas (historial con familias) | ✅ `evento` (clase `tutoria` con alumno) y `tutoria` |
 | Calendario | ✅ `evento` (también directamente en Google Calendar con el conector) |
 | Tareas | ✅ `tarea` |
+| Castigos (sin recreo…) y marcar cumplidos | ✅ `castigo` |
 | Planificador (título, detalle, deberes, diario) y vacaciones | ✅ `sesion`, `vacaciones` |
 | Listas de control (autorizaciones Entregada / Devuelta…) | ✅ `casilla` |
 | Rúbricas (biblioteca) | ✅ `rubrica` (para evaluar con una rúbrica, da la nota con `notas`) |

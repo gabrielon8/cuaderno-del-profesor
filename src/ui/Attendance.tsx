@@ -1,3 +1,5 @@
+import { SanctionsLine } from './Sanctions';
+import { isDone, sanctionsOn } from '../model/sanctions';
 import { useState } from 'react';
 import { allPresent, setAttendance } from '../model/actions';
 import { live } from '../model/grading';
@@ -24,6 +26,7 @@ export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: s
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         <button onClick={() => allPresent(groupId, date)}>Todos presentes</button>
       </div>
+      <SanctionsLine doc={doc} date={date} groupId={groupId} />
       <table className="list attendance">
         <thead><tr><th>Alumno</th><th>Hoy</th><th title="Faltas en el curso">F</th><th title="Justificadas">FJ</th><th title="Retrasos">R</th></tr></thead>
         <tbody>
@@ -32,7 +35,7 @@ export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: s
             const st = cur && !cur._del ? cur.status : null;
             return (
               <tr key={s.id}>
-                <td>{fullName(s)}</td>
+                <td>{fullName(s)}{sanctionsOn(doc, date, groupId).some((x) => x.studentId === s.id && !isDone(doc, x)) && <span className="tag red" title="Castigado hoy"> ⛔</span>}</td>
                 <td className="att-btns">
                   {STATUSES.map(({ s: code, label }) => (
                     <button key={code} title={label} className={`att att-${code}${st === code ? ' on' : ''}`}

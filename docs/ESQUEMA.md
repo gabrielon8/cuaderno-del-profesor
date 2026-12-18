@@ -297,3 +297,6 @@ La app rechaza archivos con un `schema` que no conoce, sin tocar los datos que y
 ## checklists y checks (listas de control)
 `checklists`: `{ id, groupId, name, order, items: [{ id, name, date?, subs? }], states: [{ key, symbol, label, color, done? }] }`. Las casillas (`items`) se añaden, renombran, mueven o quitan durante el curso. Con `subs` (p. ej. `["Entregada","Devuelta"]`) una casilla tiene un paso por columna.
 `checks`: `{ id: "<columna>|<alumno>", listId, itemId, studentId, value, note? }`. `itemId` es el id de la casilla o, con pasos, `"<casilla>~<n.º de paso>"`. `value` es la `key` de un estado (o null).
+
+## sanctions (castigos)
+`{ id, studentId, groupId, date, what, reason?, seriesId, notebookId? }`: un registro por alumno y día. Su tarea es `todos["td_cs_<id>"]` (importante, con fecha); el castigo está **cumplido** si esa tarea está `done`. La anotación 👎 de la ficha es `annotations["a_cs_<seriesId>_<studentId>"]`.

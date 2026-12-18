@@ -1,3 +1,4 @@
+import { SanctionsLine } from './Sanctions';
 import { ResourcePicker, SessionLinkA } from './Resources';
 import { sessionLinkFor } from '../model/resources';
 import { useState } from 'react';
@@ -372,7 +373,7 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
             : <div><button onClick={() => ask(`¿Volver a hacer lectivo el ${longDate(date)}?`).then((ok) => ok && toggleDayOff(date))}>Volver a hacerlo lectivo</button></div>}
         </div>
       ) : periods.map((p) => {
-        if (p.label) return <div key={p.id} className="dv-break">{p.start}–{p.end} · {p.label}</div>;
+        if (p.label) return <div key={p.id} className="dv-break">{p.start}–{p.end} · {p.label}{/recreo/i.test(p.label) && <SanctionsLine doc={doc} date={date} compact />}</div>;
         const nbId = notebookAt(doc, date, p.id);
         const slot = slotAt(doc, wd, p.id);
         const s = sessionAt(doc, date, p.id);

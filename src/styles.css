@@ -578,3 +578,14 @@ ul.plain li { margin: 4px 0; }
 .prep section.private { border-left-color: #8e24aa; background: #f8f0fb; }
 .prep h4 { margin: 4px 0; }
 .prep ul { margin: 2px 0 6px 18px; padding: 0; }
+
+/* Castigos */
+.todo-chip.red { background: #c62828; color: #fff; }
+.tag.red { background: #ffebee; color: #c62828; }
+.sanctions h4.warn, .modal h4.warn { color: #c62828; }
+li.sanction { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--line); border-left: 4px solid #c62828; border-radius: 8px; margin: 6px 0; }
+li.sanction.done { border-left-color: #4caf50; opacity: .65; }
+li.sanction.done b { text-decoration: line-through; }
+.sanction-line { background: #ffebee; border-radius: 8px; padding: 6px 10px; margin: 6px 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-weight: 600; color: #c62828; }
+.sanction-line.compact { display: inline-flex; margin: 0 0 0 8px; padding: 2px 8px; }
+.pick-students .chip { font-size: 13px; }

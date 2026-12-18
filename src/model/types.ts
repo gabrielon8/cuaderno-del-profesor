@@ -431,6 +431,22 @@ export interface CheckMark extends Meta {
   note?: string;
 }
 
+/**
+ * Castigo o consecuencia de un día (sin recreo, medio recreo…). Uno por alumno y día; los de varios días
+ * comparten seriesId. Se apunta también como tarea importante de ese día (id `td_cs_<id>`): así sale en el
+ * contador, en Google Tasks y en el móvil, y «cumplido» es esa tarea marcada como hecha.
+ */
+export interface Sanction extends Meta {
+  id: string;
+  studentId: string;
+  groupId: string;
+  date: string;   // AAAA-MM-DD
+  what: string;   // «Sin recreo», «Medio recreo»…
+  reason?: string;
+  seriesId: string;
+  notebookId?: string;
+}
+
 export interface Collections {
   groups: Record<string, Group>;
   students: Record<string, Student>;
@@ -457,12 +473,13 @@ export interface Collections {
   resources: Record<string, Resource>;
   checklists: Record<string, Checklist>;
   checks: Record<string, CheckMark>;
+  sanctions: Record<string, Sanction>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions',
 ];
 
 export interface Doc extends Collections {
@@ -473,7 +490,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {},
   };
 }
 

@@ -6,6 +6,7 @@
 // Formato:
 // { "cuaderno-acciones": 1, "acciones": [ { "tipo": "asistencia", ... }, ... ] }
 import { addTodo } from './todos';
+import { addSanction, nextSchoolDays, sanctionsOn, setSanctionDone } from './sanctions';
 import { NP, childrenOf, colMax, parseGradeInput } from './grading';
 import { addNode, fitSiblingsTo100, setGrade, suggestedPercent } from './actions';
 import { periodsOf as termPeriods, setGroupObs, setJuntaObs } from './junta';
@@ -34,6 +35,7 @@ export type Accion =
   | AccionNotas
   | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
+  | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
@@ -431,6 +433,26 @@ function one(a: Accion, out: Informe, key: string) {
         ...(a.hecha !== undefined ? { done: a.hecha } : {}),
       }, 'Sesión (Claude)');
       out.hecho.push(`Planificador: ${nb.subject} ${d.split('-').reverse().join('/')} ${p.start}${a.titulo ? ` «${a.titulo}»` : ''}.`);
+      return;
+    }
+    case 'castigo': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const ids: string[] = [];
+      for (const n of a.alumnos ?? []) { const s = findStudent(gs.list, n); if (s) ids.push(s.id); else out.problemas.push(`Castigo: no sé quién es «${n}» en ${gs.g.name}.`); }
+      if (!ids.length) return;
+      const names = ids.map((id) => doc.students[id].firstName).join(', ');
+      if (a.cumplido) {
+        // «Pepe ya ha cumplido»: marca como cumplidos los castigos de ese día (o de hoy).
+        const d = fecha(a.fecha);
+        const hits = sanctionsOn(getDoc(), d, gs.g.id).filter((x) => ids.includes(x.studentId));
+        hits.forEach((x) => setSanctionDone(x.id, true, today()));
+        if (hits.length) out.hecho.push(`Castigo cumplido: ${names} (${d.split('-').reverse().join('/')}).`);
+        else out.problemas.push(`No hay castigos de ${names} el ${d.split('-').reverse().join('/')}.`);
+        return;
+      }
+      const dates = a.fechas?.length ? a.fechas.map((f) => fecha(f)) : nextSchoolDays(fecha(a.fecha), Math.max(1, a.dias ?? 1));
+      addSanction({ studentIds: ids, dates, what: a.que || 'Sin recreo', reason: a.motivo, phone: a.aviso !== false, seriesId: `sr_c_${key}` });
+      out.hecho.push(`⛔ ${a.que || 'Sin recreo'}: ${names} (${dates.map((d) => d.split('-').reverse().slice(0, 2).join('/')).join(', ')}).`);
       return;
     }
     case 'vacaciones': {

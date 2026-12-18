@@ -22,6 +22,7 @@ import { NotesView } from './Notes';
 import { ResourcesView } from './Resources';
 import { ChecklistsView } from './Checklists';
 import { FamiliesView } from './Families';
+import { SanctionChip, SanctionsView } from './Sanctions';
 import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { WeightsEditor } from './Weights';
 import { addNextTopic, nextTopicNumber } from '../model/templates';
@@ -57,7 +58,7 @@ type View =
   | { k: 'notes' }
   | { k: 'resources' }
   | { k: 'curriculum' }
-  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano' | 'listas' | 'familias'; date?: string }
+  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano' | 'listas' | 'familias' | 'castigos'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
 
 const loadView = (): View => {
@@ -152,13 +153,14 @@ export function App() {
           <button className={v.tab === 'attendance' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'attendance' })}>Asistencia</button>
           <button className={v.tab === 'plano' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'plano' })}>Plano y azar</button>
           <button className={v.tab === 'listas' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'listas' })}>☑ Listas</button>
+          <button className={v.tab === 'castigos' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'castigos' })}>⛔ Castigos</button>
           <button className={v.tab === 'familias' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'familias' })}>👪 Familias</button>
           <button className={v.tab === 'junta' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'junta' })}>Hoja de junta</button>
           <span className="spacer" />
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
           <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
-        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
+        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'castigos' ? <SanctionsView doc={doc} groupId={g.id} /> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
       </>
     );
   } else if (v.k === 'planner') {
@@ -220,6 +222,7 @@ export function App() {
         <button className="icon" aria-label="Menú" onClick={() => setMenu(!menu)}>☰</button>
         <h1>{v.k === 'notebook' && doc.notebooks[v.notebookId] && <span className="dot big hdr" style={{ background: notebookColor(doc, v.notebookId) }} />}{title}</h1>
         <span className="spacer" />
+        <SanctionChip doc={doc} />
         <TodoChip doc={doc} onOpen={() => setView({ k: 'todos' })} />
         <SyncBadge onOpen={() => setView({ k: 'backups' })} />
         <button className="icon" disabled={!canUndo} title={`Deshacer ${undoLabel}`} onClick={undo}>↶</button>
