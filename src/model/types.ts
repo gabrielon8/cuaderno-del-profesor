@@ -479,12 +479,13 @@ export interface Collections {
   checks: Record<string, CheckMark>;
   sanctions: Record<string, Sanction>;
   watchRules: Record<string, WatchRule>;
+  settings: Record<string, Setting>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings',
 ];
 
 export interface Doc extends Collections {
@@ -495,7 +496,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {},
   };
 }
 
@@ -554,4 +555,10 @@ export interface WatchRule extends Meta {
   /** Avisar también en el móvil (Google Calendar) a las 9:00. */
   phone?: boolean;
   off?: boolean;
+}
+
+/** Ajustes del maestro que viajan con el cuaderno (p. ej. `avisos`: horas del recordatorio de tareas). */
+export interface Setting extends Meta {
+  id: string;
+  times?: string[];
 }

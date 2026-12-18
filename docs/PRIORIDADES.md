@@ -132,3 +132,10 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **APK para Android** (18-12-2026): en pausa; el maestro prueba antes «Instalar aplicación» desde Chrome. Plan si se retoma: Trusted Web Activity construida por GitHub Actions, firmada con clave guardada como secreto del repositorio; se actualiza sola con cada publicación.
 - **Correo de EducaMadrid → eventos y resumen diario.** Idea: leer los correos que llegan a la cuenta de EducaMadrid, crear en el calendario las reuniones que convoquen y mandar al final del día un resumen. Está en pausa porque EducaMadrid solo deja redirigir el correo a cuentas @madrid.org o @educa.madrid.org, no a Gmail. El maestro quiere retomarlo más adelante; antes hay que tener el visto bueno del centro (el correo lleva datos de alumnos y familias). Mientras tanto, alternativa propuesta y no hecha todavía: un botón «📋 Pegar convocatoria» que lee el texto pegado en el propio dispositivo y crea el evento.
 - **Google Drive y Calendar:** ya conectados con una Gmail dedicada (17-12-2026).
+
+## Avisos y versión gratis (18-12-2026)
+- El maestro acabará usando la **versión gratis de Claude**: todo lo importante debe funcionar sin Claude
+  (reglas de vigilancia, castigos, tareas y avisos van dentro de la app).
+- **Avisos de tareas a horas fijas** (Tareas › «🔔 Avisos en el móvil»): eventos de Google Calendar con aviso,
+  rehechos por la app; funcionan con la app cerrada y en el APK. Más adelante: avisos nativos en un APK con Capacitor.
+- APK actual: Trusted Web Activity construida en el repo privado `gabrielon8/cuaderno-apk` (Actions › Crear APK).

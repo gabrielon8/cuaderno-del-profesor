@@ -604,3 +604,6 @@ button.link.strong { font-weight: 600; }
 .small-note { font-size: 12px; margin: 6px 0 0; }
 .alert-detail { font-size: 13px; color: #555; margin: 2px 0 0 4px; }
 .alert-chip.k-regla { background: #b91c1c; color: #fff; font-weight: 600; }
+.digest-set { margin: 6px 0 10px; }
+.digest-box { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 6px; max-width: 560px; }
+.digest-box .row { display: flex; gap: 8px; margin-top: 8px; }

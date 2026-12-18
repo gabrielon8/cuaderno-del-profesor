@@ -2,6 +2,7 @@ import { applyWatchRules } from '../model/watch';
 import { AlertsCard, WatchRules } from './Alerts';
 import { alertsOverview } from '../model/alerts';
 import { useEffect, useRef, useState } from 'react';
+import { syncDigest } from '../model/digest';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
 import { applyTemplate, builtinTopic, copyNotebookStructure, templatesFor } from '../model/templates';
 import { TemplatesModal, WeightWarnings } from './Templates';
@@ -79,6 +80,11 @@ export function App() {
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   // Reglas de vigilancia: si alguna salta, crea su tarea (una vez).
   useEffect(() => { const t = setTimeout(() => applyWatchRules(today()), 300); return () => clearTimeout(t); }, [doc]);
+  // Avisos de tareas a horas fijas (eventos de Google Calendar con aviso).
+  useEffect(() => {
+    const run = () => { const n = new Date(); syncDigest(today(), `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`); };
+    const t = setTimeout(run, 800); return () => clearTimeout(t);
+  }, [doc]);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   // Órdenes de Claude aplicadas al sincronizar: se enseña qué ha hecho.

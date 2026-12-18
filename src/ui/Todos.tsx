@@ -2,6 +2,7 @@
 // (rojo si hay atrasadas), tablero de colores al abrir la app y alta rápida escribiendo
 // como se habla («fotocopias mañana a las 8 !»).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { digestTimes, parseTimes, setDigestTimes } from '../model/digest';
 import { live } from '../model/grading';
 import { addDays } from '../model/planner';
 import type { Doc, Todo } from '../model/types';
@@ -111,6 +112,7 @@ export function TodoBoard({ doc, compact, onOpenAll }: { doc: Doc; compact?: boo
     <section className={`todo-board${compact ? ' compact' : ''}`}>
       {compact && <h2 className="todo-h">✅ Tareas {onOpenAll && <button className="small" onClick={onOpenAll}>Ver todas{hidden ? ` (+${hidden})` : ''}</button>}</h2>}
       <QuickAdd autoFocus={!compact} />
+      {!compact && <DigestSettings doc={doc} />}
       {empty && <p className="muted">No tienes tareas pendientes. 🎉</p>}
       <div className="todo-cols">
         {shown.map((b) => {
@@ -191,5 +193,30 @@ function TodoEditor({ doc, todo, onClose }: { doc: Doc; todo: Todo; onClose: () 
         </select>
       </label>
     </Modal>
+  );
+}
+
+/** Recordatorio de pendientes a horas fijas, con avisos de Google Calendar (funciona con la app cerrada). */
+function DigestSettings({ doc }: { doc: Doc }) {
+  const cur = digestTimes(doc);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(cur.join(', ') || '8:15, 11:45, 14:00');
+  const save = (times: string[]) => { setDigestTimes(times); setText(times.join(', ') || text); setOpen(false); };
+  return (
+    <div className="digest-set">
+      <button className="small" onClick={() => setOpen(!open)}>
+        🔔 Avisos en el móvil: {cur.length ? cur.join(' · ') : 'desactivados'}
+      </button>
+      {open && <div className="digest-box">
+        <p className="muted">De lunes a viernes lectivos, a estas horas te llega un aviso con tus tareas pendientes
+          (las de hoy y las atrasadas). Solo avisa si hay alguna. Va por <b>Google Calendar</b>: tenlo conectado en
+          «💾 Copias y datos» y el móvil avisa aunque la app esté cerrada.</p>
+        <label>Horas <input value={text} onChange={(e) => setText(e.target.value)} placeholder="8:15, 11:45, 14:00" /></label>
+        <div className="row">
+          <button className="primary" onClick={() => save(parseTimes(text))} disabled={!parseTimes(text).length}>Guardar</button>
+          {!!cur.length && <button onClick={() => save([])}>Desactivar</button>}
+        </div>
+      </div>}
+    </div>
   );
 }
