@@ -1,3 +1,4 @@
+import { describeRule, removeWatchRule, saveWatchRule } from './watch';
 // Órdenes de Claude: lo que el maestro le pide en el chat («hoy no han venido Nerea, Javi y
 // Pepe») llega como un archivo .json en la carpeta «Cuaderno del profesor – Claude» de su
 // Drive y la app lo aplica al sincronizar. Las órdenes usan nombres (de grupo y de alumno),
@@ -19,7 +20,7 @@ import { applyFamily, parseBirth, parseFamilyTable } from './family';
 import { live } from './grading';
 import { matchStudent } from './pasteGrades';
 import { getDoc, transact, uid } from './store';
-import type { AttendanceStatus, Doc, EventKind, Group, Student } from './types';
+import type { AttendanceStatus, Doc, EventKind, Group, Student, WatchRule } from './types';
 
 export type Accion =
   | { tipo: 'asistencia'; grupo: string; fecha: string; faltan?: string[]; justificadas?: string[]; retrasos?: string[]; restoPresentes?: boolean }
@@ -37,6 +38,7 @@ export type Accion =
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
+  | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
 /**
@@ -453,6 +455,33 @@ function one(a: Accion, out: Informe, key: string) {
       const dates = a.fechas?.length ? a.fechas.map((f) => fecha(f)) : nextSchoolDays(fecha(a.fecha), Math.max(1, a.dias ?? 1));
       addSanction({ studentIds: ids, dates, what: a.que || 'Sin recreo', reason: a.motivo, phone: a.aviso !== false, seriesId: `sr_c_${key}` });
       out.hecho.push(`⛔ ${a.que || 'Sin recreo'}: ${names} (${dates.map((d) => d.split('-').reverse().slice(0, 2).join('/')).join(', ')}).`);
+      return;
+    }
+    case 'vigilancia': {
+      // Regla de vigilancia: «más de 5 faltas injustificadas en un mes → avisar y tarea Llamar a la familia».
+      let groupId: string | undefined; let studentId: string | undefined;
+      if (a.grupo) {
+        const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+        groupId = gs.g.id;
+        if (a.alumno) { const st = findStudent(gs.list, a.alumno); if (!st) { out.problemas.push(`Vigilancia: no sé quién es «${a.alumno}» en ${gs.g.name}.`); return; } studentId = st.id; }
+      } else if (a.alumno) { out.problemas.push(`Vigilancia de «${a.alumno}»: dime también el grupo.`); return; }
+      const existing = live(doc.watchRules ?? {}).find((x) => norm(x.name) === norm(a.nombre) && x.groupId === groupId && x.studentId === studentId);
+      if (a.quitar) {
+        if (existing) { removeWatchRule(existing.id); out.hecho.push(`Regla quitada: ${a.nombre}.`); } else out.problemas.push(`No encuentro la regla «${a.nombre}».`);
+        return;
+      }
+      const w = norm(a.que);
+      const what: WatchRule['what'] = w.includes('negativ') ? 'negativos' : w.includes('retras') ? 'retrasos'
+        : w.includes('injustif') ? 'injustificadas' : w.includes('justif') ? 'justificadas' : 'faltas';
+      const period: WatchRule['period'] = typeof a.periodo === 'number' ? 'dias' : a.periodo;
+      const id = existing?.id ?? `wr_c_${key}`;
+      saveWatchRule({
+        id, name: a.nombre.trim(), groupId, studentId, what, count: Math.max(1, Math.round(a.cuantas)), period,
+        ...(typeof a.periodo === 'number' ? { days: a.periodo } : {}),
+        task: a.tarea?.trim() || undefined, important: a.importante !== false, phone: !!a.aviso, off: a.activa === false,
+      });
+      const r = getDoc().watchRules[id];
+      out.hecho.push(`🚨 Regla «${r.name}» (${studentId ? doc.students[studentId].firstName : groupId ? doc.groups[groupId].name : 'todos los grupos'}): ${describeRule(r)}.`);
       return;
     }
     case 'vacaciones': {

@@ -1,3 +1,4 @@
+import { todayISO } from './familyLog';
 import { familyHistory } from './familyLog';
 import { live, termValue } from './grading';
 import { listsOf, columnsOf, itemSummary } from './checklists';
@@ -35,7 +36,7 @@ export function howItGoes(v: number | null): string | null {
   return 'le está costando';
 }
 
-export function prepareTutoria(doc: Doc, studentId: string, today = new Date().toISOString().slice(0, 10)): TutoriaPrep {
+export function prepareTutoria(doc: Doc, studentId: string, today = todayISO()): TutoriaPrep {
   const s = doc.students[studentId];
   const f = studentFile(doc, studentId);
   const since = (() => { const d = new Date(today); d.setMonth(d.getMonth() - 4); return d.toISOString().slice(0, 10); })();

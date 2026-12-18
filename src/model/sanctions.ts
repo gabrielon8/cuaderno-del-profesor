@@ -1,4 +1,5 @@
 import { live } from './grading';
+import { addDays, isDayOff, weekday } from './planner';
 import { syncPhoneEvent } from './todos';
 import { getDoc, transact, uid } from './store';
 import type { Doc, Sanction, Todo } from './types';
@@ -79,14 +80,13 @@ export const sanctionsOn = (doc: Doc, date: string, groupId?: string) =>
 export const sanctionsPending = (doc: Doc, today: string, groupId?: string) =>
   live(doc.sanctions ?? {}).filter((s) => s.date < today && !isDone(doc, s) && (!groupId || s.groupId === groupId)).sort((a, b) => a.date.localeCompare(b.date));
 
-/** Siguiente día lectivo simple (salta sábado y domingo). */
-export function nextSchoolDays(from: string, n: number): string[] {
+/** Siguientes días lectivos desde `from` (incluido): salta fines de semana, vacaciones y festivos. */
+export function nextSchoolDays(from: string, n: number, doc: Doc = getDoc()): string[] {
   const out: string[] = [];
-  const d = new Date(`${from}T12:00:00`);
-  while (out.length < n) {
-    const wd = d.getDay();
-    if (wd !== 0 && wd !== 6) out.push(d.toISOString().slice(0, 10));
-    d.setDate(d.getDate() + 1);
+  let d = from;
+  for (let guard = 0; out.length < n && guard < 400; guard++) {
+    if (weekday(d) <= 5 && !isDayOff(doc, d)) out.push(d);
+    d = addDays(d, 1);
   }
   return out;
 }

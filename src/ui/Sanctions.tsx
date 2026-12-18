@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { live } from '../model/grading';
+import { addDays } from '../model/planner';
 import {
   SANCTION_PRESETS, addSanction, isDone, nextSchoolDays, removeSanction, sanctionsOn, sanctionsPending, setSanctionDone,
 } from '../model/sanctions';
@@ -89,7 +90,7 @@ function NewSanction({ students, onClose }: { groupId: string; students: Doc['st
       </div>
       <div className="row wrap">
         <button className="small" onClick={() => { setStart(t); setDays(1); }}>Hoy</button>
-        <button className="small" onClick={() => { const d = new Date(`${t}T12:00:00`); d.setDate(d.getDate() + 1); setStart(nextSchoolDays(d.toISOString().slice(0, 10), 1)[0]); setDays(1); }}>Mañana</button>
+        <button className="small" onClick={() => { setStart(nextSchoolDays(addDays(t, 1), 1)[0]); setDays(1); }}>Mañana</button>
       </div>
       <p className="hint">Días: {dates.map((d) => weekday(d)).join(' · ')}</p>
       <label className="check"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} /> Aviso en el móvil a las 9:00 (Google Calendar)</label>

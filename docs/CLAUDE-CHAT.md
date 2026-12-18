@@ -94,6 +94,14 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
+- `vigilancia`: regla que el maestro manda vigilar. La app la comprueba sola y, al saltar, el alumno sale en rojo en
+  «🔔 A vigilar» y se crea **una sola vez** la tarea (importante; con `"aviso": true`, también aviso a las 9:00 en el móvil).
+  `{ "tipo": "vigilancia", "nombre": "Absentismo", "que": "faltas injustificadas", "cuantas": 5, "periodo": "mes", "tarea": "Llamar a la familia" }`
+  (sin `grupo`: todos los grupos). Solo un alumno: `"grupo": "3.º A", "alumno": "Pepe", "cuantas": 3, "periodo": "seguidas"`.
+  `que`: faltas (F y FJ) · faltas injustificadas · faltas justificadas · retrasos · negativos. `periodo`: `"mes"` (mes natural),
+  `"seguidas"` (días seguidos en que se pasó lista) o un número de días (`30` = últimos 30 días). `cuantas` es «a partir de»:
+  si dice «más de 5», confirma si quiere 5 o 6. Misma `nombre` + grupo + alumno = se edita esa regla; `"quitar": true` la borra;
+  `"activa": false` la pausa. Las reglas están en `watchRules`.
 - `castigo`: `{ "tipo": "castigo", "grupo": "3.º A", "alumnos": ["Pepe", "Rosa"], "que": "Sin recreo", "motivo": "Pelea", "fecha": "2027-10-07", "dias": 2 }`
   (`dias` lectivos seguidos desde `fecha`, saltando el fin de semana; o `"fechas": [...]`). Cada día queda como tarea importante
   (contador rojo, widget de Google Tasks y aviso a las 9:00 salvo `"aviso": false`), en el recreo del planificador, en la
@@ -113,6 +121,7 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 | Tutorías, actas, llamadas (historial con familias) | ✅ `evento` (clase `tutoria` con alumno) y `tutoria` |
 | Calendario | ✅ `evento` (también directamente en Google Calendar con el conector) |
 | Tareas | ✅ `tarea` |
+| Reglas de vigilancia (absentismo, faltas seguidas, retrasos, negativos → aviso + tarea) | ✅ `vigilancia` |
 | Castigos (sin recreo…) y marcar cumplidos | ✅ `castigo` |
 | Planificador (título, detalle, deberes, diario) y vacaciones | ✅ `sesion`, `vacaciones` |
 | Listas de control (autorizaciones Entregada / Devuelta…) | ✅ `casilla` |
@@ -128,6 +137,16 @@ app lo aplique y sincronice; si respondes justo después, cuéntalo tú a partir
 alumnos del grupo menos los que faltan).
 
 El código está en `src/model/claudeActions.ts` y se aplica desde `src/sync/sync.ts`.
+
+## «¿A quién tengo que vigilar?»
+
+La app calcula sola los avisos de **alumnos a vigilar** (`src/model/alerts.ts`, sin guardarlos): faltas (F y FJ),
+retrasos y negativos 👎 en los últimos `dias`; `suspensos` notas seguidas por debajo de 5 en una asignatura (NP cuenta);
+castigos sin cumplir; y listas de control con fecha en los próximos `entregas` días a las que le falta un paso.
+Umbrales por grupo en `groups[id].alertRules` (por defecto 30 días, 3 faltas, 3 retrasos, 3 negativos, 2 suspensos, 7 días).
+Los que el maestro marcó como vistos están en `students[id].alertsSeen` (claves; no repetirlos).
+Si lo pregunta en el chat, aplica esas mismas reglas al `cuaderno.json` y contesta con una lista corta por alumno,
+y sugiere tutoría a quien tenga 2 o más avisos y ningún contacto con la familia en 2 meses.
 
 ## Preparar una tutoría (informe para hablar con la familia)
 

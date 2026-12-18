@@ -111,13 +111,16 @@ export class Tx {
 }
 
 /** Agrupa cambios en un solo paso de deshacer. */
-export function transact(label: string, fn: (tx: Tx) => void) {
+/** `auto`: cambio hecho solo por la app (p. ej. una tarea de una regla de vigilancia): no entra en deshacer. */
+export function transact(label: string, fn: (tx: Tx) => void, opts?: { auto?: boolean }) {
   const tx = new Tx();
   fn(tx);
   if (!tx.changes.length) return;
-  undoStack.push({ label, changes: tx.changes });
-  if (undoStack.length > MAX_UNDO) undoStack.shift();
-  redoStack = [];
+  if (!opts?.auto) {
+    undoStack.push({ label, changes: tx.changes });
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    redoStack = [];
+  }
   emit();
   localChanged();
 }
@@ -213,7 +216,8 @@ export function exportDoc(): Doc {
 
 /** Copias locales en IndexedDB: una por día, se guardan las 30 últimas. */
 export async function localBackup() {
-  const day = new Date().toISOString().slice(0, 10);
+  const n = new Date();
+  const day = new Date(n.getTime() - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const list: { day: string; doc: Doc }[] = (await get(BACKUPS_KEY)) ?? [];
   const rest = list.filter((b) => b.day !== day);
   rest.push({ day, doc: exportDoc() });

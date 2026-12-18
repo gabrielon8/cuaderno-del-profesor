@@ -44,3 +44,11 @@ describe('castigos', () => {
     expect(sanctionsOn(getDoc(), '2027-10-07').filter((s) => isDone(getDoc(), s)).map((s) => getDoc().students[s.studentId].firstName)).toEqual(['Pepe']);
   });
 });
+
+describe('castigos y vacaciones', () => {
+  it('salta los días de vacaciones', async () => {
+    const { saveHoliday } = await import('./planner');
+    saveHoliday({ name: 'Navidad', from: '2027-12-23', to: '2028-01-07' });
+    expect(nextSchoolDays('2027-12-22', 2)).toEqual(['2027-12-22', '2028-01-10']);
+  });
+});

@@ -2,7 +2,7 @@ import { addItem, createChecklist, setMark } from './checklists';
 import { addAnnotation } from './student';
 import { fillSeats, saveSeating } from './seating';
 import type { Seating } from './types';
-import { addNode, addStudents, createGroup, createNotebook, newRubricTemplate, saveRubric, setComment, setGrade, setRubricGrade, updateNode } from './actions';
+import { addNode, addStudents, createGroup, createNotebook, newRubricTemplate, saveRubric, setAttendance, setComment, setGrade, setRubricGrade, updateNode } from './actions';
 import { childrenOf, live } from './grading';
 import { getDoc, transact, uid } from './store';
 import { addDays, createDefaultPeriods, saveHoliday, periodsOf, saveSession, setSlot, weekStart } from './planner';
@@ -105,6 +105,11 @@ export function loadDemo() {
     [7, -20, 'nota', 'Va al refuerzo de compensatoria martes y jueves.'],
   ];
   for (const [i, d, kind, text, nb] of notes) addAnnotation({ studentId: students[i].id, date: day(d), kind, text, notebookId: nb });
+  // Para que se vean los avisos de «alumnos a vigilar».
+  addAnnotation({ studentId: students[3].id, date: day(-6), kind: 'negativo', text: 'Interrumpe la explicación.', notebookId: mat });
+  addAnnotation({ studentId: students[3].id, date: day(-11), kind: 'negativo', text: 'Discute en la fila.' });
+  for (const d of [-2, -6, -10]) setAttendance(g, day(d), students[1].id, d === -6 ? 'FJ' : 'F');
+  for (const d of [-1, -4, -8]) setAttendance(g, day(d), students[9].id, 'R');
   // Plano: 3 filas de parejas (pasillos en las columnas 3 y 6).
   const base: Seating = { rows: 3, cols: 8, seats: {}, gaps: ['0,2', '1,2', '2,2', '0,5', '1,5', '2,5'] };
   saveSeating(g, fillSeats(getDoc(), g, base, 'list'), 'Plano de ejemplo');

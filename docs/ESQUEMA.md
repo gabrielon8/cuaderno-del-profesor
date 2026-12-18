@@ -300,3 +300,8 @@ La app rechaza archivos con un `schema` que no conoce, sin tocar los datos que y
 
 ## sanctions (castigos)
 `{ id, studentId, groupId, date, what, reason?, seriesId, notebookId? }`: un registro por alumno y día. Su tarea es `todos["td_cs_<id>"]` (importante, con fecha); el castigo está **cumplido** si esa tarea está `done`. La anotación 👎 de la ficha es `annotations["a_cs_<seriesId>_<studentId>"]`.
+
+## watchRules (reglas de vigilancia)
+`{ id, name, groupId?, studentId?, what: 'faltas'|'injustificadas'|'justificadas'|'retrasos'|'negativos', count, period: 'mes'|'seguidas'|'dias', days?, task?, important?, phone?, off? }`.
+Al saltar, la app crea la tarea `todos["td_w_<regla>_<alumno>_<clave>"]` (clave = mes, inicio de la racha o fecha en que se cruzó el umbral) solo si no existe ni existió.
+Avisos automáticos de «A vigilar» (no se guardan): umbrales por grupo en `groups[id].alertRules`; vistos en `students[id].alertsSeen`.

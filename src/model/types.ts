@@ -23,6 +23,8 @@ export interface Group extends Meta {
   fichaFields?: string[];
   /** Plano de clase: filas × columnas de pupitres; seats["fila,col"] = id del alumno. */
   seating?: Seating;
+  /** Umbrales de «alumnos a vigilar» (lo que falte, por defecto). */
+  alertRules?: Partial<{ dias: number; faltas: number; retrasos: number; negativos: number; suspensos: number; entregas: number }>;
 }
 
 export interface Seating {
@@ -43,6 +45,8 @@ export interface Student extends Meta {
   dea?: boolean;
   /** Ids de cuaderno (asignatura) en los que el alumno es de compensatoria. */
   compensatoria?: string[];
+  /** Avisos de «alumnos a vigilar» marcados como vistos (claves). */
+  alertsSeen?: string[];
   /** Usuario en «Aventura en el Cole». */
   gameUser?: string;
   notes?: string;
@@ -474,12 +478,13 @@ export interface Collections {
   checklists: Record<string, Checklist>;
   checks: Record<string, CheckMark>;
   sanctions: Record<string, Sanction>;
+  watchRules: Record<string, WatchRule>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules',
 ];
 
 export interface Doc extends Collections {
@@ -490,7 +495,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {},
   };
 }
 
@@ -525,4 +530,28 @@ export interface Todo extends Meta {
   phone?: boolean;
   gtaskId?: string;  // id de la tarea en Google Tasks (lista «Cuaderno»)
   order: number;
+}
+
+/**
+ * Regla de vigilancia creada por el maestro (en la app o desde el chat): «5 faltas injustificadas en un mes →
+ * aviso y tarea importante "Llamar a la familia"». Sin groupId: todos los grupos. Con studentId: solo ese alumno.
+ */
+export interface WatchRule extends Meta {
+  id: string;
+  name: string;
+  groupId?: string;
+  studentId?: string;
+  /** Qué se cuenta. */
+  what: 'faltas' | 'injustificadas' | 'justificadas' | 'retrasos' | 'negativos';
+  /** Cuántas hacen saltar la regla. */
+  count: number;
+  /** mes: en el mismo mes natural; seguidas: días de asistencia seguidos; dias: en los últimos `days` días. */
+  period: 'mes' | 'seguidas' | 'dias';
+  days?: number;
+  /** Tarea que se crea sola al saltar (vacío: solo aviso). */
+  task?: string;
+  important?: boolean;
+  /** Avisar también en el móvil (Google Calendar) a las 9:00. */
+  phone?: boolean;
+  off?: boolean;
 }

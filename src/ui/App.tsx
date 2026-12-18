@@ -1,3 +1,6 @@
+import { applyWatchRules } from '../model/watch';
+import { AlertsCard, WatchRules } from './Alerts';
+import { alertsOverview } from '../model/alerts';
 import { useEffect, useRef, useState } from 'react';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
 import { applyTemplate, builtinTopic, copyNotebookStructure, templatesFor } from '../model/templates';
@@ -58,7 +61,7 @@ type View =
   | { k: 'notes' }
   | { k: 'resources' }
   | { k: 'curriculum' }
-  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano' | 'listas' | 'familias' | 'castigos'; date?: string }
+  | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano' | 'listas' | 'familias' | 'castigos' | 'vigilar'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
 
 const loadView = (): View => {
@@ -74,6 +77,8 @@ export function App() {
   const [editFinal, setEditFinal] = useState<string | null>(null);
   const finalSave = useRef<(() => boolean) | null>(null);
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
+  // Reglas de vigilancia: si alguna salta, crea su tarea (una vez).
+  useEffect(() => { const t = setTimeout(() => applyWatchRules(today()), 300); return () => clearTimeout(t); }, [doc]);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   // Órdenes de Claude aplicadas al sincronizar: se enseña qué ha hecho.
@@ -155,12 +160,13 @@ export function App() {
           <button className={v.tab === 'listas' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'listas' })}>☑ Listas</button>
           <button className={v.tab === 'castigos' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'castigos' })}>⛔ Castigos</button>
           <button className={v.tab === 'familias' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'familias' })}>👪 Familias</button>
+          <button className={v.tab === 'vigilar' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'vigilar' })}>🔔 A vigilar{(() => { const n = alertsOverview(doc, today(), g.id).length; return n ? ` (${n})` : ''; })()}</button>
           <button className={v.tab === 'junta' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'junta' })}>Hoja de junta</button>
           <span className="spacer" />
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
           <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
-        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'castigos' ? <SanctionsView doc={doc} groupId={g.id} /> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
+        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'castigos' ? <SanctionsView doc={doc} groupId={g.id} /> : v.tab === 'vigilar' ? <div className="panel"><AlertsCard doc={doc} groupId={g.id} /><WatchRules doc={doc} groupId={g.id} /></div> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
       </>
     );
   } else if (v.k === 'planner') {
@@ -192,6 +198,7 @@ export function App() {
     body = (
       <div className="panel">
         <TodoBoard doc={doc} compact onOpenAll={() => setView({ k: 'todos' })} />
+        <AlertsCard doc={doc} compact onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'vigilar' })} />
         <TodayCard doc={doc} onOpen={() => setView({ k: 'planner' })} onEvent={(eventId) => setView({ k: 'calendar', eventId })} />
         <h2>Mis grupos</h2>
         {!groups.length && <p>Empieza creando un grupo (p. ej. «3.º A»), añade sus alumnos y crea un cuaderno por asignatura.</p>}

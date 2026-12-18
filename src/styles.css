@@ -589,3 +589,18 @@ li.sanction.done b { text-decoration: line-through; }
 .sanction-line { background: #ffebee; border-radius: 8px; padding: 6px 10px; margin: 6px 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-weight: 600; color: #c62828; }
 .sanction-line.compact { display: inline-flex; margin: 0 0 0 8px; padding: 2px 8px; }
 .pick-students .chip { font-size: 13px; }
+
+/* Alumnos a vigilar */
+.alerts { border-left: 4px solid #d97706; }
+.alert-count { background: #d97706; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 13px; vertical-align: middle; }
+.alert-row { border-top: 1px solid var(--line); padding: 6px 0; }
+.alert-chip { display: inline-block; border: none; font: inherit; font-size: 13px; border-radius: 12px; padding: 2px 9px; margin: 2px 4px 2px 0; font-size: 13px; background: #fff4e0; color: #7c4a03; cursor: default; }
+.alert-chip.k-castigos, .alert-chip.k-negativos { background: #fde2e2; color: #8a1c1c; }
+.alert-chip.k-notas { background: #fce7f3; color: #831843; }
+.alert-chip.k-entregas { background: #e0ecff; color: #1e3a8a; }
+.alert-tut { font-size: 13px; margin-top: 4px; color: #5b3a8a; }
+button.link { background: none; border: none; padding: 0; color: var(--blue, #1f4e79); cursor: pointer; text-decoration: underline; }
+button.link.strong { font-weight: 600; }
+.small-note { font-size: 12px; margin: 6px 0 0; }
+.alert-detail { font-size: 13px; color: #555; margin: 2px 0 0 4px; }
+.alert-chip.k-regla { background: #b91c1c; color: #fff; font-weight: 600; }
