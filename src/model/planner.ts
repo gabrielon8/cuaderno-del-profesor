@@ -246,3 +246,25 @@ export function linkLabel(l: { url: string; title?: string }): string {
     return h;
   } catch { return l.url; }
 }
+
+/**
+ * Sustituye el horario semanal entero (franjas + casillas). Lo usa la orden «horario» del chat.
+ * ids fijos a partir de `key`, para que dos dispositivos que apliquen la misma orden no dupliquen nada.
+ */
+export function replaceTimetable(key: string, periods: { start: string; end: string; label?: string }[],
+  slots: { day: number; start: string; notebookId?: string; text?: string }[]) {
+  const doc = getDoc();
+  transact('Horario semanal', (tx) => {
+    for (const s of live(doc.slots)) tx.remove('slots', s.id);
+    for (const p of live(doc.periods)) tx.remove('periods', p.id);
+    const ids: Record<string, string> = {};
+    periods.sort((a, b) => a.start.localeCompare(b.start)).forEach((p, i) => {
+      const id = `p_c_${key}_${i}`; ids[p.start] = id;
+      tx.put('periods', { id, start: p.start, end: p.end, ...(p.label ? { label: p.label } : {}), order: i });
+    });
+    for (const s of slots) {
+      const periodId = ids[s.start]; if (!periodId) continue;
+      tx.put('slots', { id: slotId(s.day, periodId), day: s.day, periodId, ...(s.notebookId ? { notebookId: s.notebookId } : { text: s.text }) });
+    }
+  });
+}

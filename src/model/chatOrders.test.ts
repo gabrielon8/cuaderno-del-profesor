@@ -81,3 +81,30 @@ describe('orden grupo y borrar grupo', () => {
     expect(live(getDoc().groups).map((g) => g.name).sort()).toEqual(['3.º B', '4.º A']);
   });
 });
+
+describe('órdenes cuaderno y horario', () => {
+  it('crea asignaturas en el grupo y el horario semanal (sustituye el anterior)', async () => {
+    const { __reset, getDoc } = await import('./store');
+    const { live } = await import('./grading');
+    const { applyAcciones } = await import('./claudeActions');
+    const { notebookAt, periodsOf } = await import('./planner');
+    __reset();
+    applyAcciones([
+      { tipo: 'grupo', grupo: '3.º', crear: true },
+      { tipo: 'cuaderno', grupo: '3.º', asignatura: 'Matemáticas', color: '#d4a5a5' },
+      { tipo: 'cuaderno', grupo: '3.º', asignatura: 'Lengua' },
+      { tipo: 'horario', franjas: [{ inicio: '9:00', fin: '10:00' }, { inicio: '12:00', fin: '12:30', nombre: 'Recreo' }, { inicio: '10:00', fin: '11:00' }],
+        clases: [{ dia: 'lunes', inicio: '9:00', grupo: '3.º', asignatura: 'Matemáticas' }, { dia: 'Miércoles', inicio: '10:00', grupo: '3.º', asignatura: 'Lengua' }, { dia: 5, inicio: '10:00', texto: 'Guardia' }] },
+    ], 'h1');
+    const nbs = live(getDoc().notebooks);
+    expect(nbs.map((n) => n.subject)).toEqual(['Matemáticas', 'Lengua']);
+    expect(nbs[0].color).toBe('#d4a5a5');
+    const ps = periodsOf(getDoc());
+    expect(ps.map((p) => p.start)).toEqual(['09:00', '10:00', '12:00']);
+    expect(notebookAt(getDoc(), '2027-01-11', ps[0].id)).toBe(nbs[0].id); // lunes
+    expect(notebookAt(getDoc(), '2027-01-13', ps[1].id)).toBe(nbs[1].id); // miércoles
+    // aplicar la misma orden otra vez no duplica nada
+    applyAcciones([{ tipo: 'cuaderno', grupo: '3.º', asignatura: 'Matemáticas' }], 'h2');
+    expect(live(getDoc().notebooks)).toHaveLength(2);
+  });
+});

@@ -51,8 +51,9 @@ function addTermStructure(tx: Tx, termId: string, topics: number, categories: [s
 }
 
 /** Crea un cuaderno con 3 trimestres y, si se pide, carpetas por tema con sus categorías. */
-export function createNotebook(groupId: string, subject: string, topicsPerTerm = 0, topic?: TemplateNode): string {
-  const id = uid('nb_');
+export function createNotebook(groupId: string, subject: string, topicsPerTerm = 0, topic?: TemplateNode, fixedId?: string): string {
+  const id = fixedId ?? uid('nb_');
+  if (getDoc().notebooks[id]) return id;
   const categories = defaultTopic(subject);
   transact(`Crear cuaderno ${subject}`, (tx) => {
     const g = getDoc().groups[groupId];

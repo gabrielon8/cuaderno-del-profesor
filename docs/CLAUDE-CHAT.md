@@ -94,6 +94,12 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
+- `cuaderno`: asignatura dentro de un grupo. `{ "tipo": "cuaderno", "grupo": "3.º", "asignatura": "Matemáticas", "color": "#d4a5a5" }`
+  (si ya existe, solo cambia el color).
+- `horario`: **sustituye** el horario semanal entero (franjas y casillas; se repite todas las semanas).
+  `{ "tipo": "horario", "franjas": [{ "inicio": "09:00", "fin": "10:00" }, { "inicio": "12:00", "fin": "12:30", "nombre": "Recreo" }],
+  "clases": [{ "dia": "lunes", "inicio": "09:00", "grupo": "3.º", "asignatura": "Matemáticas" }, { "dia": "viernes", "inicio": "12:30", "texto": "Guardia" }] }`.
+  Antes, los grupos y cuadernos tienen que existir (mándalos antes en la misma orden). Enseña el horario al maestro y espera su sí.
 - `grupo`: crear, renombrar o borrar un grupo. `{ "tipo": "grupo", "grupo": "4.º A", "crear": true, "curso": "4.º Primaria" }`,
   `{ "tipo": "grupo", "grupo": "3.º A", "nombre": "3.º B" }`, `{ "tipo": "grupo", "grupo": "3.º A", "borrar": true }`.
   Borrar quita también sus alumnos, cuadernos, notas, asistencia, castigos, listas, tutorías, anotaciones, tareas y eventos
