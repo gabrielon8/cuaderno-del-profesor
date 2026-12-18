@@ -208,7 +208,7 @@ export function App() {
         ))}
         <div className="row wrap">
           <button className="primary" onClick={() => setDialog('group')}>+ Nuevo grupo</button>
-          {!groups.length && <button onClick={() => setView({ k: 'notebook', notebookId: loadDemo() })}>Cargar ejemplo</button>}
+          {!groups.some((g) => g.name.includes('(ejemplo)')) && <button onClick={() => setView({ k: 'notebook', notebookId: loadDemo() })} title="Crea «3.º A (ejemplo)» con alumnos inventados para probar. Se borra en ⚙ Grupo › Borrar grupo.">Cargar ejemplo</button>}
         </div>
       </div>
     );
