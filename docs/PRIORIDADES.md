@@ -122,6 +122,12 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **Castigos** (18-12-2026): pestaña «⛔ Castigos» en el grupo; cada día de castigo es una tarea importante (contador rojo, widget, aviso a las 9:00), sale en el recreo del planificador, en la asistencia y en un botón ⛔ arriba; «sin cumplir» si pasa el día sin marcarlo; queda en la ficha. También desde el chat.
 - **Todo desde el chat** (18-12-2026): además de lo anterior, notas de exámenes cantadas (con fallos y puntos fuertes para informes), observaciones de la junta, sesiones del planificador y vacaciones. Tabla completa en `docs/CLAUDE-CHAT.md`.
 
+## Decisiones del 18-12-2026
+- **MAE:** se quita del cuaderno (no se usa).
+- **Pantalla «Hoy»:** no, de momento.
+- **IA dentro de la app:** guardada para más adelante.
+- **Correo de EducaMadrid:** sí lo quiere; el centro ya ha dado el visto bueno para usar la app. Es lo siguiente.
+
 ## En pausa (17-12-2026)
 - **APK para Android** (18-12-2026): en pausa; el maestro prueba antes «Instalar aplicación» desde Chrome. Plan si se retoma: Trusted Web Activity construida por GitHub Actions, firmada con clave guardada como secreto del repositorio; se actualiza sola con cada publicación.
 - **Correo de EducaMadrid → eventos y resumen diario.** Idea: leer los correos que llegan a la cuenta de EducaMadrid, crear en el calendario las reuniones que convoquen y mandar al final del día un resumen. Está en pausa porque EducaMadrid solo deja redirigir el correo a cuentas @madrid.org o @educa.madrid.org, no a Gmail. El maestro quiere retomarlo más adelante; antes hay que tener el visto bueno del centro (el correo lleva datos de alumnos y familias). Mientras tanto, alternativa propuesta y no hecha todavía: un botón «📋 Pegar convocatoria» que lee el texto pegado en el propio dispositivo y crea el evento.

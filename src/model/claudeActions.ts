@@ -9,7 +9,7 @@ import { describeRule, removeWatchRule, saveWatchRule } from './watch';
 import { addTodo, removeTodo } from './todos';
 import { addSanction, nextSchoolDays, sanctionsOn, setSanctionDone } from './sanctions';
 import { NP, childrenOf, colMax, parseGradeInput } from './grading';
-import { addNode, createGroup, createNotebook, fitSiblingsTo100, removeGroup, renameGroup, setGrade, suggestedPercent } from './actions';
+import { addNode, createGroup, createNotebook, removeNotebook, fitSiblingsTo100, removeGroup, renameGroup, setGrade, suggestedPercent } from './actions';
 import { periodsOf as termPeriods, setGroupObs, setJuntaObs } from './junta';
 import { notebookAt, periodsOf as dayPeriods, replaceTimetable, saveHoliday, saveSession, termRanges } from './planner';
 import { addActa, syncEventTutoria } from './familyLog';
@@ -39,7 +39,7 @@ export type Accion =
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
-  | { tipo: 'cuaderno'; grupo: string; asignatura: string; color?: string; temas?: number }
+  | { tipo: 'cuaderno'; grupo: string; asignatura: string; color?: string; temas?: number; borrar?: boolean }
   | { tipo: 'horario'; franjas: { inicio: string; fin: string; nombre?: string }[]; clases: { dia: string | number; inicio: string; grupo?: string; asignatura?: string; texto?: string }[] }
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
@@ -514,6 +514,12 @@ function one(a: Accion, out: Informe, key: string) {
       const g = findGroup(doc, a.grupo);
       if (!g) { out.problemas.push(`No encuentro el grupo «${a.grupo}».`); return; }
       const ex = live(doc.notebooks).find((n) => n.groupId === g.id && norm(n.subject) === norm(a.asignatura));
+      if (a.borrar) {
+        if (!ex) { out.problemas.push(`No encuentro el cuaderno «${a.asignatura}» en ${g.name}.`); return; }
+        removeNotebook(ex.id);
+        out.hecho.push(`Cuaderno borrado: ${g.name} · ${ex.subject} (y sus horas del horario).`);
+        return;
+      }
       const id = ex?.id ?? createNotebook(g.id, a.asignatura.trim(), a.temas ?? 0, undefined, `nb_c_${key}`);
       if (a.color) transact('Color del cuaderno', (tx) => tx.patch('notebooks', id, { color: a.color }));
       if (!ex) out.hecho.push(`Cuaderno creado: ${g.name} · ${a.asignatura.trim()}.`);

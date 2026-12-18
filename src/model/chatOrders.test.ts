@@ -147,3 +147,17 @@ describe('orden limpiar', () => {
     expect(getDoc().annotations['a_x']._del).toBeTruthy();
   });
 });
+
+describe('borrar cuaderno', () => {
+  it('quita la asignatura y sus horas del horario', async () => {
+    const { applyAcciones } = await import('./claudeActions');
+    const { getDoc } = await import('./store');
+    const { live } = await import('./grading');
+    applyAcciones([{ tipo: 'grupo', grupo: '6.º', crear: true }, { tipo: 'cuaderno', grupo: '6.º', asignatura: 'MAE' },
+      { tipo: 'horario', franjas: [{ inicio: '9:00', fin: '10:00' }], clases: [{ dia: 'lunes', inicio: '9:00', grupo: '6.º', asignatura: 'MAE' }] }] as any, 'm1');
+    expect(live(getDoc().slots).length).toBe(1);
+    applyAcciones([{ tipo: 'cuaderno', grupo: '6.º', asignatura: 'MAE', borrar: true }] as any, 'm2');
+    expect(live(getDoc().notebooks).filter((n) => n.subject === 'MAE')).toHaveLength(0);
+    expect(live(getDoc().slots)).toHaveLength(0);
+  });
+});
