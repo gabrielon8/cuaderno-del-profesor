@@ -112,8 +112,8 @@ Se reutilizan en cualquier columna de cualquier cuaderno.
 
 | Campo | Notas |
 | --- | --- |
-| `name`, `subject?`, `description?`, `order` | |
-| `levels` | `[{ "id", "label": "Excelente", "score": 4 }]`, de menor a mayor. |
+| `name`, `subject?`, `description?`, `order`, `folder?` | `folder`: carpeta de la biblioteca. |
+| `levels` | `[{ "id", "label": "Excelente", "score": 10, "color?": "#4caf50" }]`, de menor a mayor. Sin `color`, de rojo a verde según la puntuación. |
 | `criteria` | `[{ "id", "name": "Pronunciación", "weight": 1, "descriptors": { "<levelId>": "Pronuncia con claridad" } }]` |
 
 Nota de una rúbrica: en cada criterio elegido, `score / score máximo × 10`; luego media
@@ -154,6 +154,10 @@ asignatura (la real se ve tachada) y, si no, la redondeada.
 `name`, `scope` (`"topic"`: un tema que se añade numerado «Tema N»; `"term"`: una pestaña entera), `subject?`, `nodes`: árbol de
 `{ kind, name, weight, calc?, type?, max?, rubricId?, options?, description?, criteria?, children? }`, sin ids ni notas.
 Las plantillas «de serie» (Matemáticas 10/50/10/30, Sociales 70/30…) no se guardan: están en `src/model/templates.ts`.
+
+Escalas de niveles de rúbrica: `scope: "levels"`, `levels: [{ label, score, color? }]` (de menor a mayor), `isDefault?`
+(solo una; es la que llevan las rúbricas nuevas y la que se pide a Claude). Sin ninguna por defecto se usa la de serie:
+Necesita mejora 2 · En proceso 5 · Satisfactorio 7 · Excelente 10 (`src/model/rubricLevels.ts`).
 
 ### `annotations`: anotaciones de la ficha del alumno
 `studentId`, `date`, `kind` (`"positivo"`, `"negativo"`, `"familia"` = reunión o contacto con la familia, `"nota"`), `text`, `notebookId?`.

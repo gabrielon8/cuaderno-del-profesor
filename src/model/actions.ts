@@ -1,3 +1,4 @@
+import { defaultLevels, withIds } from './rubricLevels';
 import { guessArea, guessLevel } from './curriculum';
 import { childrenOf, gradeId, live, rubricScore } from './grading';
 import { getDoc, transact, uid, type Tx } from './store';
@@ -292,12 +293,7 @@ export function removeTerm(id: string) {
 // ---------- Rúbricas ----------
 
 export function newRubricTemplate(name = 'Nueva rúbrica'): Omit<Rubric, '_ts' | '_dev' | '_del'> {
-  const levels = [
-    { id: uid('l_'), label: 'Insuficiente', score: 1 },
-    { id: uid('l_'), label: 'Suficiente', score: 2 },
-    { id: uid('l_'), label: 'Bien', score: 3 },
-    { id: uid('l_'), label: 'Excelente', score: 4 },
-  ];
+  const levels = withIds(defaultLevels(getDoc()));
   const crit = (n: string) => ({ id: uid('c_'), name: n, weight: 1, descriptors: {} as Record<string, string> });
   return { id: uid('r_'), name, levels, criteria: [crit('Criterio 1'), crit('Criterio 2')], order: nextOrder(live(getDoc().rubrics)) };
 }

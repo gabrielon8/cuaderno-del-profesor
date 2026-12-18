@@ -215,9 +215,13 @@ export interface TemplateNode {
 export interface Template extends Meta {
   id: string;
   name: string;
-  scope: 'term' | 'topic' | 'colors';
+  scope: 'term' | 'topic' | 'colors' | 'levels';
   /** Solo en las plantillas de colores. */
   bands?: ColorBand[];
+  /** Solo en las escalas de niveles de rúbrica (de menor a mayor). */
+  levels?: { label: string; score: number; color?: string }[];
+  /** La escala de niveles que se usa al crear una rúbrica nueva. */
+  isDefault?: boolean;
   subject?: string;
   nodes: TemplateNode[];
 }
@@ -234,7 +238,7 @@ export interface Grade extends Meta {
   rubric?: Record<string, string>;
 }
 
-export interface RubricLevel { id: string; label: string; score: number }
+export interface RubricLevel { id: string; label: string; score: number; /** Color del nivel; si no hay, de rojo (bajo) a verde (alto). */ color?: string }
 export interface RubricCriterion {
   id: string;
   name: string;
@@ -252,6 +256,8 @@ export interface Rubric extends Meta {
   levels: RubricLevel[]; // de menor a mayor
   criteria: RubricCriterion[];
   order: number;
+  /** Carpeta de la biblioteca («Inglés», «Proyectos»…). */
+  folder?: string;
 }
 
 /** Petición del maestro a Claude («Pedir a Claude»). Claude la lee en Drive y la marca como hecha. */

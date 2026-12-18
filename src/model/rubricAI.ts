@@ -8,6 +8,8 @@ export interface RubricAsk {
   subject?: string;
   course?: string; // «3.º de Primaria»
   levels: number; // 3, 4 o 5
+  /** Niveles propios (los del maestro); si están, mandan sobre `levels`. */
+  scale?: { label: string; score: number }[];
 }
 
 const LEVEL_NAMES: Record<number, string[]> = {
@@ -18,12 +20,13 @@ const LEVEL_NAMES: Record<number, string[]> = {
 
 /** Texto que se envía a Claude. No lleva datos de alumnos. */
 export function buildRubricPrompt(a: RubricAsk): string {
-  const names = LEVEL_NAMES[a.levels] ?? LEVEL_NAMES[4];
+  const scale = a.scale?.length ? [...a.scale].sort((x, y) => x.score - y.score) : null;
+  const names = scale ? scale.map((l) => l.label) : LEVEL_NAMES[a.levels] ?? LEVEL_NAMES[4];
   const example = {
     name: 'Nombre corto de la rúbrica',
     subject: a.subject ?? '',
     description: 'Para qué sirve y criterios del currículo relacionados',
-    levels: names.map((label, i) => ({ label, score: i + 1 })),
+    levels: scale ? scale.map((l) => ({ label: l.label, score: l.score })) : names.map((label, i) => ({ label, score: i + 1 })),
     criteria: [{ name: 'Criterio', weight: 1, descriptors: names.map((n) => `Descriptor de ${n.toLowerCase()}`) }],
   };
   const lines = [
@@ -32,7 +35,7 @@ export function buildRubricPrompt(a: RubricAsk): string {
     `Qué quiero evaluar: ${a.description.trim()}`,
     ...(a.subject ? [`Asignatura: ${a.subject}`] : []),
     ...(a.course ? [`Curso: ${a.course}`] : []),
-    `Niveles (de menor a mayor): ${names.join(', ')}.`,
+    scale ? `Niveles (de menor a mayor, con sus puntos; usa exactamente estos): ${scale.map((l) => `${l.label} (${l.score})`).join(', ')}.` : `Niveles (de menor a mayor): ${names.join(', ')}.`,
     '',
     'Condiciones:',
     '- Entre 3 y 6 criterios, observables y redactados para alumnos de esa edad.',

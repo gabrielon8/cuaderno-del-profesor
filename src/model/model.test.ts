@@ -198,11 +198,11 @@ describe('modos de cálculo y rúbricas', () => {
     saveRubric(r);
     const c1 = addNode(term.id, null, 'column', 'Speaking T1', { type: 'rubric', rubricId: r.id });
     const c2 = addNode(term.id, null, 'column', 'Speaking T2', { type: 'rubric', rubricId: r.id });
-    // Ana: Excelente (4/4) en el criterio 1 y Suficiente (2/4) en el 2 → (10*3 + 5*1)/4 = 8,75
+    // Escala de serie 2 · 5 · 7 · 10. Ana: Excelente (10) en el criterio 1 y En proceso (5) en el 2 → (10*3 + 5*1)/4 = 8,75
     setRubricGrade(c1, ana.id, { [r.criteria[0].id]: r.levels[3].id, [r.criteria[1].id]: r.levels[1].id });
     expect(getDoc().grades[`${c1}|${ana.id}`].value).toBeCloseTo(8.75);
     setRubricGrade(c2, luis.id, { [r.criteria[1].id]: r.levels[2].id });
-    expect(getDoc().grades[`${c2}|${luis.id}`].value).toBeCloseTo(7.5);
+    expect(getDoc().grades[`${c2}|${luis.id}`].value).toBeCloseTo(7); // Satisfactorio
     setComment(c1, ana.id, 'Muy buena');
     expect(getDoc().grades[`${c1}|${ana.id}`].rubric).toBeTruthy();
   });

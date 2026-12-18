@@ -531,3 +531,9 @@ ul.plain li { margin: 4px 0; }
 .ficha-grid th { position: sticky; top: 0; background: #f3f6fa; font-size: 13px; }
 .ficha-grid td:first-child { white-space: nowrap; font-size: 13px; }
 .ficha-grid textarea { width: 200px; font-size: 13px; }
+.level-bar { display: flex; flex-wrap: wrap; gap: 3px; margin: 4px 0; }
+.level-bar span { border-radius: 4px; padding: 2px 8px; font-size: 12px; color: #1d2733; }
+.lvl-color { width: 30px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; flex: none; }
+.level-row { align-items: center; margin-bottom: 6px; }
+.level-row input.grow { flex: 1; }
+.folder-chips { margin: 6px 0 10px; }

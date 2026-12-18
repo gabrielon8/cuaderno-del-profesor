@@ -5,9 +5,11 @@ import { duplicateRubric, newRubricTemplate, removeRubric, saveRubric, setRubric
 import { fmt, gradeId, live, rubricScore } from '../model/grading';
 import { getDoc, uid } from '../model/store';
 import { buildRubricPrompt, claudeLink, parseRubricReply } from '../model/rubricAI';
+import { applyLevelSet, BUILTIN_LEVELS, colorFromSets, defaultLevels, levelColor, levelSets, removeLevelSet, rubricFolders, saveLevelSet, setDefaultSet, type LevelSpec } from '../model/rubricLevels';
+import { useStore } from '../model/store';
 import type { Doc, Node, Rubric, Student } from '../model/types';
 import { ask, notify } from './dialogs';
-import { Modal } from './Modal';
+import { Modal, PromptModal } from './Modal';
 
 type Draft = Omit<Rubric, '_ts' | '_dev' | '_del'>;
 
@@ -19,8 +21,12 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
   const [imported, setImported] = useState<{ rubrics: Draft[]; warnings: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
+  const [folder, setFolder] = useState<string | null | undefined>(undefined); // undefined: todas; null: sin carpeta
+  const [scales, setScales] = useState(false);
+  const folders = rubricFolders(doc);
   const uses = (id: string) => live(doc.nodes).filter((n) => n.rubricId === id).length;
-  const shown = rubrics.filter((r) => `${r.name} ${r.subject ?? ''}`.toLowerCase().includes(q.toLowerCase()));
+  const shown = rubrics.filter((r) => `${r.name} ${r.subject ?? ''} ${r.folder ?? ''}`.toLowerCase().includes(q.toLowerCase()))
+    .filter((r) => q.trim() || folder === undefined || (folder === null ? !r.folder : r.folder === folder));
 
   return (
     <div className="panel">
@@ -37,17 +43,27 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
           if (!f) return;
           try {
             const res = await parseRubricFile(f, rubrics.length);
+            res.rubrics = res.rubrics.map((r) => ({ ...r, levels: colorFromSets(doc, r.levels), ...(folder ? { folder } : {}) }));
             if (res.rubrics.length === 1 && !res.warnings.length) setEditing(res.rubrics[0]);
             else setImported(res);
           } catch (err) { notify('No se pudo leer el archivo: ' + (err as Error).message); }
         }} />
         <button onClick={() => rubricTemplateXlsx().then((b) => downloadBlob(b, 'plantilla-rubrica.xlsx'))}>Plantilla de Excel</button>
+        <button onClick={() => setScales(true)}>🎚 Mis niveles…</button>
         <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
+      {folders.length > 0 && (
+        <div className="row wrap folder-chips">
+          <button className={`chip ${folder === undefined ? 'on' : ''}`} onClick={() => setFolder(undefined)}>Todas ({rubrics.length})</button>
+          {folders.map((f) => <button key={f} className={`chip ${folder === f ? 'on' : ''}`} onClick={() => setFolder(f)}>📁 {f} ({rubrics.filter((r) => r.folder === f).length})</button>)}
+          {rubrics.some((r) => !r.folder) && <button className={`chip ${folder === null ? 'on' : ''}`} onClick={() => setFolder(null)}>Sin carpeta ({rubrics.filter((r) => !r.folder).length})</button>}
+        </div>
+      )}
       {shown.map((r) => (
         <div key={r.id} className="card">
-          <h3>{r.name} {r.subject && <small>· {r.subject}</small>}</h3>
-          <p className="hint">{r.criteria.length} criterios · {r.levels.map((l) => l.label).join(' / ')} · usada en {uses(r.id)} columna(s)</p>
+          <h3>{r.name} {r.subject && <small>· {r.subject}</small>}{r.folder && folder === undefined && <small className="hint"> · 📁 {r.folder}</small>}</h3>
+          <LevelBar levels={r.levels} />
+          <p className="hint">{r.criteria.length} criterios · usada en {uses(r.id)} columna(s)</p>
           {r.description && <p>{r.description}</p>}
           <div className="row wrap">
             <button onClick={() => { const { _ts, _dev, _del, ...d } = r; setEditing(structuredClone(d)); }}>Editar</button>
@@ -63,6 +79,7 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
       {!rubrics.length && <p>Aún no hay rúbricas. Crea la primera con «+ Nueva rúbrica».</p>}
       {editing && <RubricEditor draft={editing} onClose={() => setEditing(null)} />}
       {ai && <RubricAIModal onClose={() => setAi(false)} />}
+      {scales && <LevelSetsModal onClose={() => setScales(false)} />}
       {imported && (
         <Modal title="Importar rúbricas" onClose={() => setImported(null)} actions={<>
           <button onClick={() => setImported(null)}>Cancelar</button>
@@ -88,7 +105,10 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
 }
 
 export function RubricEditor({ draft, onClose, onSaved }: { draft: Draft; onClose: () => void; onSaved?: (id: string) => void }) {
+  const { doc } = useStore();
   const [r, setR] = useState<Draft>(draft);
+  const [saveScale, setSaveScale] = useState(false);
+  const sets = levelSets(doc);
   const set = (p: Partial<Draft>) => setR((x) => ({ ...x, ...p }));
   const setLevel = (i: number, p: Partial<Draft['levels'][number]>) => set({ levels: r.levels.map((l, j) => (j === i ? { ...l, ...p } : l)) });
   const setCrit = (i: number, p: Partial<Draft['criteria'][number]>) => set({ criteria: r.criteria.map((c, j) => (j === i ? { ...c, ...p } : c)) });
@@ -103,6 +123,22 @@ export function RubricEditor({ draft, onClose, onSaved }: { draft: Draft; onClos
       <div className="row wrap">
         <label className="field grow"><span>Nombre</span><input value={r.name} onChange={(e) => set({ name: e.target.value })} /></label>
         <label className="field"><span>Asignatura</span><input value={r.subject ?? ''} onChange={(e) => set({ subject: e.target.value || undefined })} /></label>
+        <label className="field"><span>Carpeta</span><input list="rubric-folders" value={r.folder ?? ''} onChange={(e) => set({ folder: e.target.value.trim() ? e.target.value : undefined })} placeholder="Inglés, Proyectos…" /></label>
+        <datalist id="rubric-folders">{rubricFolders(doc).map((f) => <option key={f} value={f} />)}</datalist>
+      </div>
+      <div className="row wrap">
+        <label className="field"><span>Niveles</span>
+          <select value="" onChange={(e) => {
+            const v = e.target.value; if (!v) return;
+            const spec = v === '__builtin' ? BUILTIN_LEVELS : sets.find((t) => t.id === v)?.levels;
+            if (spec) set(applyLevelSet(r, spec));
+          }}>
+            <option value="">Cambiar a una escala…</option>
+            {sets.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isDefault ? ' (la mía por defecto)' : ''}: {t.levels!.map((l) => l.label).join(' / ')}</option>)}
+            <option value="__builtin">De serie: {BUILTIN_LEVELS.map((l) => `${l.label} ${l.score}`).join(' / ')}</option>
+          </select>
+        </label>
+        <button onClick={() => setSaveScale(true)}>💾 Guardar estos niveles como escala…</button>
       </div>
       <label className="field"><span>Descripción</span><input value={r.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} /></label>
 
@@ -114,7 +150,10 @@ export function RubricEditor({ draft, onClose, onSaved }: { draft: Draft; onClos
               <th>Peso</th>
               {r.levels.map((l, i) => (
                 <th key={l.id}>
-                  <input value={l.label} onChange={(e) => setLevel(i, { label: e.target.value })} aria-label="Nivel" />
+                  <div className="row">
+                    <input type="color" className="lvl-color" value={levelColor(r.levels, l)} onChange={(e) => setLevel(i, { color: e.target.value })} title="Color del nivel" />
+                    <input value={l.label} onChange={(e) => setLevel(i, { label: e.target.value })} aria-label="Nivel" />
+                  </div>
                   <div className="row">
                     <input className="num-in" inputMode="decimal" defaultValue={l.score} onBlur={(e) => setLevel(i, { score: num(e.target.value, l.score) })} aria-label="Puntos" />
                     <span className="hint">pt</span>
@@ -146,6 +185,10 @@ export function RubricEditor({ draft, onClose, onSaved }: { draft: Draft; onClos
         </table>
       </div>
       <button onClick={() => set({ criteria: [...r.criteria, { id: uid('c_'), name: `Criterio ${r.criteria.length + 1}`, weight: 1, descriptors: {} }] })}>+ Criterio</button>
+      {saveScale && <PromptModal title="Guardar escala de niveles" label="Nombre de la escala" initial="Mis niveles" okLabel="Guardar" onOk={(name) => {
+        saveLevelSet({ name, levels: r.levels.map(({ label, score, color }) => ({ label, score, color })), isDefault: !sets.length });
+        notify(`Escala «${name || 'Mis niveles'}» guardada. Puedes hacerla tu escala por defecto en «🎚 Mis niveles».`);
+      }} onClose={() => setSaveScale(false)} />}
       <p className="hint">La nota sale sobre 10: en cada criterio, los puntos del nivel elegido entre los del nivel más alto, y luego la media ponderada por el peso de cada criterio.</p>
     </Modal>
   );
@@ -183,14 +226,14 @@ export function RubricEval({ doc, col, students, start, onClose }: {
     </>}>
       <div className="scroll">
         <table className="rubric-eval">
-          <thead><tr><th>Criterio</th>{r.levels.map((l) => <th key={l.id}>{l.label}<div className="hint">{fmt(l.score)} pt</div></th>)}</tr></thead>
+          <thead><tr><th>Criterio</th>{r.levels.map((l) => <th key={l.id} style={{ borderTop: `5px solid ${levelColor(r.levels, l)}` }}>{l.label}<div className="hint">{fmt(l.score)} pt</div></th>)}</tr></thead>
           <tbody>
             {r.criteria.map((c) => (
               <tr key={c.id}>
                 <th>{c.name}</th>
                 {r.levels.map((l) => (
                   <td key={l.id}>
-                    <button className={sel[c.id] === l.id ? 'lvl on' : 'lvl'}
+                    <button className={sel[c.id] === l.id ? 'lvl on' : 'lvl'} style={sel[c.id] === l.id ? { background: levelColor(r.levels, l), borderColor: levelColor(r.levels, l), color: '#1d2733' } : { borderLeft: `4px solid ${levelColor(r.levels, l)}` }}
                       onClick={() => setSel((x) => ({ ...x, [c.id]: x[c.id] === l.id ? '' : l.id }))}>
                       {c.descriptors[l.id] || l.label}
                     </button>
@@ -217,12 +260,13 @@ export function RubricAIModal({ subject, course, onClose, onSaved }: {
   const [desc, setDesc] = useState('');
   const [subj, setSubj] = useState(subject ?? '');
   const [crs, setCrs] = useState(course ?? '');
-  const [levels, setLevels] = useState(4);
+  const [levels, setLevels] = useState(0); // 0: mis niveles
+  const mine = defaultLevels(getDoc());
   const [reply, setReply] = useState('');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const prompt = buildRubricPrompt({ description: desc, subject: subj.trim() || undefined, course: crs.trim() || undefined, levels });
+  const prompt = buildRubricPrompt({ description: desc, subject: subj.trim() || undefined, course: crs.trim() || undefined, levels: levels || 4, scale: levels ? undefined : mine });
   const ready = desc.trim().length > 5;
 
   if (draft) {
@@ -242,7 +286,8 @@ export function RubricAIModal({ subject, course, onClose, onSaved }: {
             <label className="field grow"><span>Curso</span><input value={crs} onChange={(e) => setCrs(e.target.value)} placeholder="3.º de Primaria" /></label>
             <label className="field"><span>Niveles</span>
               <select value={levels} onChange={(e) => setLevels(Number(e.target.value))}>
-                <option value={3}>3</option><option value={4}>4</option><option value={5}>5</option>
+                <option value={0}>Mis niveles ({mine.map((l) => l.label).join(' / ')})</option>
+                <option value={3}>3 niveles</option><option value={4}>4 niveles</option><option value={5}>5 niveles</option>
               </select>
             </label>
           </div>
@@ -268,10 +313,84 @@ export function RubricAIModal({ subject, course, onClose, onSaved }: {
           </label>
           {error && <p className="err">{error}</p>}
           <button className="primary" disabled={!reply.trim()} onClick={() => {
-            try { setDraft(parseRubricReply(reply, live(getDoc().rubrics).length)); } catch (e) { setError((e as Error).message); }
+            try { const d = parseRubricReply(reply, live(getDoc().rubrics).length); setDraft({ ...d, levels: colorFromSets(getDoc(), d.levels) }); } catch (e) { setError((e as Error).message); }
           }}>Revisar rúbrica</button>
         </li>
       </ol>
+    </Modal>
+  );
+}
+
+/** Tira de colores con los niveles de una rúbrica. */
+export function LevelBar({ levels }: { levels: { id?: string; label: string; score: number; color?: string }[] }) {
+  const ls = [...levels].sort((a, b) => b.score - a.score);
+  return (
+    <div className="level-bar">
+      {ls.map((l, i) => <span key={l.id ?? i} style={{ background: levelColor(levels, l) }}>{l.label} <b>{fmt(l.score)}</b></span>)}
+    </div>
+  );
+}
+
+/** «🎚 Mis niveles»: escalas de niveles editables; la marcada por defecto se usa en las rúbricas nuevas. */
+function LevelSetsModal({ onClose }: { onClose: () => void }) {
+  const { doc } = useStore();
+  const sets = levelSets(doc);
+  const [edit, setEdit] = useState<{ id?: string; name: string; levels: LevelSpec[]; isDefault?: boolean } | null>(null);
+  if (edit) return <LevelSetEditor init={edit} onClose={() => setEdit(null)} />;
+  const builtinIsDefault = !sets.some((t) => t.isDefault);
+  return (
+    <Modal title="🎚 Mis niveles de rúbrica" onClose={onClose} actions={<>
+      <button onClick={() => setEdit({ name: 'Mis niveles', levels: defaultLevels(doc).map((l) => ({ ...l })), isDefault: !sets.length })}>+ Nueva escala</button>
+      <span className="spacer" /><button className="primary" onClick={onClose}>Hecho</button>
+    </>}>
+      <p className="hint">La escala <b>por defecto</b> es la que llevan las rúbricas nuevas y la que se le pide a Claude. Cambiarla no toca las rúbricas que ya tienes (en cada rúbrica puedes cambiar sus niveles con «Cambiar a una escala…»).</p>
+      {sets.map((t) => (
+        <div key={t.id} className="card">
+          <div className="row"><b>{t.name}</b>{t.isDefault && <span className="tag pos">Por defecto</span>}<span className="spacer" />
+            {!t.isDefault && <button className="small" onClick={() => setDefaultSet(t.id)}>Usar por defecto</button>}
+            <button className="small" onClick={() => setEdit({ id: t.id, name: t.name, levels: t.levels!.map((l) => ({ ...l })), isDefault: t.isDefault })}>Editar</button>
+            <button className="small danger" onClick={() => ask(`¿Borrar la escala «${t.name}»? Las rúbricas que la usan no cambian.`).then((ok) => ok && removeLevelSet(t.id))}>Borrar</button>
+          </div>
+          <LevelBar levels={t.levels!} />
+        </div>
+      ))}
+      <div className="card">
+        <div className="row"><b>De serie</b>{builtinIsDefault && <span className="tag pos">Por defecto</span>}<span className="spacer" />
+          {!builtinIsDefault && <button className="small" onClick={() => setDefaultSet(null)}>Usar por defecto</button>}
+          <button className="small" onClick={() => setEdit({ name: 'Mis niveles', levels: BUILTIN_LEVELS.map((l) => ({ ...l })), isDefault: builtinIsDefault })}>Copiar y editar</button>
+        </div>
+        <LevelBar levels={BUILTIN_LEVELS} />
+      </div>
+    </Modal>
+  );
+}
+
+function LevelSetEditor({ init, onClose }: { init: { id?: string; name: string; levels: LevelSpec[]; isDefault?: boolean }; onClose: () => void }) {
+  const [name, setName] = useState(init.name);
+  const [levels, setLevels] = useState<LevelSpec[]>([...init.levels].sort((a, b) => b.score - a.score));
+  const [isDefault, setIsDefault] = useState(!!init.isDefault);
+  const setL = (i: number, p: Partial<LevelSpec>) => setLevels(levels.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  const num = (v: string, d: number) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : d; };
+  const ok = levels.length >= 2 && levels.every((l) => l.label.trim());
+  return (
+    <Modal title={init.id ? `Escala: ${init.name}` : 'Nueva escala de niveles'} onClose={onClose} actions={<>
+      <span className="spacer" /><button onClick={onClose}>Cancelar</button>
+      <button className="primary" disabled={!ok} onClick={() => { saveLevelSet({ id: init.id, name, levels: levels.map((l) => ({ ...l, label: l.label.trim() })), isDefault }); onClose(); }}>Guardar</button>
+    </>}>
+      <label className="field"><span>Nombre</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <p className="hint">De más alto a más bajo. La nota sale sobre 10 comparando con el nivel más alto: con 10 · 7 · 5 · 2, «Satisfactorio» vale un 7.</p>
+      {levels.map((l, i) => (
+        <div key={`${i}:${levels.length}`} className="row level-row">
+          <input type="color" className="lvl-color" value={levelColor(levels, l)} onChange={(e) => setL(i, { color: e.target.value })} title="Color" />
+          <input className="grow" value={l.label} onChange={(e) => setL(i, { label: e.target.value })} placeholder="Nombre del nivel" />
+          <input className="num-in" inputMode="decimal" defaultValue={l.score} onBlur={(e) => setL(i, { score: num(e.target.value, l.score) })} aria-label="Puntos" />
+          <span className="hint">pt</span>
+          {levels.length > 2 && <button className="small" onClick={() => setLevels(levels.filter((_, j) => j !== i))}>✕</button>}
+        </div>
+      ))}
+      <button onClick={() => setLevels([...levels, { label: 'Nivel', score: 0 }])}>+ Nivel</button>
+      <label className="check"><input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} /> Usar esta escala por defecto en las rúbricas nuevas</label>
+      <LevelBar levels={levels} />
     </Modal>
   );
 }
