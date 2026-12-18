@@ -126,7 +126,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **MAE:** se quita del cuaderno (no se usa).
 - **Pantalla «Hoy»:** no, de momento.
 - **IA dentro de la app:** guardada para más adelante.
-- **Correo de EducaMadrid:** sí lo quiere; el centro ya ha dado el visto bueno para usar la app. Es lo siguiente.
+- **Correo de EducaMadrid (en pausa desde el 18-12, retomar más adelante):** el programa ya está hecho en el repositorio privado `gabrielon8/correo-educamadrid` (copia por IMAP los correos nuevos a la etiqueta «EducaMadrid» de la Gmail del cuaderno), con sus 4 secretos puestos en GitHub. **Bloqueo:** EducaMadrid no acepta IMAP/SMTP desde fuera de España (desde GitHub: `imap.educa.madrid.org:993` y `smtp:465` dan timeout; la web y Gmail sí responden). **Plan:** ejecutarlo en el servidor del padre del maestro, en España: primero probar `timeout 10 bash -c '</dev/tcp/imap.educa.madrid.org/993'` (Linux) o `Test-NetConnection imap.educa.madrid.org -Port 993` (Windows); si llega, instalador con cron cada 30 min y contraseñas en un archivo solo legible por su usuario. Alternativas: el PC con Windows del maestro, un servidor pequeño en España, un Android viejo. Después falta la parte de Claude: tarea programada cada hora que lea esa etiqueta, cree eventos/tareas y mande el resumen del día. Mientras tanto, desactivar la ejecución programada en GitHub para que no falle.
 
 ## En pausa (17-12-2026)
 - **APK para Android** (18-12-2026): en pausa; el maestro prueba antes «Instalar aplicación» desde Chrome. Plan si se retoma: Trusted Web Activity construida por GitHub Actions, firmada con clave guardada como secreto del repositorio; se actualiza sola con cada publicación.
