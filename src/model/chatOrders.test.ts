@@ -133,3 +133,17 @@ describe('orden estructura', () => {
     expect(vals).toEqual([7.25, 'Sí hechos']);
   });
 });
+
+describe('orden limpiar', () => {
+  it('borra tareas y anotaciones por id', async () => {
+    const { applyAcciones } = await import('./claudeActions');
+    const { getDoc, transact } = await import('./store');
+    transact('t', (tx) => {
+      tx.put('todos', { id: 'td_x', text: 'Tarea de ejemplo', created: '2026-12-18' } as any);
+      tx.put('annotations', { id: 'a_x', studentId: 'nadie', date: '2026-12-18', kind: 'nota', text: 'x' } as any);
+    });
+    applyAcciones([{ tipo: 'limpiar', tareas: ['td_x', 'td_no'], anotaciones: ['a_x'] } as any], 'l1');
+    expect(getDoc().todos['td_x']._del).toBeTruthy();
+    expect(getDoc().annotations['a_x']._del).toBeTruthy();
+  });
+});
