@@ -401,6 +401,29 @@ export interface CalEvent extends Meta {
   gcalId?: string;
 }
 
+/** Estado posible de una casilla de una lista de control (✓ Sí, ✗ No, ⏳ Pendiente…). Editables por lista. */
+export interface CheckState { key: string; symbol: string; label: string; color: string; /** cuenta como «hecho» en el recuento */ done?: boolean }
+/** Una casilla (columna) de la lista: «Autorización excursión», «Libro de Inglés»… */
+export interface CheckItem { id: string; name: string; date?: string; /** Pasos de la casilla, p. ej. [«Entregada», «Devuelta»]: cada uno con su marca. */ subs?: string[] }
+/** Lista de control de un grupo (Autorizaciones, Material…). Sus casillas se añaden, cambian o quitan durante el curso. */
+export interface Checklist extends Meta {
+  id: string;
+  groupId: string;
+  name: string;
+  order: number;
+  items: CheckItem[];
+  states: CheckState[];
+}
+/** Marca de un alumno en una casilla. id = `${itemId}|${studentId}`; si la casilla tiene pasos, itemId = `${casilla}~${n.º de paso}`. */
+export interface CheckMark extends Meta {
+  id: string;
+  listId: string;
+  itemId: string;
+  studentId: string;
+  value: string | null;
+  note?: string;
+}
+
 export interface Collections {
   groups: Record<string, Group>;
   students: Record<string, Student>;
@@ -425,12 +448,14 @@ export interface Collections {
   notes: Record<string, Note>;
   noteFolders: Record<string, NoteFolder>;
   resources: Record<string, Resource>;
+  checklists: Record<string, Checklist>;
+  checks: Record<string, CheckMark>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks',
 ];
 
 export interface Doc extends Collections {
@@ -441,7 +466,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {},
   };
 }
 

@@ -544,3 +544,20 @@ ul.plain li { margin: 4px 0; }
 .res-ico { font-size: 26px; }
 .pick-list button { width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 6px; }
 .pick-list button:hover { border-color: var(--line); }
+
+/* Listas de control */
+.checklists .empty-state { padding: 16px; }
+.checklist th.ck-head { min-width: 92px; }
+.checklist .head-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; font-weight: 600; cursor: pointer; padding: 2px 4px; }
+.ck-count { font-size: 11px; font-weight: 600; background: #fff3e0; color: #e65100; border-radius: 8px; padding: 0 6px; }
+.ck-count.ok { background: #e8f5e9; color: #2e7d32; }
+.checklist td.ck-cell { text-align: center; position: relative; padding: 0; }
+.checklist td.ck-cell .cell-btn { width: 100%; min-height: 34px; font-size: 18px; font-weight: 700; background: none; border: 0; cursor: pointer; }
+.ck-legend { display: inline-block; color: #fff; border-radius: 8px; padding: 0 6px; margin: 0 2px; font-size: 12px; }
+.states input.sym { width: 48px; text-align: center; }
+.checklist th.ck-sub { font-size: 12px; font-weight: 600; min-width: 74px; }
+.checklist th.ck-sub .ck-count { display: block; margin: 2px auto 0; width: fit-content; }
+.checklist td.ck-cell.step { border-left: 1px dashed var(--line); }
+.field-inline { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.sub-name { width: 120px; }
+.ck-sum { border-top: 1px solid var(--line); padding-top: 4px; }

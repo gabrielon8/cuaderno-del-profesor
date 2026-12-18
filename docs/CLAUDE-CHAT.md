@@ -69,6 +69,7 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
      "niveles": [ { "nombre": "Necesita mejora", "puntos": 2 }, … ],   // opcional: sin él, los niveles por defecto del maestro
      "criterios": [ { "nombre": "…", "peso": 1, "descriptores": ["del nivel más bajo", …, "del más alto"] } ] }`.
   Antes de crearla, enséñale la rúbrica al maestro en el chat (tabla) y espera su visto bueno.
+- `casilla`: listas de control del grupo (☑ Listas). `{ "tipo": "casilla", "grupo": "3.º A", "lista": "Autorizaciones", "casilla": "Granja escuela", "paso": "devuelta", "alumnos": ["Lucía", "Mateo"] }`. Con `"todosMenos": [...]` marca a todos menos esos (y `"restoEstado": "no"` o `"pendiente"` a los que quedan). `estado`: «sí» (por defecto), «no», «pendiente» o el nombre de un estado propio de la lista. Si la lista o la casilla no existen se crean; `"pasos": true` (o un `paso`) la crea con Entregada / Devuelta.
 - `recurso`: enlace en la biblioteca «📎 Recursos»: `{ "tipo": "recurso", "titulo": "…", "enlace": "https://…", "carpeta": "Inglés", "etiquetas": ["tema 3"], "notas": "…" }`. Los archivos se suben desde la app.
 - `apunte`: anotación del maestro en el apartado «📒 Anotaciones» (carpeta, título, texto, etiquetas). `grupo` y
   `alumnos` son opcionales; si se ponen, sale también en la ficha de esos alumnos.

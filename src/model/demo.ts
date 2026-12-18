@@ -1,3 +1,4 @@
+import { addItem, createChecklist, setMark } from './checklists';
 import { addAnnotation } from './student';
 import { fillSeats, saveSeating } from './seating';
 import type { Seating } from './types';
@@ -122,6 +123,15 @@ export function loadDemo() {
   const y = Number(t0.slice(0, 4)) - (Number(t0.slice(5, 7)) < 9 ? 1 : 0);
   saveHoliday({ name: 'Navidad', from: `${y}-12-23`, to: `${y + 1}-01-07` });
   saveHoliday({ name: 'Puente de la Constitución', from: `${y}-12-07`, to: `${y}-12-08` });
+  // Lista de control de ejemplo.
+  const cl = createChecklist(g, 'Excursión al museo', ['Autorización'], undefined, ['Entregada', 'Devuelta']);
+  const pag = addItem(cl, 'Pagado');
+  const aut = getDoc().checklists[cl].items[0].id;
+  students.forEach((s, i) => {
+    if (i !== 6) setMark(cl, `${aut}~0`, s.id, 'si');
+    if (i !== 6) setMark(cl, `${aut}~1`, s.id, i % 5 === 3 ? 'no' : i % 7 === 2 ? 'pend' : 'si');
+    if (i % 4 === 0) setMark(cl, pag, s.id, i % 8 === 0 ? 'pend' : 'si');
+  });
   transact('Tareas de ejemplo', (tx) => tasks.forEach(([text, d, important, nb], i) => tx.put('todos', {
     id: uid('td_'), text, order: i, ...(d !== undefined ? { due: addDays(t0, d) } : {}),
     ...(important ? { important: true } : {}), ...(nb ? { notebookId: nb } : {}),

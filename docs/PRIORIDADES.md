@@ -29,6 +29,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **Introducir notas rápido:** al tocar una celda sale una ventanita con el nombre del alumno y el valor, y una casilla para «saltar al siguiente alumno». Al pulsar Intro se guarda y pasa al siguiente.
 - **Comentarios en celdas** con clic derecho («no hizo el examen», «examen sin acabar», «no vino»…). El menú de clic derecho de una celda tiene: Nota, Icono, Comentario, Recursos y Enviar nota.
 - **Iconos o marcas en celdas**, sobre todo en Tutoría (casillas tipo lista de control: material, ficha de datos, autorizaciones de excursión…).
+  - ✅ **Hecho (18-12-2026):** pestaña «☑ Listas» en cada grupo: listas de control con casillas editables durante el curso (añadir, renombrar, mover, quitar), estados propios (✓ ✗ ⏳…), notas por alumno y casillas con dos pasos (**Entregada** / **Devuelta**). También desde el chat (orden `casilla`).
 - **Colores por nota** (colores condicionales).
 - Columnas de texto libre (Tutoría).
 - Copiar una estructura de un grupo a otro. Ojo: me dejó subcarpetas basura copiadas; mi app debe permitir copiar una **plantilla limpia**.

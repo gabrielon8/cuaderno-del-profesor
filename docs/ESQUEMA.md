@@ -293,3 +293,7 @@ La app rechaza archivos con un `schema` que no conoce, sin tocar los datos que y
 
 ## resources (biblioteca de recursos)
 `{ id, folder, title, url?, fileId?, fileName?, size?, notes?, tags?, subject? }`. Un recurso es un enlace (`url`) o un archivo (`fileId`). Los archivos se guardan en el dispositivo y se suben a la carpeta `archivos` de Drive; las fotos tienen id `f_xxx` (en Drive `f_xxx.jpg`) y el resto `f_xxx.ext` (mismo nombre en Drive). En una sesión del planificador, un archivo se enlaza como `recurso:<id>`.
+
+## checklists y checks (listas de control)
+`checklists`: `{ id, groupId, name, order, items: [{ id, name, date?, subs? }], states: [{ key, symbol, label, color, done? }] }`. Las casillas (`items`) se añaden, renombran, mueven o quitan durante el curso. Con `subs` (p. ej. `["Entregada","Devuelta"]`) una casilla tiene un paso por columna.
+`checks`: `{ id: "<columna>|<alumno>", listId, itemId, studentId, value, note? }`. `itemId` es el id de la casilla o, con pasos, `"<casilla>~<n.º de paso>"`. `value` es la `key` de un estado (o null).

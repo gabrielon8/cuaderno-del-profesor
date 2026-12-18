@@ -6,6 +6,7 @@
 // Formato:
 // { "cuaderno-acciones": 1, "acciones": [ { "tipo": "asistencia", ... }, ... ] }
 import { addTodo } from './todos';
+import { STEPS, addItem, createChecklist, findItem, findList, findState, markOf, setMark, stepKey } from './checklists';
 import { normalizeUrl } from './planner';
 import { colorFromSets, defaultLevels, withIds } from './rubricLevels';
 import { applyFamily, parseBirth, parseFamilyTable } from './family';
@@ -23,6 +24,7 @@ export type Accion =
   | AccionAlumno
   | { tipo: 'tutoria'; grupo: string; alumno: string; fecha: string; con?: string; resumen: string }
   | AccionRubrica
+  | { tipo: 'casilla'; grupo: string; lista: string; casilla: string; paso?: string; pasos?: boolean; fecha?: string; estado?: string; alumnos?: string[]; todosMenos?: string[]; restoEstado?: string; nota?: string }
   | { tipo: 'recurso'; titulo: string; enlace: string; carpeta?: string; etiquetas?: string[]; notas?: string; asignatura?: string }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
@@ -248,6 +250,31 @@ function one(a: Accion, out: Informe, key: string) {
         ...(a.asignatura ? { subject: a.asignatura } : {}), ...(a.carpeta ? { folder: a.carpeta } : {}), ...(a.descripcion ? { description: a.descripcion } : {}),
       } as any));
       out.hecho.push(`Rúbrica «${a.nombre}» en la biblioteca (${criteria.length} criterios, ${levels.map((l) => l.label).join(' / ')}).`);
+      return;
+    }
+    case 'casilla': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      // Lista y casilla: se crean si no existen (ids fijos para no duplicar entre dispositivos).
+      let l = findList(doc, gs.g.id, a.lista);
+      if (!l) { createChecklist(gs.g.id, a.lista, [], `cl_c_${key}`); l = getDoc().checklists[`cl_c_${key}`]; }
+      let it = findItem(l, a.casilla);
+      if (!it) { addItem(l.id, a.casilla, a.fecha ? fecha(a.fecha) : undefined, a.pasos || a.paso ? STEPS : undefined); l = getDoc().checklists[l.id]; it = findItem(l, a.casilla)!; }
+      const col = stepKey(it, a.paso);
+      if (!col) { out.problemas.push(`«${it.name}» no tiene el paso «${a.paso}».`); return; }
+      const st = findState(l, a.estado);
+      if (!st) { out.problemas.push(`Lista «${l.name}»: no conozco el estado «${a.estado}».`); return; }
+      const targets: Student[] = [];
+      if (a.todosMenos) {
+        const except = new Set<string>();
+        for (const n of a.todosMenos) { const s = findStudent(gs.list, n); if (s) except.add(s.id); else out.problemas.push(`Lista «${l.name}»: no sé quién es «${n}».`); }
+        targets.push(...gs.list.filter((s) => !except.has(s.id)));
+        const rest = a.restoEstado ? findState(l, a.restoEstado) : undefined;
+        if (rest) for (const s of gs.list.filter((x) => except.has(x.id))) setMark(l.id, col, s.id, rest.key);
+      } else {
+        for (const n of a.alumnos ?? []) { const s = findStudent(gs.list, n); if (s) targets.push(s); else out.problemas.push(`Lista «${l.name}»: no sé quién es «${n}».`); }
+      }
+      for (const s of targets) setMark(l.id, col, s.id, st.key, a.nota ?? markOf(getDoc(), col, s.id)?.note ?? null);
+      out.hecho.push(`${l.name} › ${it.name}${a.paso ? ` (${a.paso})` : ''}: ${st.symbol} a ${a.todosMenos ? `todos menos ${a.todosMenos.join(', ')}` : targets.map((s) => s.firstName).join(', ') || 'nadie'}.`);
       return;
     }
     case 'recurso': {
