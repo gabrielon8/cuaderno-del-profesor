@@ -118,6 +118,13 @@ export interface Tutoria extends Meta {
   with?: string;       // con quién (madre, padre, los dos…)
   summary?: string;
   photos?: string[];   // ids de archivo (ver src/model/files.ts)
+  /** Cómo fue el contacto: vacío = tutoría (reunión); «Llamada», «Agenda», «Correo», «Videollamada», «A la salida»… */
+  via?: string;
+  /** Motivo o título («Tutoría con la familia de Pepe», «Le cuesta la lectura»…). */
+  reason?: string;
+  time?: string;       // «16:30»
+  /** Evento del calendario del que sale (las tutorías del calendario con alumno se apuntan solas). */
+  eventId?: string;
 }
 
 /** Un cuaderno = un grupo + una asignatura (como una «clase» de Additio). */
@@ -371,7 +378,7 @@ export interface Annotation extends Meta {
   studentId: string;
   date: string; // AAAA-MM-DD
   /** positivo/negativo: conducta o trabajo; familia: reunión o contacto con la familia (tutorías); nota: otra cosa. */
-  kind: 'positivo' | 'negativo' | 'familia' | 'nota';
+  kind: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora';
   text: string;
   notebookId?: string;
 }

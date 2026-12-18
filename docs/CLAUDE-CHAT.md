@@ -73,8 +73,53 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `recurso`: enlace en la biblioteca «📎 Recursos»: `{ "tipo": "recurso", "titulo": "…", "enlace": "https://…", "carpeta": "Inglés", "etiquetas": ["tema 3"], "notas": "…" }`. Los archivos se suben desde la app.
 - `apunte`: anotación del maestro en el apartado «📒 Anotaciones» (carpeta, título, texto, etiquetas). `grupo` y
   `alumnos` son opcionales; si se ponen, sale también en la ficha de esos alumnos.
-- `tutoria`: guarda una tutoría (resumen) en la pestaña «📝 Tutorías» de la ficha. Las fotos de las hojas hechas a mano
-  se añaden en la propia app; no van en las órdenes.
+- `tutoria`: **acta de una tutoría** (historial con la familia y ficha). Si ese alumno ya tiene una tutoría ese día
+  (p. ej. la que se apuntó sola al crear el evento «Tutoría con…» en el calendario), el resumen se **añade a esa**; si no,
+  se crea. Para otros contactos: `"via": "Llamada"` (o «Nota en la agenda», «Correo», «Videollamada», «A la entrada o
+  salida»), con `"motivo"`. Las fotos de las hojas hechas a mano se añaden en la propia app.
+  Cuando el maestro manda el acta (foto o texto): léela, resume lo hablado y los acuerdos en pocas líneas, enséñale el
+  resumen y, con su visto bueno, deja la orden con la **misma fecha** que la tutoría.
+- `notas`: notas de una columna (examen, control…). Ejemplo:
+  `{ "tipo": "notas", "grupo": "4.º A", "asignatura": "Matemáticas", "trimestre": 1, "columna": "Tema 3 > Exámenes > Examen tema 3", "sobre": 8,
+     "notas": [ { "alumno": "Pepe Martín", "nota": "6", "fallos": "divisiones con resto", "fuertes": "cálculo mental" }, { "alumno": "Rosa Vega", "nota": "NP" } ] }`.
+  `nota`: número («7,5»), aciertos sobre el total de la columna («6/8»), «NP» (cuenta 0) o `null` para borrarla; sin `nota`
+  solo se añaden comentarios. `columna` es su nombre o la ruta Tema > Categoría > Columna (mira en `cuaderno.json` cómo se
+  llaman: `nodes` con `kind` folder/category/column). Si no existe y la ruta lleva carpeta, se crea dentro, sobre `sobre`
+  (por defecto 10) y con un % que encaja con los demás. `trimestre`: 1, 2 o 3 (sin él, el de la fecha de hoy).
+  `fallos` y `fuertes` van al comentario de la celda (salen en la junta como sugerencia de observación) y a la ficha del
+  alumno como «🎯 A mejorar» y «💪 Punto fuerte», con la asignatura, para los informes.
+- `observacion`: observación de evaluación para la **junta**: `{ "tipo": "observacion", "grupo": "4.º A", "alumno": "Pepe",
+  "asignatura": "Matemáticas", "trimestre": 1, "texto": "…" }`. Se añade a lo que hubiera (`"sustituir": true` para
+  cambiarla). Sin `asignatura`, va a la observación general del grupo (Hoja de junta).
+- `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
+  "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
+  sesión de esa asignatura ese día según el horario.
+- `vacaciones`: día o periodo no lectivo: `{ "tipo": "vacaciones", "nombre": "Navidad", "desde": "2027-12-23", "hasta": "2028-01-07" }`.
+
+## Qué se puede pedir desde el chat (y qué no)
+
+| En la app | Desde el chat |
+|---|---|
+| Asistencia | ✅ `asistencia` («hoy faltan todos menos…» = `restoPresentes`) |
+| Notas, comentarios de celda, columnas nuevas | ✅ `notas` (las columnas se crean dentro de un tema/categoría que ya exista) |
+| Fallos y puntos fuertes para informes | ✅ en `notas` (`fallos`, `fuertes`) o `anotacion` con `clase` `mejora` / `fuerte` |
+| Observaciones de la junta | ✅ `observacion` |
+| Ficha del alumno, familia, otros profesores, más datos | ✅ `alumno`, `familia` |
+| Tutorías, actas, llamadas (historial con familias) | ✅ `evento` (clase `tutoria` con alumno) y `tutoria` |
+| Calendario | ✅ `evento` (también directamente en Google Calendar con el conector) |
+| Tareas | ✅ `tarea` |
+| Planificador (título, detalle, deberes, diario) y vacaciones | ✅ `sesion`, `vacaciones` |
+| Listas de control (autorizaciones Entregada / Devuelta…) | ✅ `casilla` |
+| Rúbricas (biblioteca) | ✅ `rubrica` (para evaluar con una rúbrica, da la nota con `notas`) |
+| Anotaciones del maestro | ✅ `apunte` |
+| Recursos | ✅ `recurso` (enlaces; los archivos se suben en la app) |
+| Temas y categorías nuevos, pesos, plantillas, colores, horario, plano | ❌ en la app |
+| Fotos (tutorías, alumnos) | ❌ en la app |
+
+**Para contestar** («pásame la lista de hoy», «¿quién no ha devuelto la autorización?», «¿qué notas lleva Pepe?»), lee
+`cuaderno.json` y responde en el chat. Ojo: lo que acabas de dejar como orden **aún no está** en `cuaderno.json` hasta que la
+app lo aplique y sincronice; si respondes justo después, cuéntalo tú a partir de la orden (p. ej. la lista de hoy = todos los
+alumnos del grupo menos los que faltan).
 
 El código está en `src/model/claudeActions.ts` y se aplica desde `src/sync/sync.ts`.
 

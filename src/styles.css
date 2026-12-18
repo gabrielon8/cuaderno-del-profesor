@@ -561,3 +561,14 @@ ul.plain li { margin: 4px 0; }
 .field-inline { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
 .sub-name { width: 120px; }
 .ck-sum { border-top: 1px solid var(--line); padding-top: 4px; }
+
+/* Historial con familias */
+.fam-hist .fam-entry { border: 1px solid var(--line); border-left: 4px solid #4caf50; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.fam-hist .fam-entry.future { border-left-color: #1e88e5; }
+.fam-hist .fam-entry.pending { border-left-color: #fb8c00; background: #fff8e1; }
+.tag.blue { background: #e3f2fd; color: #1565c0; }
+.tag.orange { background: #fff3e0; color: #e65100; }
+.warn-line { background: #fff3e0; border-radius: 6px; padding: 6px 10px; }
+.fam-table tr.clickable { cursor: pointer; }
+.fam-table tr.clickable:hover { background: #f3f6fa; }
+.fam-table td.warn { color: #e65100; font-weight: 600; }

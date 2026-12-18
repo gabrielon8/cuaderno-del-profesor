@@ -15,24 +15,25 @@ import { Modal } from './Modal';
 import { eventTime, kindInfo } from '../model/calendar';
 
 // Ficha del alumno: se abre desde cualquier sitio con openStudent(id).
-let current: { id: string; notebookId?: string } | null = null;
+type FileTab = 'notas' | 'anot' | 'asist' | 'familia' | 'tut';
+let current: { id: string; notebookId?: string; tab?: FileTab } | null = null;
 const subs = new Set<() => void>();
-export function openStudent(id: string, notebookId?: string) { current = { id, notebookId }; subs.forEach((s) => s()); }
+export function openStudent(id: string, notebookId?: string, tab?: FileTab) { current = { id, notebookId, tab }; subs.forEach((s) => s()); }
 const close = () => { current = null; subs.forEach((s) => s()); };
 
 export function StudentFileHost() {
   const cur = useSyncExternalStore((l) => (subs.add(l), () => subs.delete(l)), () => current);
   if (!cur) return null;
-  return <StudentFileModal id={cur.id} notebookId={cur.notebookId} />;
+  return <StudentFileModal key={`${cur.id}-${cur.tab ?? ''}`} id={cur.id} notebookId={cur.notebookId} initialTab={cur.tab} />;
 }
 
 const STATUS: Record<string, string> = { F: 'Falta', FJ: 'Falta justificada', R: 'Retraso' };
 const dmy = (d: string) => d.split('-').reverse().join('/');
 
-function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string }) {
+function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebookId?: string; initialTab?: FileTab }) {
   const { doc } = useStore();
   const s = doc.students[id];
-  const [tab, setTab] = useState<'notas' | 'anot' | 'asist' | 'familia' | 'tut'>('notas');
+  const [tab, setTab] = useState<FileTab>(initialTab ?? 'notas');
   const [draft, setDraft] = useState<{ kind: Annotation['kind']; text: string; date: string; notebookId?: string }>(
     { kind: 'positivo', text: '', date: today(), notebookId });
   const [editing, setEditing] = useState<string | null>(null);
@@ -86,7 +87,7 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
         <button className={tab === 'anot' ? 'on' : ''} onClick={() => setTab('anot')}>Anotaciones ({f.annotations.length})</button>
         <button className={tab === 'asist' ? 'on' : ''} onClick={() => setTab('asist')}>Asistencia</button>
         <button className={tab === 'familia' ? 'on' : ''} onClick={() => setTab('familia')}>👪 Datos y familia{s.contacts?.length ? ` (${s.contacts.length})` : ''}</button>
-        <button className={tab === 'tut' ? 'on' : ''} onClick={() => setTab('tut')}>📝 Tutorías{f.tutorias ? ` (${f.tutorias})` : ''}</button>
+        <button className={tab === 'tut' ? 'on' : ''} onClick={() => setTab('tut')}>👪 Tutorías e historial{f.tutorias ? ` (${f.tutorias})` : ''}</button>
         <button className="primary add-file" onClick={() => setAdding(true)}>＋ Añadir a la ficha</button>
       </div>
 

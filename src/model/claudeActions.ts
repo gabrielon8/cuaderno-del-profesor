@@ -6,6 +6,11 @@
 // Formato:
 // { "cuaderno-acciones": 1, "acciones": [ { "tipo": "asistencia", ... }, ... ] }
 import { addTodo } from './todos';
+import { NP, childrenOf, colMax, parseGradeInput } from './grading';
+import { addNode, fitSiblingsTo100, setGrade, suggestedPercent } from './actions';
+import { periodsOf as termPeriods, setGroupObs, setJuntaObs } from './junta';
+import { notebookAt, periodsOf as dayPeriods, saveHoliday, saveSession, termRanges } from './planner';
+import { addActa, syncEventTutoria } from './familyLog';
 import { STEPS, addItem, createChecklist, findItem, findList, findState, markOf, setMark, stepKey } from './checklists';
 import { normalizeUrl } from './planner';
 import { colorFromSets, defaultLevels, withIds } from './rubricLevels';
@@ -20,13 +25,28 @@ export type Accion =
   | { tipo: 'familia'; grupo: string; tabla: string }
   | { tipo: 'tarea'; texto: string }
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
-  | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota'; texto: string; fecha?: string }
+  | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora'; texto: string; fecha?: string }
   | AccionAlumno
-  | { tipo: 'tutoria'; grupo: string; alumno: string; fecha: string; con?: string; resumen: string }
+  | { tipo: 'tutoria'; grupo: string; alumno: string; fecha: string; con?: string; resumen: string; via?: string; motivo?: string }
   | AccionRubrica
   | { tipo: 'casilla'; grupo: string; lista: string; casilla: string; paso?: string; pasos?: boolean; fecha?: string; estado?: string; alumnos?: string[]; todosMenos?: string[]; restoEstado?: string; nota?: string }
   | { tipo: 'recurso'; titulo: string; enlace: string; carpeta?: string; etiquetas?: string[]; notas?: string; asignatura?: string }
+  | AccionNotas
+  | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
+  | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
+  | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
+
+/**
+ * Notas de una columna (p. ej. un examen). `columna` es su nombre o la ruta «Tema 3 > Exámenes > Examen tema 3»;
+ * si no existe y la ruta lleva carpeta, se crea dentro (con `sobre` como nota máxima y `peso` si viene).
+ * Cada nota: número («7,5»), aciertos («6/8»), «NP» o vacío para borrar. `fallos` y `fuertes` quedan en el
+ * comentario de la celda y en la ficha del alumno (🎯 A mejorar / 💪 Punto fuerte), para los informes.
+ */
+export interface AccionNotas {
+  tipo: 'notas'; grupo: string; asignatura: string; trimestre?: string | number; columna: string; sobre?: number; peso?: number; fecha?: string;
+  notas: { alumno: string; nota?: string | number | null; comentario?: string; fallos?: string; fuertes?: string }[];
+}
 
 /** Rúbrica para la biblioteca. Niveles de menor a mayor; si no vienen, los del maestro por defecto. */
 export interface AccionRubrica {
@@ -111,6 +131,59 @@ function groupStudents(doc: Doc, grupo: string, out: Informe): { g: Group; list:
   return { g, list: live(doc.students).filter((s) => s.groupId === g.id).sort((a, b) => a.order - b.order) };
 }
 
+function findNotebook(doc: Doc, groupId: string, subject: string, out: Informe) {
+  const nbs = live(doc.notebooks).filter((n) => n.groupId === groupId);
+  const ALIAS: Record<string, string> = { mates: 'matematicas', mate: 'matematicas', mat: 'matematicas', cono: 'conocimiento', ef: 'educacionfisica', fisica: 'educacionfisica', plastica: 'artistica', english: 'ingles' };
+  const n0 = norm(subject);
+  const n = ALIAS[n0] ?? n0;
+  const uniq = (f: (x: string) => boolean) => { const h = nbs.filter((x) => f(norm(x.subject))); return h.length === 1 ? h[0] : undefined; };
+  const hit = nbs.find((x) => norm(x.subject) === n)
+    ?? uniq((x) => x.startsWith(n) || n.startsWith(x)) ?? uniq((x) => x.includes(n)) ?? (n.length >= 3 ? uniq((x) => x.startsWith(n.slice(0, 3))) : undefined);
+  if (!hit) out.problemas.push(`No encuentro el cuaderno «${subject}» en ese grupo${nbs.length ? ` (hay: ${nbs.map((x) => x.subject).join(', ')})` : ''}.`);
+  return hit;
+}
+
+/** Trimestre del cuaderno: por número («2»), por nombre, o el de hoy (sep–dic 1.º, ene–mar 2.º, abr–jun 3.º). */
+function findTerm(doc: Doc, notebookId: string, t?: string | number) {
+  const terms = live(doc.terms).filter((x) => x.notebookId === notebookId).sort((a, b) => a.order - b.order);
+  if (t !== undefined && t !== '') {
+    const k = String(t).match(/\d/)?.[0];
+    if (k && terms[Number(k) - 1]) return { term: terms[Number(k) - 1], idx: Number(k) - 1 };
+    const byName = terms.findIndex((x) => norm(x.name) === norm(String(t)));
+    if (byName >= 0) return { term: terms[byName], idx: byName };
+    return undefined;
+  }
+  const d = today();
+  const idx = Math.max(0, termRanges(d).findIndex((r) => d >= r.from && d <= r.to));
+  return terms[idx] ? { term: terms[idx], idx } : terms.length ? { term: terms[0], idx: 0 } : undefined;
+}
+
+/** Columna por nombre o ruta; la crea si no existe y la ruta tiene carpeta. */
+function findOrCreateColumn(doc: Doc, termId: string, path: string, opts: { sobre?: number; peso?: number; fecha?: string }, out: Informe, key: string) {
+  const made = doc.nodes[`n_c_${key}`];
+  if (made && !made._del) return made;
+  const parts = path.split(/\s*[>›/]\s*/).map((x) => x.trim()).filter(Boolean);
+  const name = parts.pop()!;
+  const nodes = live(doc.nodes).filter((x) => x.termId === termId);
+  let parentId: string | null = null;
+  for (const p of parts) {
+    const kids: typeof nodes = childrenOf(getDoc(), termId, parentId).filter((x) => x.kind !== 'column');
+    const hit = kids.find((x) => norm(x.name) === norm(p)) ?? nodes.find((x) => x.kind !== 'column' && norm(x.name) === norm(p) && (parentId === null || x.parentId === parentId));
+    if (!hit) { out.problemas.push(`No encuentro «${p}» en ese trimestre.`); return undefined; }
+    parentId = hit.id;
+  }
+  const cols = nodes.filter((x) => x.kind === 'column' && norm(x.name) === norm(name) && (!parts.length || x.parentId === parentId));
+  if (cols.length === 1) return cols[0];
+  if (cols.length > 1) { out.problemas.push(`Hay ${cols.length} columnas «${name}»: dime la ruta (Tema > Categoría > Columna).`); return undefined; }
+  if (!parts.length) { out.problemas.push(`No encuentro la columna «${name}». Dime dónde crearla (p. ej. «Tema 3 > Exámenes > ${name}»).`); return undefined; }
+  const sib = childrenOf(getDoc(), termId, parentId).map((x) => x.weight);
+  const weight = opts.peso ?? suggestedPercent(sib);
+  const id = addNode(termId, parentId, 'column', name, { ...(opts.sobre ? { max: opts.sobre } : {}), weight, ...(opts.fecha ? { date: opts.fecha } : {}) }, `n_c_${key}`);
+  const fit = fitSiblingsTo100(id);
+  out.hecho.push(`Columna nueva «${parts.join(' › ')} › ${name}»${opts.sobre ? ` (sobre ${opts.sobre})` : ''}${fit ? `; porcentajes: ${fit}` : ''}.`);
+  return getDoc().nodes[id];
+}
+
 function one(a: Accion, out: Informe, key: string) {
   const doc = getDoc();
   switch (a.tipo) {
@@ -159,12 +232,16 @@ function one(a: Accion, out: Informe, key: string) {
       }
       const id = `ev_c_${key}`;
       if (getDoc().events[id]) return;
-      transact(`Nuevo evento «${a.titulo}» (Claude)`, (tx) => tx.put('events', {
-        id, title: a.titulo, date: fecha(a.fecha), kind: a.clase ?? 'otro',
-        ...(a.inicio ? { start: a.inicio } : {}), ...(a.fin ? { endTime: a.fin } : {}), ...(groupId ? { groupId } : {}),
-        ...(studentId ? { studentId } : {}), ...(a.nota ? { notes: a.nota } : {}), ...(a.lugar ? { place: a.lugar } : {}),
-        ...(a.inicio ? { remind: [60] } : { remind: [1440] }),
-      } as any));
+      transact(`Nuevo evento «${a.titulo}» (Claude)`, (tx) => {
+        const ev = {
+          id, title: a.titulo, date: fecha(a.fecha), kind: a.clase ?? 'otro',
+          ...(a.inicio ? { start: a.inicio } : {}), ...(a.fin ? { endTime: a.fin } : {}), ...(groupId ? { groupId } : {}),
+          ...(studentId ? { studentId } : {}), ...(a.nota ? { notes: a.nota } : {}), ...(a.lugar ? { place: a.lugar } : {}),
+          ...(a.inicio ? { remind: [60] } : { remind: [1440] }),
+        } as any;
+        tx.put('events', ev);
+        syncEventTutoria(tx, ev, id);
+      });
       out.hecho.push(`Evento «${a.titulo}» el ${fecha(a.fecha).split('-').reverse().join('/')}${a.inicio ? ` a las ${a.inicio}` : ''}.`);
       return;
     }
@@ -228,8 +305,13 @@ function one(a: Accion, out: Informe, key: string) {
       if (!s) { out.problemas.push(`Tutoría: no sé quién es «${a.alumno}» en ${gs.g.name}.`); return; }
       const id = `tu_c_${key}`;
       if (getDoc().tutorias[id]) return;
-      transact('Tutoría (Claude)', (tx) => tx.put('tutorias', { id, studentId: s.id, date: fecha(a.fecha), ...(a.con ? { with: a.con } : {}), summary: a.resumen } as any));
-      out.hecho.push(`Tutoría de ${s.firstName} del ${fecha(a.fecha).split('-').reverse().join('/')}.`);
+      if (a.via && a.via !== 'Tutoría') {
+        transact('Contacto con la familia (Claude)', (tx) => tx.put('tutorias', { id, studentId: s.id, date: fecha(a.fecha), via: a.via, ...(a.motivo ? { reason: a.motivo } : {}), ...(a.con ? { with: a.con } : {}), summary: a.resumen } as any));
+        out.hecho.push(`${a.via} con la familia de ${s.firstName} del ${fecha(a.fecha).split('-').reverse().join('/')}.`);
+        return;
+      }
+      const r = addActa(s.id, fecha(a.fecha), a.resumen, { with: a.con, id });
+      out.hecho.push(`${r.created ? 'Tutoría' : 'Acta añadida a la tutoría'} de ${s.firstName} del ${fecha(a.fecha).split('-').reverse().join('/')} (historial con la familia).`);
       return;
     }
     case 'rubrica': {
@@ -275,6 +357,87 @@ function one(a: Accion, out: Informe, key: string) {
       }
       for (const s of targets) setMark(l.id, col, s.id, st.key, a.nota ?? markOf(getDoc(), col, s.id)?.note ?? null);
       out.hecho.push(`${l.name} › ${it.name}${a.paso ? ` (${a.paso})` : ''}: ${st.symbol} a ${a.todosMenos ? `todos menos ${a.todosMenos.join(', ')}` : targets.map((s) => s.firstName).join(', ') || 'nadie'}.`);
+      return;
+    }
+    case 'notas': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const nb = findNotebook(doc, gs.g.id, a.asignatura, out); if (!nb) return;
+      const t = findTerm(doc, nb.id, a.trimestre);
+      if (!t) { out.problemas.push(`${nb.subject}: no encuentro el trimestre «${a.trimestre}».`); return; }
+      // Idempotente: si esta orden ya creó la columna en otro dispositivo, no la duplica.
+      const col = findOrCreateColumn(getDoc(), t.term.id, a.columna, { sobre: a.sobre, peso: a.peso, fecha: a.fecha ? fecha(a.fecha) : undefined }, out, key);
+      if (!col) return;
+      const puestas: string[] = [];
+      a.notas.forEach((n, i) => {
+        const s = findStudent(gs.list, n.alumno);
+        if (!s) { out.problemas.push(`${col.name}: no sé quién es «${n.alumno}».`); return; }
+        let value: number | string | null | undefined;
+        if (n.nota !== undefined) {
+          if ((col.type ?? 'number') === 'number' || col.type === 'rubric') {
+            const r = parseGradeInput(String(n.nota ?? ''), colMax(col));
+            if ('error' in r) { out.problemas.push(`${col.name} · ${s.firstName}: ${r.error}`); return; }
+            value = r.value;
+          } else value = n.nota === null ? null : String(n.nota);
+        }
+        const cur = getDoc().grades[`${col.id}|${s.id}`];
+        const parts = [n.comentario, n.fuertes && `💪 ${n.fuertes}`, n.fallos && `🎯 ${n.fallos}`].filter(Boolean).join(' · ');
+        const comment = parts ? (cur?.comment && !cur.comment.includes(parts) ? `${cur.comment} · ${parts}` : parts) : undefined;
+        setGrade(col.id, s.id, value === undefined ? (cur && !cur._del ? cur.value : null) : value, comment);
+        const d = a.fecha ? fecha(a.fecha) : today();
+        transact('Ficha (Claude)', (tx) => {
+          if (n.fuertes) tx.put('annotations', { id: `a_c_${key}_${i}_f`, studentId: s.id, date: d, kind: 'fuerte', notebookId: nb.id, text: `${col.name}: ${n.fuertes}` } as any);
+          if (n.fallos) tx.put('annotations', { id: `a_c_${key}_${i}_m`, studentId: s.id, date: d, kind: 'mejora', notebookId: nb.id, text: `${col.name}: ${n.fallos}` } as any);
+        });
+        puestas.push(`${s.firstName}${value !== undefined && value !== null ? ` ${value === NP ? 'NP' : String(value).replace('.', ',')}` : ''}`);
+      });
+      if (puestas.length) out.hecho.push(`${nb.subject} › ${t.term.name} › ${col.name}: ${puestas.join(', ')}.`);
+      return;
+    }
+    case 'observacion': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const s = findStudent(gs.list, a.alumno);
+      if (!s) { out.problemas.push(`Observación: no sé quién es «${a.alumno}» en ${gs.g.name}.`); return; }
+      if (a.asignatura) {
+        const nb = findNotebook(doc, gs.g.id, a.asignatura, out); if (!nb) return;
+        const t = findTerm(doc, nb.id, a.trimestre);
+        const period = t ? `T${t.idx + 1}` : 'T1';
+        const prev = doc.juntas?.[`nb|${nb.id}|${period}|${s.id}`];
+        const old = prev && !prev._del ? prev.text?.trim() : '';
+        if (old?.includes(a.texto.trim())) return;
+        setJuntaObs(nb.id, period, s.id, a.sustituir || !old ? a.texto.trim() : `${old} ${a.texto.trim()}`);
+        out.hecho.push(`Observación de ${s.firstName} en ${nb.subject} (${termPeriods(doc, nb.id).find((p) => p.key === period)?.label ?? period}).`);
+      } else {
+        const d = today();
+        const idx = Math.max(0, termRanges(d).findIndex((r) => d >= r.from && d <= r.to));
+        const period = a.trimestre ? `T${String(a.trimestre).match(/\d/)?.[0] ?? idx + 1}` : `T${idx + 1}`;
+        const prev = doc.juntas?.[`group|${gs.g.id}|${period}|${s.id}`];
+        const old = prev && !prev._del ? prev.text?.trim() : '';
+        if (old?.includes(a.texto.trim())) return;
+        setGroupObs(gs.g.id, period, s.id, a.sustituir || !old ? a.texto.trim() : `${old} ${a.texto.trim()}`);
+        out.hecho.push(`Observación general de ${s.firstName} (${period}).`);
+      }
+      return;
+    }
+    case 'sesion': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const nb = findNotebook(doc, gs.g.id, a.asignatura, out); if (!nb) return;
+      const d = fecha(a.fecha);
+      const ps = dayPeriods(doc).filter((p) => !p.label && notebookAt(doc, d, p.id) === nb.id);
+      const p = a.hora ? ps.find((x) => x.start === a.hora) ?? ps.find((x) => x.start <= a.hora! && x.end > a.hora!) : ps[0];
+      if (!p) { out.problemas.push(`${nb.subject}: el ${d.split('-').reverse().join('/')} no tiene sesión en el horario${a.hora ? ` a las ${a.hora}` : ''}.`); return; }
+      saveSession(d, p.id, {
+        ...(a.titulo !== undefined ? { title: a.titulo } : {}), ...(a.detalle !== undefined ? { plan: a.detalle } : {}),
+        ...(a.deberes !== undefined ? { homework: a.deberes } : {}), ...(a.diario !== undefined ? { diary: a.diario } : {}),
+        ...(a.hecha !== undefined ? { done: a.hecha } : {}),
+      }, 'Sesión (Claude)');
+      out.hecho.push(`Planificador: ${nb.subject} ${d.split('-').reverse().join('/')} ${p.start}${a.titulo ? ` «${a.titulo}»` : ''}.`);
+      return;
+    }
+    case 'vacaciones': {
+      const id = `hol_c_${key}`;
+      if (getDoc().holidays?.[id]) return;
+      saveHoliday({ id, name: a.nombre, from: fecha(a.desde), to: a.hasta ? fecha(a.hasta) : undefined });
+      out.hecho.push(`No lectivo: ${a.nombre} (${fecha(a.desde).split('-').reverse().join('/')}${a.hasta ? `–${fecha(a.hasta).split('-').reverse().join('/')}` : ''}).`);
       return;
     }
     case 'recurso': {

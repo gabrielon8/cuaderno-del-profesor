@@ -76,8 +76,9 @@ export function addNode(
   kind: Node['kind'],
   name: string,
   extra: Partial<Pick<Node, 'type' | 'max' | 'options' | 'weight' | 'date' | 'calc' | 'rubricId' | 'criteria'>> = {},
+  fixedId?: string,
 ): string {
-  const id = uid('n_');
+  const id = fixedId ?? uid('n_');
   const siblings = childrenOf(getDoc(), termId, parentId);
   let { type, options } = extra;
   if (kind === 'column') {

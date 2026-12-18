@@ -88,4 +88,6 @@ export const ANNOTATION_KINDS: Record<Annotation['kind'], { label: string; icon:
   negativo: { label: 'Negativo', icon: '👎' },
   familia: { label: 'Familia / tutoría', icon: '👪' },
   nota: { label: 'Nota', icon: '📝' },
+  fuerte: { label: 'Punto fuerte', icon: '💪' },
+  mejora: { label: 'A mejorar', icon: '🎯' },
 };

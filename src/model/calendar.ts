@@ -1,3 +1,4 @@
+import { syncEventTutoria } from './familyLog';
 // Calendario de eventos (tutorías, exámenes, reuniones, salidas…) y su
 // traducción a eventos de Google Calendar.
 import { live } from './grading';
@@ -153,7 +154,9 @@ export const eventAnnotationId = (eventId: string) => `a_ev_${eventId}`;
 export function saveEvent(e: EventData, opts: { toFile?: boolean } = {}): string {
   const id = e.id ?? uid('ev_');
   transact(e.id ? `Editar evento «${e.title}»` : `Nuevo evento «${e.title}»`, (tx) => {
-    tx.put('events', clean({ ...e, id }));
+    const ev = clean({ ...e, id });
+    tx.put('events', ev);
+    syncEventTutoria(tx, ev as CalEvent, id);
     const aid = eventAnnotationId(id);
     const note = e.notes?.trim();
     if (opts.toFile && e.studentId && note) {
@@ -169,6 +172,7 @@ export function saveEvent(e: EventData, opts: { toFile?: boolean } = {}): string
 export function removeEvent(id: string) {
   transact('Borrar evento', (tx) => {
     tx.remove('events', id);
+    syncEventTutoria(tx, null, id);
     if (tx.get('annotations', eventAnnotationId(id))) tx.remove('annotations', eventAnnotationId(id));
   });
 }
