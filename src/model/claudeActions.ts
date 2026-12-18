@@ -9,7 +9,7 @@ import { describeRule, removeWatchRule, saveWatchRule } from './watch';
 import { addTodo } from './todos';
 import { addSanction, nextSchoolDays, sanctionsOn, setSanctionDone } from './sanctions';
 import { NP, childrenOf, colMax, parseGradeInput } from './grading';
-import { addNode, fitSiblingsTo100, setGrade, suggestedPercent } from './actions';
+import { addNode, createGroup, fitSiblingsTo100, removeGroup, renameGroup, setGrade, suggestedPercent } from './actions';
 import { periodsOf as termPeriods, setGroupObs, setJuntaObs } from './junta';
 import { notebookAt, periodsOf as dayPeriods, saveHoliday, saveSession, termRanges } from './planner';
 import { addActa, syncEventTutoria } from './familyLog';
@@ -38,6 +38,7 @@ export type Accion =
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
+  | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
@@ -455,6 +456,27 @@ function one(a: Accion, out: Informe, key: string) {
       const dates = a.fechas?.length ? a.fechas.map((f) => fecha(f)) : nextSchoolDays(fecha(a.fecha), Math.max(1, a.dias ?? 1));
       addSanction({ studentIds: ids, dates, what: a.que || 'Sin recreo', reason: a.motivo, phone: a.aviso !== false, seriesId: `sr_c_${key}` });
       out.hecho.push(`⛔ ${a.que || 'Sin recreo'}: ${names} (${dates.map((d) => d.split('-').reverse().slice(0, 2).join('/')).join(', ')}).`);
+      return;
+    }
+    case 'grupo': {
+      // Crear, renombrar o borrar un grupo. Si hay dos con el mismo nombre, Claude manda también el id.
+      const all = live(doc.groups);
+      if (a.crear) {
+        if (findGroup(doc, a.grupo) && norm(findGroup(doc, a.grupo)!.name) === norm(a.grupo)) { out.problemas.push(`Ya hay un grupo «${a.grupo}».`); return; }
+        createGroup(a.grupo.trim(), a.curso, `g_c_${key}`);
+        out.hecho.push(`Grupo creado: ${a.grupo.trim()}.`);
+        return;
+      }
+      const same = all.filter((g) => norm(g.name) === norm(a.grupo));
+      const g = a.id ? all.find((x) => x.id === a.id) : same.length === 1 ? same[0] : same.length ? undefined : findGroup(doc, a.grupo);
+      if (!g) { out.problemas.push(same.length > 1 ? `Hay ${same.length} grupos «${a.grupo}»: no sé cuál.` : `No encuentro el grupo «${a.grupo}».`); return; }
+      if (a.borrar) {
+        const n = live(doc.students).filter((x) => x.groupId === g.id).length;
+        removeGroup(g.id);
+        out.hecho.push(`Grupo borrado: ${g.name} (${n} alumno${n === 1 ? '' : 's'}). Se puede deshacer con ↶.`);
+        return;
+      }
+      if (a.nombre?.trim()) { renameGroup(g.id, a.nombre.trim()); out.hecho.push(`Grupo «${g.name}» → «${a.nombre.trim()}».`); }
       return;
     }
     case 'vigilancia': {

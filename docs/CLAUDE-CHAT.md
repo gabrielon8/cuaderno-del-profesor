@@ -94,6 +94,11 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
+- `grupo`: crear, renombrar o borrar un grupo. `{ "tipo": "grupo", "grupo": "4.º A", "crear": true, "curso": "4.º Primaria" }`,
+  `{ "tipo": "grupo", "grupo": "3.º A", "nombre": "3.º B" }`, `{ "tipo": "grupo", "grupo": "3.º A", "borrar": true }`.
+  Borrar quita también sus alumnos, cuadernos, notas, asistencia, castigos, listas, tutorías, anotaciones, tareas y eventos
+  (se puede deshacer con ↶ en ese dispositivo). **Antes de borrar, enseña al maestro qué grupo y cuántos alumnos, y espera su sí.**
+  Si hay dos grupos con el mismo nombre, añade `"id"` (el de `groups`).
 - `vigilancia`: regla que el maestro manda vigilar. La app la comprueba sola y, al saltar, el alumno sale en rojo en
   «🔔 A vigilar» y se crea **una sola vez** la tarea (importante; con `"aviso": true`, también aviso a las 9:00 en el móvil).
   `{ "tipo": "vigilancia", "nombre": "Absentismo", "que": "faltas injustificadas", "cuantas": 5, "periodo": "mes", "tarea": "Llamar a la familia" }`

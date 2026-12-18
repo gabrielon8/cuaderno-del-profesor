@@ -56,3 +56,28 @@ describe('órdenes del chat: notas, observaciones', () => {
     expect(getDoc().juntas[`nb|${nb}|T1|${pepe.id}`].text).toBe('Mejora en cálculo. Repasar divisiones.');
   });
 });
+
+describe('orden grupo y borrar grupo', () => {
+  it('borra el grupo con todo lo suyo (castigos, tareas, listas…) y distingue grupos con el mismo nombre', async () => {
+    const { __reset, getDoc } = await import('./store');
+    const { createGroup, addStudents } = await import('./actions');
+    const { live } = await import('./grading');
+    const { addSanction } = await import('./sanctions');
+    const { applyAcciones } = await import('./claudeActions');
+    __reset();
+    const a = createGroup('3.º A'); const b = createGroup('3.º A');
+    addStudents(b, [{ firstName: 'Pepe', lastName: 'Gil' }]);
+    const pepe = live(getDoc().students)[0];
+    addSanction({ studentIds: [pepe.id], dates: ['2027-01-11'], what: 'Sin recreo', phone: true });
+    applyAcciones([{ tipo: 'grupo', grupo: '3.º A', borrar: true }], 'g1');
+    expect(live(getDoc().groups)).toHaveLength(2); // ambiguo: no borra
+    applyAcciones([{ tipo: 'grupo', grupo: '3.º A', id: b, borrar: true }], 'g2');
+    expect(live(getDoc().groups).map((g) => g.id)).toEqual([a]);
+    expect(live(getDoc().sanctions)).toHaveLength(0);
+    expect(live(getDoc().todos)).toHaveLength(0);
+    expect(live(getDoc().events)).toHaveLength(0);
+    expect(live(getDoc().annotations)).toHaveLength(0);
+    applyAcciones([{ tipo: 'grupo', grupo: '3.º A', nombre: '3.º B' }, { tipo: 'grupo', grupo: '4.º A', crear: true, curso: '4.º Primaria' }], 'g3');
+    expect(live(getDoc().groups).map((g) => g.name).sort()).toEqual(['3.º B', '4.º A']);
+  });
+});

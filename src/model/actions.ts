@@ -4,6 +4,7 @@ import { childrenOf, gradeId, live, rubricScore } from './grading';
 import { getDoc, transact, uid, type Tx } from './store';
 import { defaultTopic, DEFAULT_TOPICS, putTree } from './templates';
 import type { AttendanceStatus, ColumnType, Node, Notebook, Rubric, ScaleOption, TemplateNode } from './types';
+import { COLLECTIONS } from './types';
 
 /** Categorías de un tema por asignatura (los pesos están en templates.ts). */
 export const DEFAULT_CATEGORIES: Record<string, string[]> = Object.fromEntries(
@@ -25,8 +26,9 @@ export const COLOR_PRESET: ScaleOption[] = [
 
 const nextOrder = (items: { order: number }[]) => (items.length ? Math.max(...items.map((i) => i.order)) + 1 : 0);
 
-export function createGroup(name: string, course?: string): string {
-  const id = uid('g_');
+export function createGroup(name: string, course?: string, fixedId?: string): string {
+  const id = fixedId ?? uid('g_');
+  if (getDoc().groups[id]) return id;
   transact(`Crear grupo ${name}`, (tx) =>
     tx.put('groups', { id, name, course, order: nextOrder(live(getDoc().groups)) }));
   return id;
@@ -237,8 +239,18 @@ export function removeGroup(id: string) {
   const nbs = live(doc.notebooks).filter((n) => n.groupId === id);
   transact('Borrar grupo', (tx) => {
     for (const nb of nbs) removeNotebookTx(tx, nb.id);
-    for (const s of live(doc.students)) if (s.groupId === id) tx.remove('students', s.id);
-    for (const a of live(doc.attendance)) if (a.groupId === id) tx.remove('attendance', a.id);
+    const studs = new Set(live(doc.students).filter((s) => s.groupId === id).map((s) => s.id));
+    for (const sid of studs) tx.remove('students', sid);
+    // Todo lo que cuelga del grupo o de sus alumnos: asistencia, castigos, listas, tutorías, anotaciones,
+    // tareas y eventos del grupo, reglas de vigilancia… (los eventos borrados se quitan también de Google Calendar).
+    for (const c of COLLECTIONS) {
+      if (c === 'groups' || c === 'students') continue;
+      for (const r of live(doc[c] as Record<string, { id: string; _del?: true; groupId?: string; studentId?: string }>)) {
+        if (r.groupId === id || (r.studentId && studs.has(r.studentId))) tx.remove(c, r.id);
+      }
+    }
+    // Tareas de castigos y de reglas de vigilancia de esos alumnos (no llevan groupId en todos los casos).
+    for (const sn of live(doc.sanctions ?? {})) if (studs.has(sn.studentId)) { tx.remove('todos', `td_cs_${sn.id}`); tx.remove('events', `ev_t_td_cs_${sn.id}`); }
     tx.remove('groups', id);
   });
 }

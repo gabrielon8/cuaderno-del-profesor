@@ -1,5 +1,7 @@
 # Funciones de Additio que uso de verdad (para diseñar mi cuaderno del profesor)
 
+> **18-12-2026:** el maestro piensa empezar a usarla en el **2.º trimestre del curso 2026-27** (desde el 8 de enero de 2027), no en septiembre de 2027.
+
 > **Esta es la lista que manda.** La escribió el maestro. La app es para el curso **2027-28**; en 2026-27 sigue con Additio, así que no hace falta importar nada de este año. El orden de trabajo es el de «Prioridades para mi app» (al final). `ADDITIO-REVISION.md` queda como detalle técnico.
 
 Revisión del 16-12-2026, hecha solo mirando y apartado por apartado del menú lateral. El objetivo es construir **mi propia app para el curso que viene**, con lo que uso y mejor. No importan ni mis alumnos ni cómo están montadas mis asignaturas este año. Aquí no hay nombres, notas ni observaciones.
