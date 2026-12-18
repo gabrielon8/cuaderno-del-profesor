@@ -19,6 +19,7 @@ import { Modal, PromptModal } from './Modal';
 import { TodoBoard, TodoChip } from './Todos';
 import { pendingTodos } from '../model/todos';
 import { NotesView } from './Notes';
+import { ResourcesView } from './Resources';
 import { AddNodeForm, NodeEditor } from './NodeEditor';
 import { WeightsEditor } from './Weights';
 import { addNextTopic, nextTopicNumber } from '../model/templates';
@@ -52,6 +53,7 @@ type View =
   | { k: 'calendar'; eventId?: string }
   | { k: 'todos' }
   | { k: 'notes' }
+  | { k: 'resources' }
   | { k: 'curriculum' }
   | { k: 'group'; groupId: string; tab: 'students' | 'attendance' | 'junta' | 'plano'; date?: string }
   | { k: 'notebook'; notebookId: string; termId?: string };
@@ -162,6 +164,9 @@ export function App() {
   } else if (v.k === 'calendar') {
     title = 'Calendario';
     body = <CalendarView key={v.eventId ?? ''} doc={doc} initialEvent={v.eventId} />;
+  } else if (v.k === 'resources') {
+    title = 'Recursos';
+    body = <ResourcesView />;
   } else if (v.k === 'notes') {
     title = 'Anotaciones';
     body = <NotesView />;
@@ -234,6 +239,7 @@ export function App() {
           <hr />
           <button className={v.k === 'todos' ? 'on' : ''} onClick={() => setView({ k: 'todos' })}>✅ Tareas{(() => { const n = pendingTodos(doc).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
           <button className={v.k === 'notes' ? 'on' : ''} onClick={() => setView({ k: 'notes' })}>📒 Anotaciones</button>
+          <button className={v.k === 'resources' ? 'on' : ''} onClick={() => setView({ k: 'resources' })}>📎 Recursos</button>
           <button className={v.k === 'calendar' ? 'on' : ''} onClick={() => setView({ k: 'calendar' })}>📅 Calendario</button>
           <button className={v.k === 'planner' ? 'on' : ''} onClick={() => setView({ k: 'planner' })}>🗓 Planificador</button>
           <button className={v.k === 'rubrics' ? 'on' : ''} onClick={() => setView({ k: 'rubrics' })}>▦ Rúbricas</button>

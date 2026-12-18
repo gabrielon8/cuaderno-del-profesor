@@ -102,6 +102,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 5. **Informes de junta en PDF** (lo que hoy hago fuera): colores, resúmenes, observaciones y regla de compensatoria.
 6. **Rúbricas** (criterios × niveles) creadas con ayuda de IA y vinculables a columnas. ✅ *Hecho (18-12-2026): carpetas en la biblioteca; niveles de serie Excelente 10 · Satisfactorio 7 · En proceso 5 · Necesita mejora 2 con colores de verde a rojo; «🎚 Mis niveles» para crear y editar escalas propias (nombre, puntos y color) y elegir la de por defecto; cambiar la escala de una rúbrica conservando los descriptores; Claude y la importación usan esos niveles y colores.*
 7. **Recursos:** archivos y enlaces, vinculables a sesiones.
+   - ✅ **Hecho (18-12-2026):** biblioteca «📎 Recursos» con carpetas (Imprimir, Compensatoria, Profesor, por asignatura…), enlaces y archivos (se guardan en Drive), buscador y etiquetas; se enlazan a sesiones del planificador con «📎 De Recursos…». Claude puede añadir enlaces desde el chat (orden `recurso`).
 8. **Más adelante:** pantalla «Hoy» completa (Ayer · Hoy · Mañana, con color por grupo y botones a programación y cuaderno); asistencia, plano de clase, alumno aleatorio, LOMLOE y familias.
 
 ## Hecho fuera de la lista

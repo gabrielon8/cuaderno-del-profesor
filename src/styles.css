@@ -537,3 +537,10 @@ ul.plain li { margin: 4px 0; }
 .level-row { align-items: center; margin-bottom: 6px; }
 .level-row input.grow { flex: 1; }
 .folder-chips { margin: 6px 0 10px; }
+.res-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 6px; }
+.res-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+.res-open { display: flex; gap: 10px; align-items: center; text-align: left; background: none; border: none; padding: 0; cursor: pointer; }
+.res-open small { display: block; }
+.res-ico { font-size: 26px; }
+.pick-list button { width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 6px; }
+.pick-list button:hover { border-color: var(--line); }

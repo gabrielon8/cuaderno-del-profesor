@@ -40,3 +40,22 @@ describe('escalas de niveles de rúbrica', () => {
     expect(p).toContain('Necesita mejora (2), En proceso (5), Satisfactorio (7), Excelente (10)');
   });
 });
+
+describe('rúbrica por orden de Claude', () => {
+  beforeEach(() => __reset());
+  it('con mis niveles por defecto y descriptores de menor a mayor', async () => {
+    const { applyAcciones } = await import('./claudeActions');
+    const { live } = await import('./grading');
+    const r = applyAcciones([{ tipo: 'rubrica', nombre: 'Lectura en voz alta', carpeta: 'Lengua', criterios: [
+      { nombre: 'Fluidez', peso: 2, descriptores: ['Se atasca mucho', 'Algunas pausas', 'Lee seguido', 'Lee con soltura'] },
+    ] }], 'k');
+    expect(r.problemas).toEqual([]);
+    const rub = live(getDoc().rubrics)[0];
+    expect(rub).toMatchObject({ name: 'Lectura en voz alta', folder: 'Lengua' });
+    const top = rub.levels.at(-1)!;
+    expect(top).toMatchObject({ label: 'Excelente', score: 10, color: '#4caf50' });
+    expect(rub.criteria[0].descriptors[top.id]).toBe('Lee con soltura');
+    applyAcciones([{ tipo: 'rubrica', nombre: 'Otra', criterios: [{ nombre: 'X' }] }], 'k'); // mismo archivo
+    expect(live(getDoc().rubrics)).toHaveLength(1);
+  });
+});

@@ -93,6 +93,20 @@ export interface Note extends Meta {
   pinned?: boolean;
 }
 
+/** Recurso de la biblioteca: un enlace o un archivo (guardado aparte, ver files.ts). */
+export interface Resource extends Meta {
+  id: string;
+  folder: string;
+  title: string;
+  url?: string;        // enlace
+  fileId?: string;     // archivo
+  fileName?: string;   // nombre original del archivo
+  size?: number;
+  notes?: string;
+  tags?: string[];
+  subject?: string;
+}
+
 /** Carpeta de anotaciones creada por el maestro (las de serie no se guardan). */
 export interface NoteFolder extends Meta { id: string; name: string; order: number }
 
@@ -410,12 +424,13 @@ export interface Collections {
   tutorias: Record<string, Tutoria>;
   notes: Record<string, Note>;
   noteFolders: Record<string, NoteFolder>;
+  resources: Record<string, Resource>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources',
 ];
 
 export interface Doc extends Collections {
@@ -426,7 +441,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {},
   };
 }
 

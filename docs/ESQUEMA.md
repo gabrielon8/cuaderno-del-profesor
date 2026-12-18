@@ -290,3 +290,6 @@ puntuado tiene como nota del tema su media de Trabajo, no un 0 ponderado.
 
 Si el formato cambia, `schema` pasará a `v2` y la app incluirá un conversor.
 La app rechaza archivos con un `schema` que no conoce, sin tocar los datos que ya tiene.
+
+## resources (biblioteca de recursos)
+`{ id, folder, title, url?, fileId?, fileName?, size?, notes?, tags?, subject? }`. Un recurso es un enlace (`url`) o un archivo (`fileId`). Los archivos se guardan en el dispositivo y se suben a la carpeta `archivos` de Drive; las fotos tienen id `f_xxx` (en Drive `f_xxx.jpg`) y el resto `f_xxx.ext` (mismo nombre en Drive). En una sesión del planificador, un archivo se enlaza como `recurso:<id>`.

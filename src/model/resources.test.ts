@@ -1,0 +1,39 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { applyAcciones } from './claudeActions';
+import { fileName } from './files';
+import { live } from './grading';
+import { host, newResourceId, resourceFolders, resourceIdOf, saveResource, searchResources, sessionLinkFor, sessionsUsing } from './resources';
+import { __reset, getDoc, transact } from './store';
+
+describe('recursos', () => {
+  beforeEach(() => __reset());
+  it('busca sin tildes en título, notas, etiquetas y sitio', () => {
+    saveResource({ id: newResourceId(), folder: 'Matemáticas', title: 'Tablas de multiplicar', url: 'https://wordwall.net/x', tags: ['repaso'] });
+    saveResource({ id: newResourceId(), folder: 'Imprimir', title: 'Ficha de comprensión', fileId: 'f_1.pdf', fileName: 'ficha.pdf', size: 1000, notes: 'Hacer 25 copias' });
+    const d = getDoc();
+    expect(searchResources(d, 'wordwall').map((r) => r.title)).toEqual(['Tablas de multiplicar']);
+    expect(searchResources(d, 'COPIAS')).toHaveLength(1);
+    expect(searchResources(d, '', 'Imprimir')).toHaveLength(1);
+    expect(resourceFolders(d)).toContain('Compensatoria');
+    expect(host('https://www.youtube.com/watch?v=1')).toBe('youtube.com');
+  });
+  it('en una sesión: enlace normal o «recurso:» para archivos, y se ve dónde se usa', () => {
+    const id = newResourceId();
+    saveResource({ id, folder: 'Imprimir', title: 'Ficha', fileId: 'f_2.pdf', fileName: 'f.pdf' });
+    const r = getDoc().resources[id];
+    const l = sessionLinkFor(r);
+    expect(resourceIdOf(l)).toBe(id);
+    transact('s', (tx) => tx.put('sessions', { id: 's1', date: '2027-10-01', periodId: 'p1', links: [l] } as any));
+    expect(sessionsUsing(getDoc(), r)).toHaveLength(1);
+  });
+  it('nombres de archivo en Drive: fotos .jpg, el resto con su extensión', () => {
+    expect(fileName('f_abc')).toBe('f_abc.jpg');
+    expect(fileName('f_abc.pdf')).toBe('f_abc.pdf');
+  });
+  it('orden de Claude: guardar un enlace', () => {
+    const r = applyAcciones([{ tipo: 'recurso', titulo: 'Vídeo de las fracciones', enlace: 'youtube.com/watch?v=1', carpeta: 'Matemáticas', etiquetas: ['Tema 5'] }], 'k');
+    expect(r.problemas).toEqual([]);
+    expect(live(getDoc().resources)[0]).toMatchObject({ folder: 'Matemáticas', tags: ['tema 5'], url: 'https://youtube.com/watch?v=1' });
+  });
+});

@@ -64,6 +64,12 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
   la hoja de datos de Raíces de principio de curso. **No se guardan DNI/NIE de los adultos**: no hacen falta en el aula.
   `tutorLegal` marca a los tutores legales y `recoge` a los autorizados a recogerle.
 - `otrosDatos` (en `alumno`): apartados de «📋 Más datos» de la ficha; un apartado que ya existe se cambia.
+- `rubrica`: rúbrica nueva en la biblioteca. Formato:
+  `{ "tipo": "rubrica", "nombre": "…", "asignatura": "…", "carpeta": "…", "descripcion": "…",
+     "niveles": [ { "nombre": "Necesita mejora", "puntos": 2 }, … ],   // opcional: sin él, los niveles por defecto del maestro
+     "criterios": [ { "nombre": "…", "peso": 1, "descriptores": ["del nivel más bajo", …, "del más alto"] } ] }`.
+  Antes de crearla, enséñale la rúbrica al maestro en el chat (tabla) y espera su visto bueno.
+- `recurso`: enlace en la biblioteca «📎 Recursos»: `{ "tipo": "recurso", "titulo": "…", "enlace": "https://…", "carpeta": "Inglés", "etiquetas": ["tema 3"], "notas": "…" }`. Los archivos se suben desde la app.
 - `apunte`: anotación del maestro en el apartado «📒 Anotaciones» (carpeta, título, texto, etiquetas). `grupo` y
   `alumnos` son opcionales; si se ponen, sale también en la ficha de esos alumnos.
 - `tutoria`: guarda una tutoría (resumen) en la pestaña «📝 Tutorías» de la ficha. Las fotos de las hojas hechas a mano

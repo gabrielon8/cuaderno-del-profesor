@@ -20,15 +20,17 @@ export async function shrinkImage(file: Blob, max = 1600, quality = 0.75): Promi
 }
 
 /** Guarda un archivo en este dispositivo y lo deja pendiente de subir a Drive. Devuelve su id. */
-export async function saveFile(blob: Blob): Promise<string> {
-  const id = uid('f_');
+export async function saveFile(blob: Blob, ext?: string): Promise<string> {
+  // Las fotos (jpg) llevan id sin extensión; los demás archivos, con la suya (f_xxx.pdf).
+  const e = (ext ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const id = uid('f_') + (e && e !== 'jpg' ? `.${e}` : '');
   await set(id, blob, db());
   const p = ((await get(PENDING, db())) as string[] | undefined) ?? [];
   await set(PENDING, [...p, id], db());
   return id;
 }
 
-export const fileName = (id: string) => `${id}.jpg`;
+export const fileName = (id: string) => (id.includes('.') ? id : `${id}.jpg`);
 
 /** Quién sabe traer un archivo de Drive (lo pone la sincronización al conectar). */
 let remote: ((id: string) => Promise<Blob | null>) | null = null;

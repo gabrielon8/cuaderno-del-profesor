@@ -6,6 +6,8 @@
 // Formato:
 // { "cuaderno-acciones": 1, "acciones": [ { "tipo": "asistencia", ... }, ... ] }
 import { addTodo } from './todos';
+import { normalizeUrl } from './planner';
+import { colorFromSets, defaultLevels, withIds } from './rubricLevels';
 import { applyFamily, parseBirth, parseFamilyTable } from './family';
 import { live } from './grading';
 import { matchStudent } from './pasteGrades';
@@ -20,7 +22,17 @@ export type Accion =
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota'; texto: string; fecha?: string }
   | AccionAlumno
   | { tipo: 'tutoria'; grupo: string; alumno: string; fecha: string; con?: string; resumen: string }
+  | AccionRubrica
+  | { tipo: 'recurso'; titulo: string; enlace: string; carpeta?: string; etiquetas?: string[]; notas?: string; asignatura?: string }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
+
+/** Rúbrica para la biblioteca. Niveles de menor a mayor; si no vienen, los del maestro por defecto. */
+export interface AccionRubrica {
+  tipo: 'rubrica'; nombre: string; asignatura?: string; carpeta?: string; descripcion?: string;
+  niveles?: { nombre: string; puntos: number; color?: string }[];
+  /** `descriptores` en el mismo orden que los niveles (de menor a mayor). */
+  criterios: { nombre: string; peso?: number; descriptores?: string[] }[];
+}
 
 /** Crear un alumno (o completar sus datos si ya está en el grupo). */
 export interface AccionAlumno {
@@ -216,6 +228,39 @@ function one(a: Accion, out: Informe, key: string) {
       if (getDoc().tutorias[id]) return;
       transact('Tutoría (Claude)', (tx) => tx.put('tutorias', { id, studentId: s.id, date: fecha(a.fecha), ...(a.con ? { with: a.con } : {}), summary: a.resumen } as any));
       out.hecho.push(`Tutoría de ${s.firstName} del ${fecha(a.fecha).split('-').reverse().join('/')}.`);
+      return;
+    }
+    case 'rubrica': {
+      const id = `r_c_${key}`;
+      if (getDoc().rubrics[id]) return;
+      if (!a.criterios?.length) { out.problemas.push(`Rúbrica «${a.nombre}»: no trae criterios.`); return; }
+      const spec = a.niveles?.length ? a.niveles.map((n) => ({ label: n.nombre, score: Number(n.puntos), ...(n.color ? { color: n.color } : {}) })) : defaultLevels(doc);
+      if (spec.length < 2 || spec.some((l) => !l.label || !Number.isFinite(l.score))) { out.problemas.push(`Rúbrica «${a.nombre}»: los niveles no están bien.`); return; }
+      const inOrder = spec.map((l, i) => ({ ...l, i }));               // como vienen (de menor a mayor)
+      const levels = colorFromSets(doc, withIds(spec));                  // ordenados por puntos
+      const idOf = (i: number) => levels[[...inOrder].sort((x, y) => x.score - y.score).findIndex((l) => l.i === i)].id;
+      const criteria = a.criterios.map((c) => ({
+        id: uid('c_'), name: c.nombre, weight: c.peso && c.peso > 0 ? c.peso : 1,
+        descriptors: Object.fromEntries((c.descriptores ?? []).slice(0, spec.length).map((d, i) => [idOf(i), d])),
+      }));
+      transact(`Rúbrica ${a.nombre} (Claude)`, (tx) => tx.put('rubrics', {
+        id, name: a.nombre.trim() || 'Rúbrica', levels, criteria, order: live(doc.rubrics).length,
+        ...(a.asignatura ? { subject: a.asignatura } : {}), ...(a.carpeta ? { folder: a.carpeta } : {}), ...(a.descripcion ? { description: a.descripcion } : {}),
+      } as any));
+      out.hecho.push(`Rúbrica «${a.nombre}» en la biblioteca (${criteria.length} criterios, ${levels.map((l) => l.label).join(' / ')}).`);
+      return;
+    }
+    case 'recurso': {
+      const id = `res_c_${key}`;
+      if (getDoc().resources?.[id]) return;
+      const url = normalizeUrl(a.enlace ?? '');
+      if (!url) { out.problemas.push(`Recurso «${a.titulo}»: el enlace no es válido.`); return; }
+      const tags = [...new Set((a.etiquetas ?? []).map((t) => t.trim().replace(/^#/, '').toLowerCase()).filter(Boolean))];
+      transact('Recurso (Claude)', (tx) => tx.put('resources', {
+        id, title: a.titulo?.trim() || url, url, folder: a.carpeta?.trim() || 'Otros',
+        ...(tags.length ? { tags } : {}), ...(a.notas ? { notes: a.notas } : {}), ...(a.asignatura ? { subject: a.asignatura } : {}),
+      } as any));
+      out.hecho.push(`Recurso «${a.titulo}» en «${a.carpeta || 'Otros'}».`);
       return;
     }
     case 'apunte': {

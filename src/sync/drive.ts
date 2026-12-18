@@ -91,6 +91,18 @@ export function restDrive(getToken: () => Promise<string>): DriveApi {
     async updateJson(id, data) { await multipart('PATCH', `${UPLOAD}/files/${id}?uploadType=multipart`, {}, data); },
     async remove(id) { await call(`${API}/files/${id}`, { method: 'DELETE' }); },
     async uploadBlob(name, parentId, blob) {
+      if (blob.size > 4 * 1024 * 1024) {
+        // Archivos grandes: subida «reanudable» (la normal solo admite hasta 5 MB).
+        const start = await call(`${UPLOAD}/files?uploadType=resumable&fields=id,name,modifiedTime`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream' },
+          body: JSON.stringify({ name, parents: [parentId] }),
+        });
+        const loc = start.headers.get('Location');
+        if (!loc) throw new DriveError('Drive no ha dado dirección de subida', 500);
+        const put = await fetch(loc, { method: 'PUT', body: blob });
+        if (!put.ok) throw new DriveError(`Subida a Drive: ${put.status}`, put.status);
+        return put.json();
+      }
       const boundary = 'cuaderno' + Math.random().toString(36).slice(2);
       const body = new Blob([
         `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [parentId] })}\r\n--${boundary}\r\nContent-Type: ${blob.type || 'application/octet-stream'}\r\n\r\n`,

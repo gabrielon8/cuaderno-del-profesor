@@ -1,9 +1,11 @@
+import { ResourcePicker, SessionLinkA } from './Resources';
+import { sessionLinkFor } from '../model/resources';
 import { useState } from 'react';
 import { live } from '../model/grading';
 import { exportPlannerPdf, notebookLabel, type PlannerPdfOpts } from '../model/export';
 import { termRanges } from '../model/planner';
 import {
-  linkLabel, normalizeUrl,
+  normalizeUrl,
   addDays, addPeriod, createDefaultPeriods, DAY_NAMES, dayOffNote, holidayOn, isDayOff, longDate, notebookAt, periodsOf, removePeriod,
   saveSession, sessionAt, setSlot, shiftPlans, shortDate, slotAt, toggleDayOff, updatePeriod, weekStart, weekday,
 } from '../model/planner';
@@ -260,6 +262,7 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
   const [homework, setHomework] = useState(s?.homework ?? '');
   const [done, setDone] = useState(!!s?.done);
   const [links, setLinks] = useState<SessionLink[]>(s?.links ?? []);
+  const [picking, setPicking] = useState(false);
   const [newUrl, setNewUrl] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const nb = nbId ? doc.notebooks[nbId] : undefined;
@@ -314,7 +317,7 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
       <fieldset className="field"><legend>Recursos y enlaces</legend>
         <ul className="links">
           {links.map((l, i) => (
-            <li key={i}><a href={l.url} target="_blank" rel="noopener noreferrer">🔗 {linkLabel(l)}</a>
+            <li key={i}><SessionLinkA l={l} />
               <button className="small" onClick={() => setLinks(links.filter((_, k) => k !== i))} title="Quitar">✕</button></li>
           ))}
         </ul>
@@ -326,7 +329,9 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
             if (!url) return notify('Eso no parece un enlace. Copia la dirección completa, por ejemplo https://www.youtube.com/…');
             setLinks([...links, { url, ...(newTitle.trim() ? { title: newTitle.trim() } : {}) }]); setNewUrl(''); setNewTitle('');
           }}>Añadir</button>
+          <button onClick={() => setPicking(true)}>📎 De Recursos…</button>
         </div>
+        {picking && <ResourcePicker onClose={() => setPicking(false)} onPick={(r) => { const l = sessionLinkFor(r); if (!links.some((x) => x.url === l.url)) setLinks([...links, l]); }} />}
       </fieldset>
       <label className="field"><span>Qué se hizo (cuaderno de clase)</span>
         <textarea rows={4} value={diary} onChange={(e) => setDiary(e.target.value)} placeholder="Cómo fue la sesión, qué quedó pendiente, incidencias…" />
@@ -381,7 +386,7 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
               <div className="p-subj">{label || 'Libre'}{s?.done && <span className="tag ok">dada</span>}</div>
               {s?.title && <div className="dv-title">{s.title}</div>}{s?.plan ? <div className="dv-plan">{s.plan}</div> : !s?.title && nb && <div className="hint">Sin planificar · toca para escribir</div>}
               {s?.homework && <div className="p-hw">📝 Deberes: {s.homework}</div>}
-              {!!s?.links?.length && <div className="p-links" onClick={(e) => e.stopPropagation()}>{s.links.map((l, i) => <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">🔗 {linkLabel(l)}</a>)}</div>}
+              {!!s?.links?.length && <div className="p-links" onClick={(e) => e.stopPropagation()}>{s.links.map((l, i) => <SessionLinkA key={i} l={l} />)}</div>}
               {s?.diary && <div className="dv-diary">✓ {s.diary}</div>}
             </div>
             {nb && <button className="dv-att" onClick={() => onAttendance(nb.groupId, date)}>Pasar lista</button>}
