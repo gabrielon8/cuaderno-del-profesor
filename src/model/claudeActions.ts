@@ -43,7 +43,7 @@ export type Accion =
   | { tipo: 'horario'; franjas: { inicio: string; fin: string; nombre?: string }[]; clases: { dia: string | number; inicio: string; grupo?: string; asignatura?: string; texto?: string }[] }
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
-  | { tipo: 'limpiar'; tareas?: string[]; anotaciones?: string[] }
+  | { tipo: 'limpiar'; tareas?: string[]; anotaciones?: string[]; apuntes?: string[] }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
 /**
@@ -615,9 +615,11 @@ function one(a: Accion, out: Informe, key: string) {
       // Borra por id (los ids salen de leer cuaderno.json); se puede deshacer con ↶.
       const tds = (a.tareas ?? []).filter((id) => doc.todos[id] && !doc.todos[id]._del);
       const ans = (a.anotaciones ?? []).filter((id) => doc.annotations[id] && !doc.annotations[id]._del);
+      const aps = (a.apuntes ?? []).filter((id) => doc.notes?.[id] && !doc.notes[id]._del);
       tds.forEach((id) => removeTodo(id));
+      if (aps.length) transact('Quitar anotaciones (Claude)', (tx) => aps.forEach((id) => tx.remove('notes', id)));
       if (ans.length) transact('Quitar anotaciones (Claude)', (tx) => ans.forEach((id) => tx.remove('annotations', id)));
-      if (tds.length || ans.length) out.hecho.push(`Quitadas ${tds.length} tareas y ${ans.length} anotaciones sueltas.`);
+      if (tds.length || ans.length || aps.length) out.hecho.push(`Quitadas ${tds.length} tareas y ${ans.length + aps.length} anotaciones.`);
       return;
     }
     case 'apunte': {

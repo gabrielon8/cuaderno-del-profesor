@@ -21,7 +21,9 @@ export function NotesView() {
   const [newFolder, setNewFolder] = useState(false);
   const hits = useMemo(() => allHits(doc), [doc]);
   // Al buscar, se busca en todo (si no, una carpeta elegida esconde lo que se busca).
-  const shown = searchHits(doc, hits, q, q.trim() ? undefined : folder, q.trim() ? undefined : tag);
+  // «Todo» son las anotaciones propias; lo de las fichas está en su carpeta y sale al buscar.
+  const shown = searchHits(doc, hits, q, q.trim() ? undefined : folder, q.trim() ? undefined : tag)
+    .filter((h) => q.trim() || folder === STUDENTS_FOLDER || h.folder !== STUDENTS_FOLDER);
   const folders = noteFolders(doc);
   const count = (f: string) => hits.filter((h) => h.folder === f).length;
   const own = new Set(live(doc.noteFolders ?? {}).map((f) => f.name));
@@ -33,7 +35,7 @@ export function NotesView() {
   return (
     <div className="notes-view">
       <aside className="notes-side">
-        <button className={!folder ? 'on' : ''} onClick={() => setFolder(undefined)}>📚 Todo <small>{hits.length}</small></button>
+        <button className={!folder ? 'on' : ''} onClick={() => setFolder(undefined)}>📚 Todo <small>{hits.filter((h) => h.folder !== STUDENTS_FOLDER).length}</small></button>
         {folders.map((f) => (
           <div key={f} className="folder-row">
             <button className={folder === f ? 'on' : ''} onClick={() => setFolder(f)}>📁 {f} <small>{count(f) || ''}</small></button>
