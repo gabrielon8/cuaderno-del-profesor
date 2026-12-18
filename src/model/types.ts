@@ -19,6 +19,8 @@ export interface Group extends Meta {
   name: string; // "3.º A"
   course?: string; // "3.º Primaria"
   order: number;
+  /** Apartados de la ficha que tiene cada alumno de este grupo (ficha inicial: «Nivel de lectura», «Apoyos»…). */
+  fichaFields?: string[];
   /** Plano de clase: filas × columnas de pupitres; seats["fila,col"] = id del alumno. */
   seating?: Seating;
 }
@@ -60,6 +62,8 @@ export interface Student extends Meta {
   email?: string;
   /** Lo que cuentan otros profesores o de cursos anteriores, relevante para su bienestar. */
   history?: StudentHistory[];
+  /** Más datos de la ficha que pone el maestro: «Nivel de lectura: bueno», «Información inicial: …». */
+  extra?: { label: string; value: string }[];
 }
 
 export interface StudentHistory { date?: string; author?: string; course?: string; text: string }
@@ -75,6 +79,22 @@ export interface Contact {
   guardian?: boolean;  // tutor legal
   notes?: string;
 }
+
+/** Anotación del maestro (apartado «Anotaciones»): en carpetas, con etiquetas y, si quiere, ligada a alumnos. */
+export interface Note extends Meta {
+  id: string;
+  folder: string;      // nombre de la carpeta
+  title?: string;
+  text: string;
+  date: string;        // AAAA-MM-DD
+  tags?: string[];
+  groupId?: string;
+  studentIds?: string[];
+  pinned?: boolean;
+}
+
+/** Carpeta de anotaciones creada por el maestro (las de serie no se guardan). */
+export interface NoteFolder extends Meta { id: string; name: string; order: number }
 
 /** Tutoría con la familia: lo que se habló y, si hay, fotos de las notas hechas a mano. */
 export interface Tutoria extends Meta {
@@ -382,12 +402,14 @@ export interface Collections {
   todos: Record<string, Todo>;
   holidays: Record<string, Holiday>;
   tutorias: Record<string, Tutoria>;
+  notes: Record<string, Note>;
+  noteFolders: Record<string, NoteFolder>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders',
 ];
 
 export interface Doc extends Collections {
@@ -398,7 +420,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {},
   };
 }
 

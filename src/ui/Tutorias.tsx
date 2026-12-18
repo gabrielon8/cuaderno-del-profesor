@@ -19,10 +19,11 @@ export function FilePhoto({ id, onOpen }: { id: string; onOpen?: (url: string) =
 }
 
 /** Pestaña «Tutorías» de la ficha: lo hablado con la familia y fotos de las notas a mano. */
-export function TutoriasTab({ s }: { s: Student }) {
+export function TutoriasTab({ s, newSignal = 0 }: { s: Student; newSignal?: number }) {
   const { doc } = useStore();
   const [edit, setEdit] = useState<Omit<Tutoria, '_ts' | '_dev'> | null>(null);
   const [big, setBig] = useState<string | null>(null);
+  useEffect(() => { if (newSignal) setEdit({ id: uid('tu_'), studentId: s.id, date: today() }); }, [newSignal]);
   const list = live(doc.tutorias ?? {}).filter((t) => t.studentId === s.id).sort((a, b) => b.date.localeCompare(a.date));
   const events = live(doc.events).filter((e) => e.studentId === s.id && e.kind === 'tutoria').sort((a, b) => b.date.localeCompare(a.date));
   const notes = live(doc.annotations).filter((a) => a.studentId === s.id && a.kind === 'familia' && !a.id.startsWith('a_ev_'));

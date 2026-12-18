@@ -19,7 +19,8 @@ export type Accion =
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota'; texto: string; fecha?: string }
   | AccionAlumno
-  | { tipo: 'tutoria'; grupo: string; alumno: string; fecha: string; con?: string; resumen: string };
+  | { tipo: 'tutoria'; grupo: string; alumno: string; fecha: string; con?: string; resumen: string }
+  | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
 /** Crear un alumno (o completar sus datos si ya está en el grupo). */
 export interface AccionAlumno {
@@ -29,6 +30,8 @@ export interface AccionAlumno {
   salud?: string; situacionFamiliar?: string; observaciones?: string;
   contactos?: { nombre: string; parentesco?: string; telefono?: string; telefonoUrgencias?: string; correo?: string; recoge?: boolean; tutorLegal?: boolean; observaciones?: string }[];
   otrosProfesores?: { texto: string; autor?: string; curso?: string; fecha?: string }[];
+  /** Más datos de la ficha: { "Nivel de lectura": "Bueno" }. */
+  otrosDatos?: Record<string, string>;
 }
 
 /** Saca las órdenes de lo que se pega (con o sin bloque ```json, o solo la lista). */
@@ -174,6 +177,7 @@ function one(a: Accion, out: Informe, key: string) {
         ...(c.recoge ? { canPickUp: true } : {}), ...(c.tutorLegal ? { guardian: true } : {}), ...(c.observaciones ? { notes: c.observaciones } : {}),
       }));
       const history = (a.otrosProfesores ?? []).map((h) => ({ text: h.texto, ...(h.autor ? { author: h.autor } : {}), ...(h.curso ? { course: h.curso } : {}), ...(h.fecha ? { date: h.fecha } : {}) }));
+      const extra = Object.entries(a.otrosDatos ?? {}).filter(([k, v]) => k.trim() && String(v).trim()).map(([k, v]) => ({ label: k.trim(), value: String(v).trim() }));
       const birth = a.nacimiento ? parseBirth(a.nacimiento) ?? a.nacimiento : undefined;
       const fields = {
         ...(birth ? { birthDate: birth } : {}), ...(a.nia ? { nia: a.nia } : {}), ...(a.expediente ? { fileNo: a.expediente } : {}),
@@ -187,15 +191,17 @@ function one(a: Accion, out: Informe, key: string) {
           for (const c of contacts) { const i = cur.findIndex((x) => norm(x.name) === norm(c.name)); if (i >= 0) cur[i] = { ...cur[i], ...c }; else cur.push(c); }
           const hist = [...(existing.history ?? [])];
           for (const h of history) if (!hist.some((x) => x.text === h.text)) hist.push(h);
+          const ex = [...(existing.extra ?? [])];
+          for (const e of extra) { const i = ex.findIndex((x) => norm(x.label) === norm(e.label)); if (i >= 0) ex[i] = e; else ex.push(e); }
           tx.patch('students', id, {
-            ...fields, ...(cur.length ? { contacts: cur } : {}), ...(hist.length ? { history: hist } : {}),
+            ...fields, ...(cur.length ? { contacts: cur } : {}), ...(hist.length ? { history: hist } : {}), ...(ex.length ? { extra: ex } : {}),
             ...(a.observaciones ? { notes: existing.notes && !existing.notes.includes(a.observaciones) ? `${existing.notes}. ${a.observaciones}` : a.observaciones } : {}),
           });
         } else {
           const order = Math.max(-1, ...list.map((s) => s.order)) + 1;
           tx.put('students', {
             id, groupId: g.id, firstName: a.nombre.trim(), lastName: a.apellidos.trim(), order, ...fields,
-            ...(contacts.length ? { contacts } : {}), ...(history.length ? { history } : {}), ...(a.observaciones ? { notes: a.observaciones } : {}),
+            ...(contacts.length ? { contacts } : {}), ...(history.length ? { history } : {}), ...(extra.length ? { extra } : {}), ...(a.observaciones ? { notes: a.observaciones } : {}),
           } as Student);
         }
       });
@@ -210,6 +216,27 @@ function one(a: Accion, out: Informe, key: string) {
       if (getDoc().tutorias[id]) return;
       transact('Tutoría (Claude)', (tx) => tx.put('tutorias', { id, studentId: s.id, date: fecha(a.fecha), ...(a.con ? { with: a.con } : {}), summary: a.resumen } as any));
       out.hecho.push(`Tutoría de ${s.firstName} del ${fecha(a.fecha).split('-').reverse().join('/')}.`);
+      return;
+    }
+    case 'apunte': {
+      const id = `n_c_${key}`;
+      if (getDoc().notes?.[id]) return;
+      let groupId: string | undefined;
+      const ids: string[] = [];
+      if (a.grupo) {
+        const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+        groupId = gs.g.id;
+        for (const n of a.alumnos ?? []) {
+          const s = findStudent(gs.list, n);
+          if (s) ids.push(s.id); else out.problemas.push(`Apunte: no sé quién es «${n}» en ${gs.g.name}; lo guardo sin él.`);
+        }
+      }
+      const tags = [...new Set((a.etiquetas ?? []).map((t) => t.trim().replace(/^#/, '').toLowerCase()).filter(Boolean))];
+      transact('Anotación (Claude)', (tx) => tx.put('notes', {
+        id, folder: a.carpeta?.trim() || 'Otros', text: a.texto, date: fecha(a.fecha ?? 'hoy'),
+        ...(a.titulo ? { title: a.titulo } : {}), ...(tags.length ? { tags } : {}), ...(groupId ? { groupId } : {}), ...(ids.length ? { studentIds: ids } : {}),
+      } as any));
+      out.hecho.push(`Anotación en «${a.carpeta || 'Otros'}»${a.titulo ? `: ${a.titulo}` : ''}.`);
       return;
     }
     default:

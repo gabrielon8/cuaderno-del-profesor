@@ -406,56 +406,149 @@ export async function exportGroupSheetPdf(doc: Doc, groupId: string, period: str
 }
 
 /** Ficha del alumno: notas de todas las asignaturas, asistencia, comentarios y anotaciones. */
-export async function exportStudentPdf(doc: Doc, studentId: string) {
+/** Partes que se pueden meter o no en el PDF de la ficha. `sensitive`: datos personales o de salud. */
+export const FICHA_PDF_PARTS = [
+  { k: 'notas', label: 'Notas por asignatura y trimestre' },
+  { k: 'obs', label: 'Observaciones de junta y comentarios de las notas' },
+  { k: 'asist', label: 'Asistencia (resumen)' },
+  { k: 'faltas', label: 'Faltas y retrasos día a día' },
+  { k: 'anot', label: 'Anotaciones del día (👍 👎 familia, nota)' },
+  { k: 'apuntes', label: 'Anotaciones de las carpetas en las que sale' },
+  { k: 'extra', label: 'Más datos (ficha inicial, nivel de lectura…)' },
+  { k: 'profes', label: 'Lo que cuentan otros profesores', sensitive: true },
+  { k: 'datos', label: 'Datos personales (nacimiento, NIA, dirección, teléfonos)', sensitive: true },
+  { k: 'familia', label: 'Familia, contactos y autorizados a recogerle', sensitive: true },
+  { k: 'salud', label: 'Salud y alergias', sensitive: true },
+  { k: 'situacion', label: 'Situación familiar', sensitive: true },
+  { k: 'tut', label: 'Tutorías (resúmenes)', sensitive: true },
+  { k: 'fotos', label: 'Fotos de las hojas de tutoría', sensitive: true },
+] as const;
+export type FichaPart = (typeof FICHA_PDF_PARTS)[number]['k'];
+
+async function blobToImage(b: Blob): Promise<{ data: string; w: number; h: number }> {
+  const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(b); });
+  const bm = await createImageBitmap(b);
+  return { data, w: bm.width, h: bm.height };
+}
+
+export async function exportStudentPdf(doc: Doc, studentId: string, parts?: Partial<Record<FichaPart, boolean>>, getPhoto?: (id: string) => Promise<Blob | null>) {
+  const on = (k: FichaPart) => (parts ? !!parts[k] : !FICHA_PDF_PARTS.find((p) => p.k === k && 'sensitive' in p));
   const { studentFile, ANNOTATION_KINDS } = await import('./student');
   const s = doc.students[studentId];
   const f = studentFile(doc, studentId);
   const { pdf, autoTable } = await newPdf('portrait');
   const W = pdf.internal.pageSize.getWidth();
+  const H = pdf.internal.pageSize.getHeight();
   const opts = { margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: 8.5, cellPadding: 1.3 } };
+  const dmy = (d?: string) => (d ? d.split('-').reverse().join('/') : '');
   pdf.setFontSize(14);
   pdf.text(`${s.firstName} ${s.lastName} · ${doc.groups[s.groupId]?.name ?? ''}`, 10, 13);
   pdf.setFontSize(8);
   pdf.text(new Date().toLocaleDateString('es-ES'), W - 10, 13, { align: 'right' });
   const tags = [s.dea && 'DEA', f.subjects.some((x) => x.comp) && `Compensatoria: ${f.subjects.filter((x) => x.comp).map((x) => x.nb.subject).join(', ')}`].filter(Boolean).join(' · ');
   if (tags) pdf.text(tags, 10, 18);
-  const keys = f.subjects[0]?.periods.map((p) => p.label) ?? [];
-  autoTable(pdf, {
-    ...opts, startY: 21,
-    head: [['Asignatura', ...keys]],
-    body: f.subjects.map((x) => [x.nb.subject + (x.comp ? ' (C)' : ''), ...x.periods.map((p) => p.junta === null ? '—' : `${fmt(p.junta)}  (${fmt(p.decimal, 2)})`)]),
-    didParseCell: (d: any) => {
-      if (d.section !== 'body' || d.column.index === 0) return;
-      const p = f.subjects[d.row.index]?.periods[d.column.index - 1];
-      const c = calInfo(p?.junta);
-      if (c) { d.cell.styles.fillColor = hex(c.bg); d.cell.styles.textColor = hex(c.color); }
-    },
-  });
-  const a = f.attendance;
-  let y = (pdf as any).lastAutoTable.finalY + 6;
-  pdf.setFontSize(10);
-  pdf.text(`Asistencia: ${a.F} faltas, ${a.FJ} justificadas, ${a.R} retrasos (${a.P + a.F + a.FJ + a.R} días registrados).`, 10, y);
-  const obs = [
-    ...f.subjects.flatMap((x) => x.periods.filter((p) => p.obs).map((p) => [`Junta ${x.nb.subject} · ${p.label}`, p.obs!])),
-    ...f.groupObs.map((o) => [`Junta del grupo · ${o.period}`, o.text]),
-    ...f.subjects.flatMap((x) => x.comments.map((c) => [`${x.nb.subject} · ${c.term} · ${c.column}`, c.text])),
-  ];
-  y += 3;
+  let y = 21;
   const next = () => (y = (pdf as any).lastAutoTable.finalY + 4);
-  if (obs.length) { autoTable(pdf, { ...opts, startY: y, head: [['Observaciones y comentarios', '']], body: obs, columnStyles: { 0: { cellWidth: 70 } } }); next(); }
-  if (f.annotations.length) {
+  const kv = (title: string, rows: [string, string | undefined][]) => {
+    const body = rows.filter(([, v]) => v && v.trim()).map(([k, v]) => [k, v!]);
+    if (!body.length) return;
+    autoTable(pdf, { ...opts, startY: y, head: [[title, '']], body, columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } } });
+    next();
+  };
+  if (on('datos')) {
+    const age = s.birthDate ? Math.floor((Date.now() - Date.parse(s.birthDate)) / (365.25 * 864e5)) : null;
+    kv('Datos del alumno', [['Fecha de nacimiento', s.birthDate ? `${dmy(s.birthDate)}${age !== null ? ` (${age} años)` : ''}` : undefined], ['NIA', s.nia], ['Nº de expediente', s.fileNo],
+      ['Dirección', s.address], ['Teléfono', s.phone], ['Teléfono de urgencias', s.phoneUrgent], ['Correo', s.email]]);
+  }
+  if (on('salud')) kv('Salud y alergias', [['Salud / alergias', s.health]]);
+  if (on('familia') && s.contacts?.length) {
     autoTable(pdf, {
-      ...opts, startY: y, head: [['Fecha', 'Tipo', 'Anotación']], columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 32 } },
-      body: f.annotations.map((n) => [n.date.split('-').reverse().join('/'), ANNOTATION_KINDS[n.kind].label, n.text + (n.notebookId ? ` (${doc.notebooks[n.notebookId]?.subject ?? ''})` : '')]),
+      ...opts, startY: y, head: [['Contacto', 'Parentesco', 'Teléfono', 'Urgencias', 'Correo', '']],
+      body: s.contacts.map((c) => [c.name, c.relation ?? '', c.phone ?? '', c.phone2 ?? '', c.email ?? '', [c.guardian && 'Tutor legal', c.canPickUp && 'Puede recogerle'].filter(Boolean).join(', ')]),
     });
     next();
   }
-  if (f.absences.length) {
+  if (on('situacion')) kv('Situación familiar', [['Situación familiar', s.family]]);
+  if (on('extra')) {
+    const fields = doc.groups[s.groupId]?.fichaFields ?? [];
+    const ex = [...(s.extra ?? [])].sort((a, b) => { const i = (l: string) => { const k = fields.findIndex((x) => x.toLowerCase() === l.toLowerCase()); return k < 0 ? 99 : k; }; return i(a.label) - i(b.label); });
+    kv('Más datos', ex.map((e) => [e.label, e.value]));
+  }
+  if (on('profes') && s.history?.length) {
+    autoTable(pdf, { ...opts, startY: y, head: [['Lo que cuentan otros profesores', 'Quién / curso / fecha']], columnStyles: { 1: { cellWidth: 55 } },
+      body: s.history.map((h) => [h.text, [h.author, h.course, dmy(h.date)].filter(Boolean).join(' · ')]) });
+    next();
+  }
+  if (on('notas') && f.subjects.length) {
+    const keys = f.subjects[0]?.periods.map((p) => p.label) ?? [];
+    autoTable(pdf, {
+      ...opts, startY: y,
+      head: [['Asignatura', ...keys]],
+      body: f.subjects.map((x) => [x.nb.subject + (x.comp ? ' (C)' : ''), ...x.periods.map((p) => p.junta === null ? '—' : `${fmt(p.junta)}  (${fmt(p.decimal, 2)})`)]),
+      didParseCell: (d: any) => {
+        if (d.section !== 'body' || d.column.index === 0) return;
+        const p = f.subjects[d.row.index]?.periods[d.column.index - 1];
+        const c = calInfo(p?.junta);
+        if (c) { d.cell.styles.fillColor = hex(c.bg); d.cell.styles.textColor = hex(c.color); }
+      },
+    });
+    next();
+  }
+  const a = f.attendance;
+  if (on('asist')) {
+    if (y > H - 20) { pdf.addPage(); y = 15; }
+    pdf.setFontSize(10);
+    pdf.text(`Asistencia: ${a.F} faltas, ${a.FJ} justificadas, ${a.R} retrasos (${a.P + a.F + a.FJ + a.R} días registrados).`, 10, y + 2);
+    y += 6;
+  }
+  const obs = on('obs') ? [
+    ...f.subjects.flatMap((x) => x.periods.filter((p) => p.obs).map((p) => [`Junta ${x.nb.subject} · ${p.label}`, p.obs!])),
+    ...f.groupObs.map((o) => [`Junta del grupo · ${o.period}`, o.text]),
+    ...f.subjects.flatMap((x) => x.comments.map((c) => [`${x.nb.subject} · ${c.term} · ${c.column}`, c.text])),
+  ] : [];
+  if (obs.length) { autoTable(pdf, { ...opts, startY: y, head: [['Observaciones y comentarios', '']], body: obs, columnStyles: { 0: { cellWidth: 70 } } }); next(); }
+  if (on('anot') && f.annotations.length) {
+    autoTable(pdf, {
+      ...opts, startY: y, head: [['Fecha', 'Tipo', 'Anotación']], columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 32 } },
+      body: f.annotations.map((n) => [dmy(n.date), ANNOTATION_KINDS[n.kind].label, n.text + (n.notebookId ? ` (${doc.notebooks[n.notebookId]?.subject ?? ''})` : '')]),
+    });
+    next();
+  }
+  if (on('apuntes')) {
+    const ns = Object.values(doc.notes ?? {}).filter((n) => !n._del && n.studentIds?.includes(studentId)).sort((x, z) => z.date.localeCompare(x.date));
+    if (ns.length) {
+      autoTable(pdf, { ...opts, startY: y, head: [['Fecha', 'Carpeta', 'Anotación']], columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 32 } },
+        body: ns.map((n) => [dmy(n.date), n.folder, (n.title ? `${n.title}\n` : '') + n.text]) });
+      next();
+    }
+  }
+  if (on('faltas') && f.absences.length) {
     const L: Record<string, string> = { F: 'Falta', FJ: 'Falta justificada', R: 'Retraso' };
     autoTable(pdf, {
       ...opts, startY: y, head: [['Fecha', 'Asistencia', 'Comentario']], columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 32 } },
-      body: f.absences.map((x) => [x.date.split('-').reverse().join('/'), L[x.status], x.comment ?? '']),
+      body: f.absences.map((x) => [dmy(x.date), L[x.status], x.comment ?? '']),
     });
+    next();
+  }
+  const tuts = Object.values(doc.tutorias ?? {}).filter((t) => !t._del && t.studentId === studentId).sort((x, z) => z.date.localeCompare(x.date));
+  if (on('tut') && tuts.length) {
+    autoTable(pdf, { ...opts, startY: y, head: [['Fecha', 'Con', 'Tutoría']], columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 32 } },
+      body: tuts.map((t) => [dmy(t.date), t.with ?? '', t.summary ?? (t.photos?.length ? '(ver foto)' : '')]) });
+    next();
+  }
+  if (on('fotos') && getPhoto) {
+    const photos = tuts.flatMap((t) => (t.photos ?? []).map((p) => ({ p, t })));
+    for (const { p, t } of photos) {
+      const b = await getPhoto(p).catch(() => null);
+      if (!b) continue;
+      const img = await blobToImage(b);
+      const w = W - 20; const h = Math.min(H - 30, (img.h / img.w) * w);
+      const ww = (img.w / img.h) * h;
+      pdf.addPage();
+      pdf.setFontSize(10);
+      pdf.text(`Tutoría del ${dmy(t.date)}${t.with ? ` con ${t.with}` : ''}`, 10, 12);
+      pdf.addImage(img.data, 'JPEG', 10, 16, Math.min(w, ww), h);
+    }
   }
   downloadBlob(pdf.output('blob'), `ficha_${s.lastName}_${s.firstName}.pdf`.replace(/\s+/g, '_'));
 }

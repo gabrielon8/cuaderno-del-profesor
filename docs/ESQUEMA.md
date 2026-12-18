@@ -201,6 +201,14 @@ borrarlo, `_del: true`.
 En `contacts`, `guardian?` = tutor legal y `phone2` es el teléfono de urgencias.
 Son datos sensibles: no salen en los PDF ni en los informes.
 
+`extra?: [{ label, value }]`: «Más datos» de la ficha (ficha inicial). En `groups`, `fichaFields?: string[]` son los
+apartados que salen en la ficha de todos los alumnos del grupo.
+
+### `notes` y `noteFolders`: apartado «Anotaciones»
+`notes`: `folder` (nombre de la carpeta), `title?`, `text`, `date`, `tags?: string[]` (minúsculas, sin #), `groupId?`,
+`studentIds?` (salen también en su ficha), `pinned?`. `noteFolders`: carpetas creadas por el maestro (`name`, `order`);
+las de serie (Tutoría, Reuniones de ciclo, Claustro, CCP, Formación, Familias, Ideas para clase, Otros) no se guardan.
+
 ### `tutorias`: tutorías con la familia
 `studentId`, `date`, `with?` (con quién), `summary?`, `photos?: string[]`. Las fotos no van en el cuaderno: son ids de
 archivo (`f_…`) guardados en el dispositivo (IndexedDB `cuaderno-archivos`) y, con Drive, en

@@ -42,9 +42,12 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
       "salud": "Alergia a frutos secos", "situacionFamiliar": "Vive con su madre", "observaciones": "…",
       "contactos": [ { "nombre": "Marta Gil", "parentesco": "Madre", "telefono": "…", "telefonoUrgencias": "…",
                        "correo": "…", "tutorLegal": true, "recoge": true } ],
-      "otrosProfesores": [ { "texto": "Necesita que le anticipen los cambios", "autor": "Tutora de 2.º", "curso": "2.º" } ] },
+      "otrosProfesores": [ { "texto": "Necesita que le anticipen los cambios", "autor": "Tutora de 2.º", "curso": "2.º" } ],
+      "otrosDatos": { "Nivel de lectura": "Bueno", "Comedor": "Sí" } },
     { "tipo": "tutoria", "grupo": "3.º A", "alumno": "Lucía Gil", "fecha": "2027-10-05", "con": "Madre",
-      "resumen": "Lo hablado y los acuerdos" }
+      "resumen": "Lo hablado y los acuerdos" },
+    { "tipo": "apunte", "carpeta": "Reuniones de ciclo", "titulo": "Ciclo 14/10", "texto": "Acuerdos…",
+      "etiquetas": ["lectura"], "fecha": "2027-10-14", "grupo": "3.º A", "alumnos": ["Lucía Gil"] }
   ]
 }
 ```
@@ -60,6 +63,9 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
   por nombre, lo de otros profesores por texto y `observaciones` se añade a lo que ya hubiera. Sirve para pasar a la app
   la hoja de datos de Raíces de principio de curso. **No se guardan DNI/NIE de los adultos**: no hacen falta en el aula.
   `tutorLegal` marca a los tutores legales y `recoge` a los autorizados a recogerle.
+- `otrosDatos` (en `alumno`): apartados de «📋 Más datos» de la ficha; un apartado que ya existe se cambia.
+- `apunte`: anotación del maestro en el apartado «📒 Anotaciones» (carpeta, título, texto, etiquetas). `grupo` y
+  `alumnos` son opcionales; si se ponen, sale también en la ficha de esos alumnos.
 - `tutoria`: guarda una tutoría (resumen) en la pestaña «📝 Tutorías» de la ficha. Las fotos de las hojas hechas a mano
   se añaden en la propia app; no van en las órdenes.
 

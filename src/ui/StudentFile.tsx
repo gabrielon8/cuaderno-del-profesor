@@ -1,10 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { exportStudentPdf } from '../model/export';
 import { fmt, live } from '../model/grading';
 import { addAnnotation, ANNOTATION_KINDS, removeAnnotation, studentFile, updateAnnotation } from '../model/student';
 import { useStore } from '../model/store';
 import type { Annotation, Contact, Student, StudentHistory } from '../model/types';
 import { TutoriasTab } from './Tutorias';
+import { NoteEditor } from './Notes';
+import { FICHA_SUGGESTIONS, newNote, setExtra } from '../model/notes';
+import { StudentPdfDialog } from './StudentPdf';
 import { transact } from '../model/store';
 import { today } from './Attendance';
 import { ask } from './dialogs';
@@ -34,6 +36,11 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
   const [draft, setDraft] = useState<{ kind: Annotation['kind']; text: string; date: string; notebookId?: string }>(
     { kind: 'positivo', text: '', date: today(), notebookId });
   const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [famEdit, setFamEdit] = useState(false);
+  const [tutNew, setTutNew] = useState(0);
+  const [noteDraft, setNoteDraft] = useState<ReturnType<typeof newNote> | null>(null);
+  const [pdf, setPdf] = useState(false);
   useEffect(() => { if (!s || s._del) close(); }, [s]);
   if (!s || s._del) return null;
   const f = { ...studentFile(doc, id), tutorias: live(doc.tutorias ?? {}).filter((t) => t.studentId === id).length };
@@ -57,7 +64,7 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
       <button onClick={() => go(-1)} disabled={idx <= 0}>◀ Anterior</button>
       <button onClick={() => go(1)} disabled={idx >= siblings.length - 1}>Siguiente ▶</button>
       <span className="spacer" />
-      <button onClick={() => exportStudentPdf(doc, id)}>PDF de la ficha</button>
+      <button onClick={() => setPdf(true)}>PDF de la ficha…</button>
       <button className="primary" onClick={close}>Cerrar</button>
     </>}>
       <div className="sf-head">
@@ -80,10 +87,21 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
         <button className={tab === 'asist' ? 'on' : ''} onClick={() => setTab('asist')}>Asistencia</button>
         <button className={tab === 'familia' ? 'on' : ''} onClick={() => setTab('familia')}>👪 Datos y familia{s.contacts?.length ? ` (${s.contacts.length})` : ''}</button>
         <button className={tab === 'tut' ? 'on' : ''} onClick={() => setTab('tut')}>📝 Tutorías{f.tutorias ? ` (${f.tutorias})` : ''}</button>
+        <button className="primary add-file" onClick={() => setAdding(true)}>＋ Añadir a la ficha</button>
       </div>
 
-      {tab === 'familia' && <FamilyTab s={s} />}
-      {tab === 'tut' && <TutoriasTab s={s} />}
+      {tab === 'familia' && <FamilyTab s={s} edit={famEdit} setEdit={setFamEdit} />}
+      {tab === 'tut' && <TutoriasTab s={s} newSignal={tutNew} />}
+      {adding && <AddToFile s={s} onClose={() => setAdding(false)} go={(what) => {
+        setAdding(false);
+        if (what === 'anot') setTab('anot');
+        else if (what === 'tut') { setTab('tut'); setTutNew((n) => n + 1); }
+        else if (what === 'familia') { setTab('familia'); setFamEdit(true); }
+        else if (what === 'nota') setNoteDraft(newNote({ folder: 'Tutoría', date: today(), groupId: s.groupId, studentIds: [s.id] }));
+        else setTab('familia');
+      }} />}
+      {noteDraft && <NoteEditor doc={doc} n={noteDraft} onClose={() => setNoteDraft(null)} />}
+      {pdf && <StudentPdfDialog doc={doc} studentId={id} onClose={() => setPdf(false)} />}
 
       {tab === 'notas' && <>
         {!f.subjects.length && <p className="hint">El grupo aún no tiene cuadernos.</p>}
@@ -150,6 +168,17 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
             </ul>
           </>;
         })()}
+        {(() => {
+          const ns = live(doc.notes ?? {}).filter((n) => n.studentIds?.includes(id)).sort((a, b) => b.date.localeCompare(a.date));
+          return ns.length > 0 && <>
+            <h4>📒 En tus anotaciones</h4>
+            <ul className="sf-list">{ns.map((n) => (
+              <li key={n.id} style={{ cursor: 'pointer' }} onClick={() => setNoteDraft(n)}>
+                <div className="grow"><small className="hint">{dmy(n.date)} · {n.folder}</small>{n.title && <div><b>{n.title}</b></div>}<div className="pre">{n.text}</div></div>
+              </li>
+            ))}</ul>
+          </>;
+        })()}
         {!f.annotations.length && <p className="hint">Sin anotaciones. Úsalas para conducta, trabajo diario o reuniones con la familia.</p>}
         <ul className="sf-list">
           {f.annotations.map((a) => (
@@ -180,8 +209,11 @@ function StudentFileModal({ id, notebookId }: { id: string; notebookId?: string 
 const telHref = (p: string) => `tel:${p.replace(/[^+0-9]/g, '')}`;
 
 /** Familia: contactos (con llamar y escribir), quién puede recogerle, salud y situación familiar. */
-function FamilyTab({ s }: { s: Student }) {
-  const [edit, setEdit] = useState(false);
+function FamilyTab({ s, edit, setEdit }: { s: Student; edit: boolean; setEdit: (v: boolean) => void }) {
+  const { doc } = useStore();
+  const groupFields = doc.groups[s.groupId]?.fichaFields ?? [];
+  const extras = [...groupFields.map((l) => ({ label: l, value: s.extra?.find((e) => e.label.toLowerCase() === l.toLowerCase())?.value ?? '' })),
+    ...(s.extra ?? []).filter((e) => !groupFields.some((l) => l.toLowerCase() === e.label.toLowerCase()))];
   const contacts = s.contacts ?? [];
   const pick = contacts.filter((c) => c.canPickUp);
   const age = s.birthDate ? Math.floor((Date.now() - Date.parse(s.birthDate)) / (365.25 * 864e5)) : null;
@@ -223,6 +255,10 @@ function FamilyTab({ s }: { s: Student }) {
       {contacts.length ? null : <p className="hint">Aún no hay datos de contacto. Puedes añadirlos aquí o pegarlos para toda la clase en Alumnos › «👪 Datos de familias».</p>}
       <p><b>Autorizados a recogerle:</b> {pick.length ? pick.map((c) => `${c.name}${c.relation ? ` (${c.relation})` : ''}`).join(', ') : <span className="hint">sin indicar</span>}</p>
       {s.family && <p><b>Situación familiar:</b> {s.family}</p>}
+      {extras.length > 0 && <>
+        <h4>📋 Más datos</h4>
+        <dl className="kv">{extras.map((e) => <><dt key={'t' + e.label}>{e.label}</dt><dd key={'d' + e.label} className="pre">{e.value || <span className="hint">—</span>}</dd></>)}</dl>
+      </>}
       <h4>Lo que cuentan otros profesores / cursos anteriores</h4>
       {s.history?.length ? (
         <ul className="history">
@@ -241,6 +277,14 @@ function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
   const [birth, setBirth] = useState(s.birthDate ?? '');
   const [info, setInfo] = useState({ nia: s.nia ?? '', fileNo: s.fileNo ?? '', address: s.address ?? '', phone: s.phone ?? '', phoneUrgent: s.phoneUrgent ?? '', email: s.email ?? '' });
   const [history, setHistory] = useState<StudentHistory[]>(s.history ?? []);
+  const { doc } = useStore();
+  const groupFields = doc.groups[s.groupId]?.fichaFields ?? [];
+  const [extra, setExtraRows] = useState<{ label: string; value: string }[]>(() => {
+    const ex = [...(s.extra ?? [])];
+    for (const l of groupFields) if (!ex.some((e) => e.label.toLowerCase() === l.toLowerCase())) ex.push({ label: l, value: '' });
+    return ex;
+  });
+  const setE = (i: number, p: Partial<{ label: string; value: string }>) => setExtraRows(extra.map((e, j) => (j === i ? { ...e, ...p } : e)));
   const setH = (i: number, p: Partial<StudentHistory>) => setHistory(history.map((h, j) => (j === i ? { ...h, ...p } : h)));
   const setC = (i: number, p: Partial<Contact>) => setContacts(contacts.map((c, j) => (j === i ? { ...c, ...p } : c)));
   const save = () => {
@@ -249,6 +293,7 @@ function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
     transact('Datos de familia', (tx) => tx.patch('students', s.id, {
       contacts: clean.length ? clean : undefined, health: health.trim() || undefined, family: family.trim() || undefined, birthDate: birth || undefined,
       ...Object.fromEntries(Object.entries(info).map(([k, v]) => [k, v.trim() || undefined])),
+      extra: extra.filter((e) => e.label.trim() && e.value.trim()).length ? extra.filter((e) => e.label.trim() && e.value.trim()).map((e) => ({ label: e.label.trim(), value: e.value.trim() })) : undefined,
       history: history.filter((h) => h.text.trim()).length ? history.filter((h) => h.text.trim()) : undefined,
     }));
     onDone();
@@ -290,6 +335,18 @@ function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
       <label className="field"><span>⚠ Alergias y salud</span><textarea rows={2} value={health} onChange={(e) => setHealth(e.target.value)} placeholder="Alergias, intolerancias, medicación…" /></label>
       <label className="field"><span>Situación familiar</span><textarea rows={2} value={family} onChange={(e) => setFamily(e.target.value)} placeholder="Con quién vive, custodia, cosas a tener en cuenta…" /></label>
       <fieldset className="contact-edit">
+        <legend>📋 Más datos</legend>
+        {extra.map((e, i) => (
+          <div key={i} className="row wrap extra-edit">
+            <input list="ficha-fields" placeholder="Apartado" value={e.label} onChange={(ev) => setE(i, { label: ev.target.value })} />
+            <textarea rows={1} className="grow" placeholder="Lo que quieras apuntar" value={e.value} onChange={(ev) => setE(i, { value: ev.target.value })} />
+            <button className="small" onClick={() => setExtraRows(extra.filter((_, j) => j !== i))}>Quitar</button>
+          </div>
+        ))}
+        <datalist id="ficha-fields">{FICHA_SUGGESTIONS.map((x) => <option key={x} value={x} />)}</datalist>
+        <button onClick={() => setExtraRows([...extra, { label: '', value: '' }])}>+ Añadir dato</button>
+      </fieldset>
+      <fieldset className="contact-edit">
         <legend>Lo que cuentan otros profesores / cursos anteriores</legend>
         {history.map((h, i) => (
           <div key={i} className="hist-edit">
@@ -306,5 +363,64 @@ function FamilyEditor({ s, onDone }: { s: Student; onDone: () => void }) {
       </fieldset>
       <div className="row"><span className="spacer" /><button onClick={onDone}>Cancelar</button><button className="primary" onClick={save}>Guardar</button></div>
     </div>
+  );
+}
+
+type AddWhat = 'dato' | 'profe' | 'anot' | 'nota' | 'tut' | 'familia';
+
+/** «＋ Añadir a la ficha»: cualquier cosa nueva sobre el alumno, desde un solo botón. */
+function AddToFile({ s, onClose, go }: { s: Student; onClose: () => void; go: (w: AddWhat) => void }) {
+  const { doc } = useStore();
+  const [what, setWhat] = useState<AddWhat | null>(null);
+  const [label, setLabel] = useState('');
+  const [value, setValue] = useState('');
+  const [forAll, setForAll] = useState(false);
+  const [author, setAuthor] = useState('');
+  const [course, setCourse] = useState('');
+  const g = doc.groups[s.groupId];
+  const save = () => {
+    if (what === 'dato') {
+      if (!label.trim()) return;
+      if (value.trim()) setExtra(s.id, label, value);
+      if (forAll && g && !(g.fichaFields ?? []).some((l) => l.toLowerCase() === label.trim().toLowerCase()))
+        transact('Apartado de la ficha', (tx) => tx.patch('groups', g.id, { fichaFields: [...(g.fichaFields ?? []), label.trim()] }));
+    } else if (what === 'profe') {
+      if (!value.trim()) return;
+      transact('Observación de otro profesor', (tx) => tx.patch('students', s.id, {
+        history: [...(s.history ?? []), { text: value.trim(), date: today(), ...(author.trim() ? { author: author.trim() } : {}), ...(course.trim() ? { course: course.trim() } : {}) }],
+      }));
+    }
+    onClose();
+  };
+  const OPTS: [AddWhat, string, string][] = [
+    ['dato', '📋 Un dato', 'Nivel de lectura, apoyos, información inicial, comedor…'],
+    ['profe', '💬 Lo que cuenta otro profesor', 'Observaciones de cursos anteriores o de especialistas'],
+    ['anot', '👍 👎 Anotación del día', 'Positivo, negativo, familia o nota'],
+    ['nota', '📒 Anotación en una carpeta', 'Con etiquetas; sale en Anotaciones y en su ficha'],
+    ['tut', '📝 Tutoría', 'Resumen y fotos de la hoja hecha a mano'],
+    ['familia', '👪 Contacto o datos de familia', 'Teléfonos, autorizados, salud…'],
+  ];
+  return (
+    <Modal title={`Añadir a la ficha de ${s.firstName}`} onClose={onClose} actions={what === 'dato' || what === 'profe' ? <>
+      <button onClick={() => setWhat(null)}>◀ Atrás</button><span className="spacer" />
+      <button className="primary" onClick={save}>Guardar</button>
+    </> : <><span className="spacer" /><button onClick={onClose}>Cancelar</button></>}>
+      {!what && <div className="add-opts">{OPTS.map(([k, t, h]) => (
+        <button key={k} onClick={() => (k === 'dato' || k === 'profe' ? setWhat(k) : go(k))}><b>{t}</b><small>{h}</small></button>
+      ))}</div>}
+      {what === 'dato' && <>
+        <label className="field"><span>Apartado</span><input list="ficha-fields-add" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nivel de lectura" autoFocus /></label>
+        <datalist id="ficha-fields-add">{[...(g?.fichaFields ?? []), ...FICHA_SUGGESTIONS].map((x) => <option key={x} value={x} />)}</datalist>
+        <label className="field"><span>Qué apuntas</span><textarea rows={3} value={value} onChange={(e) => setValue(e.target.value)} /></label>
+        <label className="check"><input type="checkbox" checked={forAll} onChange={(e) => setForAll(e.target.checked)} /> Poner este apartado en la ficha de todos los alumnos de {g?.name}</label>
+      </>}
+      {what === 'profe' && <>
+        <label className="field"><span>Lo que te han contado</span><textarea rows={4} value={value} onChange={(e) => setValue(e.target.value)} autoFocus /></label>
+        <div className="row wrap">
+          <label className="field"><span>Quién lo cuenta</span><input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Tutora de 2.º, PT, orientadora…" /></label>
+          <label className="field"><span>Curso</span><input value={course} onChange={(e) => setCourse(e.target.value)} placeholder="2.º" /></label>
+        </div>
+      </>}
+    </Modal>
   );
 }

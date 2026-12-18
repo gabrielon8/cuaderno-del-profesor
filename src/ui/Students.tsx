@@ -1,4 +1,5 @@
 import { PasteOrdersButton } from './PasteOrders';
+import { FichaInicial } from './FichaInicial';
 import { useRef, useState } from 'react';
 import { addStudents } from '../model/actions';
 import { live } from '../model/grading';
@@ -19,6 +20,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const [pending, setPending] = useState<ParsedStudent[] | null>(null);
   const [editing, setEditing] = useState<Student | null>(null);
   const [paste, setPaste] = useState('');
+  const [fichaOpen, setFichaOpen] = useState(false);
   const [familyOpen, setFamilyOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const counts = annotationCounts(doc, groupId);
@@ -39,6 +41,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
         }} />
         <button onClick={sortAlpha}>Ordenar A-Z</button>
         <button onClick={() => setFamilyOpen(true)}>👪 Datos de familias…</button>
+        <button onClick={() => setFichaOpen(true)}>📋 Ficha inicial de la clase…</button>
         <PasteOrdersButton />
       </div>
       <label className="field">
@@ -79,6 +82,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
           {!pending.length && <p>No se han encontrado alumnos. La primera fila debe tener «Nombre» y «Apellidos», o una columna «Alumno».</p>}
         </Modal>
       )}
+      {fichaOpen && <FichaInicial doc={doc} groupId={groupId} students={students} onClose={() => setFichaOpen(false)} />}
       {familyOpen && <FamilyImport doc={doc} groupId={groupId} students={students} onClose={() => setFamilyOpen(false)} />}
       {editing && <StudentEditor s={editing} notebooks={notebooks} onClose={() => setEditing(null)} />}
     </div>
