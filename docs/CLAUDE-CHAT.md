@@ -94,6 +94,7 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
+- `estructura`: carpetas, categorías y columnas de un trimestre, con sus notas dentro (para traer cuadernos de Additio). `{ "tipo": "estructura", "grupo": "3.º", "asignatura": "Matemáticas", "trimestre": 1, "nodos": [ { "nombre": "Nota 1.er trimestre (Additio)", "tipo": "columna", "peso": 100, "notas": [ { "alumno": "…", "nota": "7,25" } ] }, { "nombre": "Detalle Additio", "tipo": "carpeta", "peso": 0, "hijos": [ … ] } ] }`. `tipo`: carpeta, categoria o columna; `valores: "texto"` para columnas de texto; `calculo`: ponderada, media o suma. Aplicarla dos veces no duplica nada.
 - `cuaderno`: asignatura dentro de un grupo. `{ "tipo": "cuaderno", "grupo": "3.º", "asignatura": "Matemáticas", "color": "#d4a5a5" }`
   (si ya existe, solo cambia el color).
 - `horario`: **sustituye** el horario semanal entero (franjas y casillas; se repite todas las semanas).

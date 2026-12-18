@@ -108,3 +108,28 @@ describe('órdenes cuaderno y horario', () => {
     expect(live(getDoc().notebooks)).toHaveLength(2);
   });
 });
+
+describe('orden estructura', () => {
+  it('crea carpetas, columnas con peso 0 y pone notas, sin duplicar', async () => {
+    const { createGroup, createNotebook, addStudents } = await import('./actions');
+    const { applyAcciones } = await import('./claudeActions');
+    const { getDoc } = await import('./store');
+    const { live } = await import('./grading');
+    const g = createGroup('5.º');
+    createNotebook(g, 'Lengua');
+    addStudents(g, [{ firstName: 'Ana', lastName: 'Pérez' }]);
+    const orden = [{ tipo: 'estructura', grupo: '5.º', asignatura: 'Lengua', trimestre: 1, nodos: [
+      { nombre: 'Nota final', tipo: 'columna', peso: 100, notas: [{ alumno: 'Ana Pérez', nota: '7,25' }] },
+      { nombre: 'Detalle', tipo: 'carpeta', peso: 0, hijos: [
+        { nombre: 'Tema 1', tipo: 'carpeta', hijos: [{ nombre: 'Deberes', tipo: 'columna', valores: 'texto', notas: [{ alumno: 'Ana', nota: 'Sí hechos' }] }] },
+      ] },
+    ] }] as any;
+    applyAcciones(orden, 'e1');
+    applyAcciones(orden, 'e1');
+    const nodes = live(getDoc().nodes);
+    expect(nodes.filter((n) => n.name === 'Nota final')).toHaveLength(1);
+    expect(nodes.find((n) => n.name === 'Detalle')!.weight).toBe(0);
+    const vals = live(getDoc().grades).map((x) => x.value).sort();
+    expect(vals).toEqual([7.25, 'Sí hechos']);
+  });
+});

@@ -20,7 +20,7 @@ import { applyFamily, parseBirth, parseFamilyTable } from './family';
 import { live } from './grading';
 import { matchStudent } from './pasteGrades';
 import { getDoc, transact, uid } from './store';
-import type { AttendanceStatus, Doc, EventKind, Group, Student, WatchRule } from './types';
+import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
 
 export type Accion =
   | { tipo: 'asistencia'; grupo: string; fecha: string; faltan?: string[]; justificadas?: string[]; retrasos?: string[]; restoPresentes?: boolean }
@@ -34,6 +34,7 @@ export type Accion =
   | { tipo: 'casilla'; grupo: string; lista: string; casilla: string; paso?: string; pasos?: boolean; fecha?: string; estado?: string; alumnos?: string[]; todosMenos?: string[]; restoEstado?: string; nota?: string }
   | { tipo: 'recurso'; titulo: string; enlace: string; carpeta?: string; etiquetas?: string[]; notas?: string; asignatura?: string }
   | AccionNotas
+  | AccionEstructura
   | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
@@ -43,6 +44,21 @@ export type Accion =
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
+
+/**
+ * Estructura de un trimestre (carpetas, categorías y columnas con sus pesos), p. ej. para traer un cuaderno de Additio.
+ * Cada columna puede traer ya sus notas. Idempotente: los ids salen de la orden, así que aplicarla dos veces no duplica nada.
+ */
+export interface NodoEstructura {
+  nombre: string; tipo: 'carpeta' | 'categoria' | 'columna'; peso?: number; sobre?: number;
+  /** Columnas: 'numero' (por defecto) o 'texto' (p. ej. «Sí hechos»). */
+  valores?: 'numero' | 'texto';
+  /** Carpetas y categorías: 'ponderada' (por defecto), 'media' o 'suma'. */
+  calculo?: 'ponderada' | 'media' | 'suma';
+  hijos?: NodoEstructura[];
+  notas?: { alumno: string; nota?: string | number | null; comentario?: string }[];
+}
+export interface AccionEstructura { tipo: 'estructura'; grupo: string; asignatura: string; trimestre?: string | number; nodos: NodoEstructura[] }
 
 /**
  * Notas de una columna (p. ej. un examen). `columna` es su nombre o la ruta «Tema 3 > Exámenes > Examen tema 3»;
@@ -189,6 +205,35 @@ function findOrCreateColumn(doc: Doc, termId: string, path: string, opts: { sobr
   const fit = fitSiblingsTo100(id);
   out.hecho.push(`Columna nueva «${parts.join(' › ')} › ${name}»${opts.sobre ? ` (sobre ${opts.sobre})` : ''}${fit ? `; porcentajes: ${fit}` : ''}.`);
   return getDoc().nodes[id];
+}
+
+
+/** Pone las notas de una columna; devuelve «Nombre nota» de cada una. */
+function putNotas(list: Student[], notebookId: string, col: Node, notas: AccionNotas['notas'], fechaTxt: string | undefined, out: Informe, key: string): string[] {
+  const puestas: string[] = [];
+  notas.forEach((n, i) => {
+    const s = findStudent(list, n.alumno);
+    if (!s) { out.problemas.push(`${col.name}: no sé quién es «${n.alumno}».`); return; }
+    let value: number | string | null | undefined;
+    if (n.nota !== undefined) {
+      if ((col.type ?? 'number') === 'number' || col.type === 'rubric') {
+    const r = parseGradeInput(String(n.nota ?? ''), colMax(col));
+    if ('error' in r) { out.problemas.push(`${col.name} · ${s.firstName}: ${r.error}`); return; }
+    value = r.value;
+      } else value = n.nota === null ? null : String(n.nota);
+    }
+    const cur = getDoc().grades[`${col.id}|${s.id}`];
+    const parts = [n.comentario, n.fuertes && `💪 ${n.fuertes}`, n.fallos && `🎯 ${n.fallos}`].filter(Boolean).join(' · ');
+    const comment = parts ? (cur?.comment && !cur.comment.includes(parts) ? `${cur.comment} · ${parts}` : parts) : undefined;
+    setGrade(col.id, s.id, value === undefined ? (cur && !cur._del ? cur.value : null) : value, comment);
+    const d = fechaTxt ? fecha(fechaTxt) : today();
+    transact('Ficha (Claude)', (tx) => {
+      if (n.fuertes) tx.put('annotations', { id: `a_c_${key}_${i}_f`, studentId: s.id, date: d, kind: 'fuerte', notebookId: notebookId, text: `${col.name}: ${n.fuertes}` } as any);
+      if (n.fallos) tx.put('annotations', { id: `a_c_${key}_${i}_m`, studentId: s.id, date: d, kind: 'mejora', notebookId: notebookId, text: `${col.name}: ${n.fallos}` } as any);
+    });
+    puestas.push(`${s.firstName}${value !== undefined && value !== null ? ` ${value === NP ? 'NP' : String(value).replace('.', ',')}` : ''}`);
+  });
+  return puestas;
 }
 
 function one(a: Accion, out: Informe, key: string) {
@@ -374,30 +419,33 @@ function one(a: Accion, out: Informe, key: string) {
       // Idempotente: si esta orden ya creó la columna en otro dispositivo, no la duplica.
       const col = findOrCreateColumn(getDoc(), t.term.id, a.columna, { sobre: a.sobre, peso: a.peso, fecha: a.fecha ? fecha(a.fecha) : undefined }, out, key);
       if (!col) return;
-      const puestas: string[] = [];
-      a.notas.forEach((n, i) => {
-        const s = findStudent(gs.list, n.alumno);
-        if (!s) { out.problemas.push(`${col.name}: no sé quién es «${n.alumno}».`); return; }
-        let value: number | string | null | undefined;
-        if (n.nota !== undefined) {
-          if ((col.type ?? 'number') === 'number' || col.type === 'rubric') {
-            const r = parseGradeInput(String(n.nota ?? ''), colMax(col));
-            if ('error' in r) { out.problemas.push(`${col.name} · ${s.firstName}: ${r.error}`); return; }
-            value = r.value;
-          } else value = n.nota === null ? null : String(n.nota);
-        }
-        const cur = getDoc().grades[`${col.id}|${s.id}`];
-        const parts = [n.comentario, n.fuertes && `💪 ${n.fuertes}`, n.fallos && `🎯 ${n.fallos}`].filter(Boolean).join(' · ');
-        const comment = parts ? (cur?.comment && !cur.comment.includes(parts) ? `${cur.comment} · ${parts}` : parts) : undefined;
-        setGrade(col.id, s.id, value === undefined ? (cur && !cur._del ? cur.value : null) : value, comment);
-        const d = a.fecha ? fecha(a.fecha) : today();
-        transact('Ficha (Claude)', (tx) => {
-          if (n.fuertes) tx.put('annotations', { id: `a_c_${key}_${i}_f`, studentId: s.id, date: d, kind: 'fuerte', notebookId: nb.id, text: `${col.name}: ${n.fuertes}` } as any);
-          if (n.fallos) tx.put('annotations', { id: `a_c_${key}_${i}_m`, studentId: s.id, date: d, kind: 'mejora', notebookId: nb.id, text: `${col.name}: ${n.fallos}` } as any);
-        });
-        puestas.push(`${s.firstName}${value !== undefined && value !== null ? ` ${value === NP ? 'NP' : String(value).replace('.', ',')}` : ''}`);
-      });
+      const puestas = putNotas(gs.list, nb.id, col, a.notas, a.fecha, out, key);
       if (puestas.length) out.hecho.push(`${nb.subject} › ${t.term.name} › ${col.name}: ${puestas.join(', ')}.`);
+      return;
+    }
+    case 'estructura': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const nb = findNotebook(doc, gs.g.id, a.asignatura, out); if (!nb) return;
+      const t = findTerm(doc, nb.id, a.trimestre);
+      if (!t) { out.problemas.push(`${nb.subject}: no encuentro el trimestre «${a.trimestre}».`); return; }
+      const CALC = { ponderada: 'weighted', media: 'mean', suma: 'sum' } as const;
+      let cols = 0, notas = 0;
+      const walk = (list: NodoEstructura[], parentId: string | null, path: string) => list.forEach((n, i) => {
+        const id = `n_e_${key}${path}_${i}`;
+        const kind = n.tipo === 'carpeta' ? 'folder' : n.tipo === 'categoria' ? 'category' : 'column';
+        if (!getDoc().nodes[id] || getDoc().nodes[id]._del) {
+          addNode(t.term.id, parentId, kind, n.nombre.trim(), {
+            weight: n.peso ?? 1,
+            ...(kind === 'column' ? { type: n.valores === 'texto' ? 'text' : 'number', ...(n.sobre ? { max: n.sobre } : {}) } : { calc: CALC[n.calculo ?? 'ponderada'] }),
+          }, id);
+        }
+        if (kind === 'column') {
+          cols++;
+          if (n.notas?.length) notas += putNotas(gs.list, nb.id, getDoc().nodes[id], n.notas, undefined, out, `${key}${path}_${i}`).length;
+        } else walk(n.hijos ?? [], id, `${path}_${i}`);
+      });
+      walk(a.nodos, null, '');
+      out.hecho.push(`${nb.subject} › ${t.term.name}: estructura con ${cols} columnas y ${notas} notas.`);
       return;
     }
     case 'observacion': {
