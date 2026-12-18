@@ -1,3 +1,4 @@
+import { TutoriaPrepModal } from './TutoriaPrep';
 import { useState } from 'react';
 import {
   defaultRemind, eventsBetween, eventsOn, eventTime, KINDS, kindInfo, REMIND_ALLDAY, REMIND_TIMED, remindLabel,
@@ -213,6 +214,7 @@ function EventRow({ doc, e, onClick }: { doc: Doc; e: CalEvent; onClick: () => v
 export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: EventData; onClose: () => void }) {
   const [e, setE] = useState<EventData>(initial);
   const [touchedRemind, setTouchedRemind] = useState(!!initial.id);
+  const [prep, setPrep] = useState(false);
   const [toFile, setToFile] = useState(() => (initial.id ? !!doc.annotations[eventAnnotationId(initial.id)] && !doc.annotations[eventAnnotationId(initial.id)]._del : true));
   const set = (p: Partial<EventData>) => setE((x) => ({ ...x, ...p }));
   const allDay = !e.start;
@@ -284,6 +286,7 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
               {students.map((s) => <option key={s.id} value={s.id}>{s.lastName}, {s.firstName}{forGroup ? '' : ` (${doc.groups[s.groupId]?.name ?? ''})`}</option>)}
             </select>
             {e.studentId && <button className="small" type="button" onClick={() => openStudent(e.studentId!)}>Ficha</button>}
+            {e.studentId && e.kind === 'tutoria' && <button className="small ask" type="button" onClick={() => setPrep(true)}>🗒 Preparar</button>}
           </div>
         </label>
       )}
@@ -291,6 +294,7 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
       <label className="field"><span>📝 Nota del evento (opcional)</span>
         <textarea rows={5} value={e.notes ?? ''} onChange={(x) => set({ notes: x.target.value })} placeholder={NOTE_HINT[e.kind]} />
       </label>
+      {prep && e.studentId && <TutoriaPrepModal studentId={e.studentId} onClose={() => setPrep(false)} />}
       {e.studentId && doc.students[e.studentId] && (
         <label className="check"><input type="checkbox" checked={toFile} onChange={(x) => setToFile(x.target.checked)} />
           Guardar la nota también en la ficha de {doc.students[e.studentId].firstName}{e.kind === 'tutoria' ? ' (como 👪 Familia)' : ''}</label>

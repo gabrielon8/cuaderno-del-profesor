@@ -123,6 +123,33 @@ alumnos del grupo menos los que faltan).
 
 El código está en `src/model/claudeActions.ts` y se aplica desde `src/sync/sync.ts`.
 
+## Preparar una tutoría (informe para hablar con la familia)
+
+Cuando el maestro diga «tengo tutoría con Pepe» o «prepárame la tutoría de Pepe», Claude **no deja ninguna orden**:
+lee `cuaderno.json` y le escribe en el chat un informe **cualitativo, no de notas**, para hablar con la familia.
+
+Qué leer de ese alumno (ver `docs/ESQUEMA.md`): `annotations` (sobre todo `fuerte`, `mejora`, `positivo`, `negativo`,
+`nota`, de los últimos meses), los `comment` de sus `grades` (los «💪…» y «🎯…» de los exámenes), `juntas` (observaciones
+de evaluación), `attendance` del trimestre, `tutorias` anteriores (acuerdos y si se cumplieron), `checks` pendientes de las
+listas de control, `extra` (nivel de lectura, información inicial…), `history` (lo que cuentan otros profesores),
+`health` y `family`. Las notas sirven solo para saber si va bien o le cuesta en cada área: **no digas cifras**.
+
+Cómo escribirlo (corto, para leerlo en 2 minutos antes de la reunión):
+1. **Para empezar, lo positivo**: 2-3 cosas concretas que hace bien (con ejemplos de lo apuntado).
+2. **Cómo va en cada área**, en palabras («en Lengua va bien; en Matemáticas le cuestan las divisiones»), y si mejora o baja.
+3. **Lo que hay que trabajar**: 2-3 puntos, con el porqué (lo que se ha visto en los exámenes o en clase).
+4. **Actitud, convivencia y asistencia**, si hay algo que decir.
+5. **Acuerdos de la última tutoría**: si se han cumplido.
+6. **Propuestas para casa**: concretas y realistas (p. ej. «leer 15 minutos al día y que os cuente lo leído»).
+7. **Preguntas para la familia**.
+8. **🔒 Solo para el maestro**: salud, situación familiar y lo que cuentan otros profesores, para tenerlo en cuenta y
+   no leerlo tal cual. Tono respetuoso; nada que etiquete al niño.
+Si casi no hay nada apuntado, dilo y propón qué observar o apuntar antes de la reunión. Ofrece guardarlo en
+«📒 Anotaciones › Tutoría» con una orden `apunte` (solo si el maestro quiere).
+
+En la app hay lo mismo sin redactar: ficha › «👪 Tutorías e historial» › «🗒 Preparar tutoría» (también en el evento de
+tutoría del calendario y en la pestaña «👪 Familias» del grupo).
+
 ## Sin el conector de Drive
 
 Cualquier bloque de órdenes que Claude dé en el chat se puede **pegar** en la app: botón «✦ Pegar lo que te dé Claude»

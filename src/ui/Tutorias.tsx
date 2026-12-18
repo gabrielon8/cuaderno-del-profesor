@@ -6,6 +6,7 @@ import { today } from './Attendance';
 import { ask } from './dialogs';
 import { Modal } from './Modal';
 import { VIAS, familyHistory } from '../model/familyLog';
+import { TutoriaPrepModal } from './TutoriaPrep';
 
 const dmy = (d: string) => d.split('-').reverse().join('/');
 
@@ -23,6 +24,7 @@ export function TutoriasTab({ s, newSignal = 0 }: { s: Student; newSignal?: numb
   const { doc } = useStore();
   const [edit, setEdit] = useState<Omit<Tutoria, '_ts' | '_dev'> | null>(null);
   const [big, setBig] = useState<string | null>(null);
+  const [prep, setPrep] = useState(false);
   useEffect(() => { if (newSignal) setEdit({ id: uid('tu_'), studentId: s.id, date: today() }); }, [newSignal]);
   const hist = familyHistory(doc, s.id);
   const noActa = hist.filter((e) => e.status === 'sin acta').length;
@@ -31,6 +33,7 @@ export function TutoriasTab({ s, newSignal = 0 }: { s: Student; newSignal?: numb
       <div className="row wrap">
         <button className="primary" onClick={() => setEdit({ id: uid('tu_'), studentId: s.id, date: today() })}>+ Tutoría</button>
         <button onClick={() => setEdit({ id: uid('tu_'), studentId: s.id, date: today(), via: 'Llamada' })}>+ Otro contacto (llamada, agenda…)</button>
+        <button className="ask" onClick={() => setPrep(true)}>🗒 Preparar tutoría</button>
         <span className="hint">Las tutorías que pongas en el calendario con este alumno salen aquí solas.</span>
       </div>
       {noActa > 0 && <p className="warn-line">📝 {noActa === 1 ? 'Hay 1 tutoría' : `Hay ${noActa} tutorías`} sin acta. Añade el resumen o una foto, o pásale el acta a Claude en el chat.</p>}
@@ -55,6 +58,7 @@ export function TutoriasTab({ s, newSignal = 0 }: { s: Student; newSignal?: numb
         ))}
       </ul>
       {edit && <TutoriaEditor t={edit} onClose={() => setEdit(null)} />}
+      {prep && <TutoriaPrepModal studentId={s.id} onClose={() => setPrep(false)} />}
       {big && <Modal wide title="Foto de la tutoría" onClose={() => setBig(null)}><img src={big} alt="" style={{ maxWidth: '100%' }} /></Modal>}
     </div>
   );

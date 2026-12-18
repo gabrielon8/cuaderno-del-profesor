@@ -572,3 +572,9 @@ ul.plain li { margin: 4px 0; }
 .fam-table tr.clickable { cursor: pointer; }
 .fam-table tr.clickable:hover { background: #f3f6fa; }
 .fam-table td.warn { color: #e65100; font-weight: 600; }
+.prep section { border-left: 4px solid var(--line); padding: 2px 10px; margin: 8px 0; }
+.prep section.good { border-left-color: #4caf50; }
+.prep section.work { border-left-color: #fb8c00; }
+.prep section.private { border-left-color: #8e24aa; background: #f8f0fb; }
+.prep h4 { margin: 4px 0; }
+.prep ul { margin: 2px 0 6px 18px; padding: 0; }

@@ -3,12 +3,14 @@ import { familyOverview, schoolTermOf, todayISO } from '../model/familyLog';
 import type { Doc } from '../model/types';
 import { fullName } from './Grid';
 import { openStudent } from './StudentFile';
+import { TutoriaPrepModal } from './TutoriaPrep';
 
 const dmy = (d?: string) => (d ? d.split('-').reverse().join('/') : '');
 
 /** Pestaña «Familias» del grupo: con quién has hablado, cuándo, qué falta por hacer. */
 export function FamiliesView({ doc, groupId }: { doc: Doc; groupId: string }) {
   const [filter, setFilter] = useState<'all' | 'none' | 'acta' | 'next'>('all');
+  const [prep, setPrep] = useState<string | null>(null);
   const rows = familyOverview(doc, groupId);
   const term = schoolTermOf(todayISO());
   const counts = { none: rows.filter((r) => !r.inTerm).length, acta: rows.filter((r) => r.noActa.length).length, next: rows.filter((r) => r.next).length };
@@ -30,12 +32,13 @@ export function FamiliesView({ doc, groupId }: { doc: Doc; groupId: string }) {
               <td>{fullName(r.s)}</td>
               <td>{r.last ? <>{dmy(r.last.date)} <small className="hint">· {r.last.via}</small></> : <span className="hint">nunca</span>}</td>
               <td className={r.inTerm ? '' : 'warn'}>{r.inTerm || '—'}</td>
-              <td>{r.next ? <>{dmy(r.next.date)}{r.next.time ? ` · ${r.next.time}` : ''}</> : ''}</td>
+              <td>{r.next ? <>{dmy(r.next.date)}{r.next.time ? ` · ${r.next.time}` : ''} <button className="small ask" onClick={(e) => { e.stopPropagation(); setPrep(r.s.id); }}>🗒 Preparar</button></> : ''}</td>
               <td>{r.noActa.length ? <span className="tag orange">{r.noActa.map((e) => dmy(e.date)).join(', ')}</span> : ''}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {prep && <TutoriaPrepModal studentId={prep} onClose={() => setPrep(null)} />}
     </div>
   );
 }

@@ -115,6 +115,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **Trabajar desde el chat de Claude** (17-12-2026): órdenes como «hoy faltan Nerea, Javi y Pepe» que Claude deja en el Drive y la app aplica sola. Falta conectar el conector de Drive de Claude a la Gmail del cuaderno. Ver `docs/CLAUDE-CHAT.md`.
 
 - **Historial con familias** (18-12-2026): las tutorías del calendario con alumno se apuntan solas en su ficha («👪 Tutorías e historial»); el acta (resumen o foto) se añade a esa misma tutoría, también desde el chat. Otros contactos (llamada, agenda, correo…). Pestaña «👪 Familias» en el grupo: último contacto, contactos del trimestre, próximas tutorías y tutorías sin acta. La comunicación con las familias desde la app queda fuera por ahora.
+- **Preparar tutoría** (18-12-2026): botón «🗒 Preparar tutoría» con un guion cualitativo (lo que va bien, cómo va en cada área en palabras, lo que hay que trabajar, actitud y asistencia, acuerdos anteriores, pendientes, preguntas, y «solo para ti»). En el chat, «prepárame la tutoría de…» y Claude lo redacta.
 - **Todo desde el chat** (18-12-2026): además de lo anterior, notas de exámenes cantadas (con fallos y puntos fuertes para informes), observaciones de la junta, sesiones del planificador y vacaciones. Tabla completa en `docs/CLAUDE-CHAT.md`.
 
 ## En pausa (17-12-2026)
