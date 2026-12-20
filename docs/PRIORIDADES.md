@@ -103,6 +103,15 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 3. **Calendario de eventos:** mejor que el de Additio, con tipos y colores (tutoría, examen, reunión, salida, formación…), vínculo a grupo y, si quiero, a un alumno; nota ligada al evento; vacaciones y festivos; sincronización con Google Calendar. ✅ *Hecho (17-12-2026): periodos de vacaciones y festivos (sombreados con su nombre; el planificador se los salta) y nota en cada evento, que en tutorías con alumno se guarda también en su ficha.*
 4. **Anotaciones:** carpetas, etiquetas, buscador y ficha inicial por alumno. ✅ *Hecho (18-12-2026): apartado «📒 Anotaciones» con carpetas (de serie y propias), etiquetas, fijar arriba y buscador que mira también en las fichas del alumnado; anotaciones ligadas a alumnos (salen en su ficha). Ficha inicial de la clase (apartados comunes rellenados en una tabla), botón «＋ Añadir a la ficha» y PDF de la ficha eligiendo qué sale.*
 5. **Informes de junta en PDF** (lo que hoy hago fuera): colores, resúmenes, observaciones y regla de compensatoria.
+   - ✅ **Hecho (20-12-2026):** pestaña «📋 Junta» del grupo con tres partes: «📊 Hoja de notas» (la de antes),
+     «📝 Informes por alumno» y «📄 Acta». Cada alumno tiene plantillas por perfil, que la app sugiere con sus datos: ✅ va bien,
+     ⚠️ suspende, 🟠 aprueba justo o baja, 🧩 compensatoria, 🧩 DEA/ACNEE, ⭐ ampliación, 📅 faltas, 🤝 convivencia y 🆕 recién llegado.
+     Puede llevar varias, una o ninguna. Hay dos textos, uno **para la junta** y otro **para la familia**, y **medidas con
+     responsable**, que en la junta siguiente se revisan («¿ha funcionado?»). Los **fallos que se repiten** (de los exámenes y
+     anotaciones 🎯) salen primero, también en «Preparar tutoría». Las plantillas se pueden cambiar y crear (🧩 Plantillas). Hay
+     PDF de los informes, de las familias (una hoja por alumno, sin notas) y del acta. Desde el chat, orden `informe`.
+   - **Pendiente:** traer al informe los temas flojos de «Aventura en el Cole» (de momento, el marcador `{juego}` lee el apartado
+     «Aventura en el Cole» de «📋 Más datos» de la ficha).
 6. **Rúbricas** (criterios × niveles) creadas con ayuda de IA y vinculables a columnas. ✅ *Hecho (18-12-2026): carpetas en la biblioteca; niveles de serie Excelente 10 · Satisfactorio 7 · En proceso 5 · Necesita mejora 2 con colores de verde a rojo; «🎚 Mis niveles» para crear y editar escalas propias (nombre, puntos y color) y elegir la de por defecto; cambiar la escala de una rúbrica conservando los descriptores; Claude y la importación usan esos niveles y colores.*
 7. **Recursos:** archivos y enlaces, vinculables a sesiones.
    - ✅ **Hecho (18-12-2026):** biblioteca «📎 Recursos» con carpetas (Imprimir, Compensatoria, Profesor, por asignatura…), enlaces y archivos (se guardan en Drive), buscador y etiquetas; se enlazan a sesiones del planificador con «📎 De Recursos…». Claude puede añadir enlaces desde el chat (orden `recurso`).

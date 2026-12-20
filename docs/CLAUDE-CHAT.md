@@ -91,6 +91,13 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `observacion`: observación de evaluación para la **junta**: `{ "tipo": "observacion", "grupo": "4.º A", "alumno": "Pepe",
   "asignatura": "Matemáticas", "trimestre": 1, "texto": "…" }`. Se añade a lo que hubiera (`"sustituir": true` para
   cambiarla). Sin `asignatura`, va a la observación general del grupo (Hoja de junta).
+- `informe`: **informe del alumno para la junta** (pestaña «📋 Junta › 📝 Informes por alumno» del grupo):
+  `{ "tipo": "informe", "grupo": "3.º A", "alumno": "Pepe", "trimestre": 2, "plantillas": ["suspende", "absentismo"],
+     "junta": "texto para los maestros", "familia": "texto para el boletín, sin notas y en positivo",
+     "medidas": [ { "texto": "Refuerzo de divisiones en clase", "responsable": "Tutor" } ] }`.
+  Plantillas de serie: `bien`, `suspende`, `justo`, `comp`, `nee` (DEA/ACNEE), `altas`, `absentismo`, `convivencia`, `nuevo`
+  (o el nombre de una propia del maestro). Con `"rellenar": true` y sin textos, la app los escribe con las plantillas. Las medidas
+  no se duplican. Antes de dejar la orden, enséñale al maestro los dos textos y espera su visto bueno.
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
@@ -131,6 +138,7 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 | Notas, comentarios de celda, columnas nuevas | ✅ `notas` (las columnas se crean dentro de un tema/categoría que ya exista) |
 | Fallos y puntos fuertes para informes | ✅ en `notas` (`fallos`, `fuertes`) o `anotacion` con `clase` `mejora` / `fuerte` |
 | Observaciones de la junta | ✅ `observacion` |
+| Informe por alumno para la junta y la familia, medidas | ✅ `informe` |
 | Ficha del alumno, familia, otros profesores, más datos | ✅ `alumno`, `familia` |
 | Tutorías, actas, llamadas (historial con familias) | ✅ `evento` (clase `tutoria` con alumno) y `tutoria` |
 | Calendario | ✅ `evento` (también directamente en Google Calendar con el conector) |
@@ -151,6 +159,23 @@ app lo aplique y sincronice; si respondes justo después, cuéntalo tú a partir
 alumnos del grupo menos los que faltan).
 
 El código está en `src/model/claudeActions.ts` y se aplica desde `src/sync/sync.ts`.
+
+## Fallos de los exámenes y cómo trabaja cada alumno
+
+Cuando el maestro cuente cómo ha ido un examen o una actividad («Pepe falla las divisiones con resto y no repasa»,
+«Rosa lee muy bien en voz alta»), apúntalo **siempre**: con la nota, en `notas` (`fallos` y `fuertes`); sin nota, como
+`anotacion` con `clase` `mejora` o `fuerte` y la asignatura en el texto («Matemáticas: divisiones con resto»).
+Escribe cada fallo con pocas palabras y las mismas palabras clave cada vez («divisiones», «llevadas», «ortografía: b/v»):
+así la app ve que **se repite** (2 veces o más) y lo pone primero en el informe de la junta («🎯 Se repite») y en
+«🗒 Preparar tutoría» («Lo que se repite»). Si ves que algo se repite, díselo al maestro y propón una medida.
+
+## Junta de evaluación (informe por alumno)
+
+Para «prepárame la junta de 3.º A» o «el informe de Pepe»: lee `cuaderno.json` (notas, `annotations` 🎯/💪, asistencia,
+`sanctions`, `tutorias`, las medidas del trimestre anterior en `juntas`) y, por alumno, elige las plantillas que le encajan
+y redacta dos textos: **para la junta** (concreto: áreas, lo que se repite, medidas con responsable) y **para la familia**
+(sin notas, empezando por lo positivo y con propuestas para casa). Enséñaselos y, con su sí, deja órdenes `informe`.
+En la app, sin Claude: «✦ Rellenar los vacíos» hace lo mismo con las plantillas.
 
 ## «¿A quién tengo que vigilar?»
 

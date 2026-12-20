@@ -127,7 +127,8 @@ function patchJunta(id: string, base: { scope: 'nb' | 'group'; ref: string; peri
       ...('text' in partial ? { text: partial.text?.trim() || undefined } : {}),
     };
     const { _ts, _dev, _del, ...rest } = next as any;
-    if (rest.grade == null && !rest.text) { if (cur) tx.remove('juntas', id); return; }
+    if (rest.grade == null && !rest.text && !rest.report && !rest.family && !rest.measures?.length && !rest.profiles && !rest.acta) { if (cur) tx.remove('juntas', id); return; }
+    if (!rest.text) delete rest.text;
     tx.put('juntas', { id, ...rest });
   });
 }

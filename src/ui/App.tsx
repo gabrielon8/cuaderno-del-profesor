@@ -42,7 +42,8 @@ import { ClassroomPlan } from './Seating';
 import { loadDemo } from '../model/demo';
 import { CriteriaGrid, CurriculumBrowser } from './Curriculum';
 import { Diary } from './Diary';
-import { GroupSheet, NotebookJunta } from './Junta';
+import { NotebookJunta } from './Junta';
+import { GroupJunta } from './Informes';
 import { Planner, notebookColor } from './Planner';
 import { notebookAt, periodsOf, sessionAt } from '../model/planner';
 import { notebookLabel } from '../model/export';
@@ -167,12 +168,12 @@ export function App() {
           <button className={v.tab === 'castigos' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'castigos' })}>⛔ Castigos</button>
           <button className={v.tab === 'familias' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'familias' })}>👪 Familias</button>
           <button className={v.tab === 'vigilar' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'vigilar' })}>🔔 A vigilar{(() => { const n = alertsOverview(doc, today(), g.id).length; return n ? ` (${n})` : ''; })()}</button>
-          <button className={v.tab === 'junta' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'junta' })}>Hoja de junta</button>
+          <button className={v.tab === 'junta' ? 'tab on' : 'tab'} onClick={() => setView({ ...v, tab: 'junta' })}>📋 Junta</button>
           <span className="spacer" />
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
           <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
-        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'castigos' ? <SanctionsView doc={doc} groupId={g.id} /> : v.tab === 'vigilar' ? <div className="panel"><AlertsCard doc={doc} groupId={g.id} /><WatchRules doc={doc} groupId={g.id} /></div> : v.tab === 'junta' ? <GroupSheet doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
+        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'castigos' ? <SanctionsView doc={doc} groupId={g.id} /> : v.tab === 'vigilar' ? <div className="panel"><AlertsCard doc={doc} groupId={g.id} /><WatchRules doc={doc} groupId={g.id} /></div> : v.tab === 'junta' ? <GroupJunta doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
       </>
     );
   } else if (v.k === 'planner') {

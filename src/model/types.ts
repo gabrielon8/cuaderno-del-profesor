@@ -374,6 +374,33 @@ export interface JuntaNote extends Meta {
   studentId?: string;
   grade?: number;
   text?: string;
+  /** Informe por alumno (solo `group|…|studentId`): plantillas elegidas, texto para la junta y para la familia, medidas. */
+  profiles?: string[];
+  report?: string;
+  family?: string;
+  measures?: Measure[];
+  /** Acta de la junta (solo `group|groupId|period`, sin alumno). */
+  acta?: { date?: string; who?: string; agreements?: string };
+}
+
+/** Medida acordada en la junta para un alumno; en la junta siguiente se revisa si ha funcionado. */
+export interface Measure {
+  id: string;
+  text: string;
+  who?: string;      // responsable: «Tutor», «PT», «AL», «Familia»…
+  area?: string;
+  result?: 'si' | 'parte' | 'no';
+}
+
+/** Plantilla de informe por alumno (perfil). Líneas con {marcadores}: si un marcador queda vacío, la línea no sale. */
+export interface ReportTpl {
+  id: string;
+  icon: string;
+  name: string;
+  when: string;      // cuándo se sugiere (texto para el maestro)
+  junta: string;
+  family: string;
+  off?: boolean;     // plantilla de serie desactivada
 }
 
 /** Anotación con fecha sobre un alumno (ficha del alumno). */
@@ -561,4 +588,6 @@ export interface WatchRule extends Meta {
 export interface Setting extends Meta {
   id: string;
   times?: string[];
+  /** id «informes»: plantillas de informe por alumno del maestro (cambian o amplían las de serie). */
+  reportTpls?: ReportTpl[];
 }

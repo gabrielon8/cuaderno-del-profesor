@@ -1,3 +1,4 @@
+import { compose, factsOf, noteOf, patchReport, suggestProfiles, templatesOf } from './informe';
 import { describeRule, removeWatchRule, saveWatchRule } from './watch';
 // Órdenes de Claude: lo que el maestro le pide en el chat («hoy no han venido Nerea, Javi y
 // Pepe») llega como un archivo .json en la carpeta «Cuaderno del profesor – Claude» de su
@@ -36,6 +37,7 @@ export type Accion =
   | AccionNotas
   | AccionEstructura
   | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
+  | { tipo: 'informe'; grupo: string; alumno: string; trimestre?: string | number; plantillas?: string[]; junta?: string; familia?: string; medidas?: { texto: string; responsable?: string }[]; rellenar?: boolean }
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
@@ -472,6 +474,35 @@ function one(a: Accion, out: Informe, key: string) {
         setGroupObs(gs.g.id, period, s.id, a.sustituir || !old ? a.texto.trim() : `${old} ${a.texto.trim()}`);
         out.hecho.push(`Observación general de ${s.firstName} (${period}).`);
       }
+      return;
+    }
+    case 'informe': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const s = findStudent(gs.list, a.alumno);
+      if (!s) { out.problemas.push(`Informe: no sé quién es «${a.alumno}» en ${gs.g.name}.`); return; }
+      const d = today();
+      const idx = Math.max(0, termRanges(d).findIndex((r) => d >= r.from && d <= r.to));
+      const period = a.trimestre ? (/^f/i.test(String(a.trimestre)) ? 'F' : `T${String(a.trimestre).match(/\d/)?.[0] ?? idx + 1}`) : `T${idx + 1}`;
+      const tpls = templatesOf(getDoc());
+      const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const profiles = a.plantillas?.map((p) => tpls.find((t) => t.id === p || norm(t.name).includes(norm(p)))?.id)
+        .filter((x): x is string => !!x);
+      if (a.plantillas && profiles!.length < a.plantillas.length) out.problemas.push(`Informe de ${s.firstName}: alguna plantilla no existe (${a.plantillas.join(', ')}).`);
+      const cur = noteOf(getDoc(), gs.g.id, period, s.id);
+      const measures = [...(cur?.measures ?? [])];
+      for (const m of a.medidas ?? []) if (m.texto?.trim() && !measures.some((x) => x.text === m.texto.trim()))
+        measures.push({ id: `m_${s.id}_${period}_${measures.length}`, text: m.texto.trim(), ...(m.responsable ? { who: m.responsable } : {}) });
+      const patch: Parameters<typeof patchReport>[3] = { measures };
+      if (profiles) patch.profiles = profiles;
+      if (a.junta?.trim()) patch.report = a.junta.trim();
+      if (a.familia?.trim()) patch.family = a.familia.trim();
+      if (a.rellenar && !a.junta && !a.familia) {
+        const f = factsOf(getDoc(), gs.g.id, period, s.id);
+        const t = compose(getDoc(), f, profiles ?? cur?.profiles ?? suggestProfiles(f), measures);
+        patch.report = t.junta; patch.family = t.family; patch.profiles = profiles ?? cur?.profiles ?? suggestProfiles(f);
+      }
+      patchReport(gs.g.id, period, s.id, patch, 'Informe desde el chat');
+      out.hecho.push(`Informe de ${s.firstName} (${period})${measures.length > (cur?.measures?.length ?? 0) ? ` con ${measures.length - (cur?.measures?.length ?? 0)} medida(s) nueva(s)` : ''}.`);
       return;
     }
     case 'sesion': {

@@ -35,7 +35,7 @@ function Summary({ st }: { st: JuntaStats }) {
   );
 }
 
-function PeriodSelect({ periods, value, onChange }: { periods: { key: string; label: string }[]; value: string; onChange: (k: string) => void }) {
+export function PeriodSelect({ periods, value, onChange }: { periods: { key: string; label: string }[]; value: string; onChange: (k: string) => void }) {
   return (
     <div className="seg">
       {periods.map((p) => <button key={p.key} className={p.key === value ? 'on' : ''} onClick={() => onChange(p.key)}>{p.label}</button>)}

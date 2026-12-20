@@ -3,6 +3,7 @@ import { familyHistory } from './familyLog';
 import { live, termValue } from './grading';
 import { listsOf, columnsOf, itemSummary } from './checklists';
 import { studentFile } from './student';
+import { clusterItems, itemsOf } from './informe';
 import type { Doc } from './types';
 
 /**
@@ -14,6 +15,7 @@ export interface TutoriaPrep {
   name: string;
   good: string[];          // lo que va bien
   work: string[];          // lo que hay que trabajar
+  repeated: string[];      // fallos que se repiten (2 veces o más), para el informe
   subjects: { subject: string; how: string; comp?: boolean }[]; // cómo va en cada área, en palabras
   attendance?: string;
   behaviour?: string;
@@ -63,6 +65,10 @@ export function prepareTutoria(doc: Doc, studentId: string, today = todayISO()):
     }
   }
 
+  // Fallos que se repiten en el curso (exámenes, anotaciones 🎯).
+  const repeated = clusterItems(itemsOf(doc, studentId)).filter((c) => c.kind === 'mejora' && c.times >= 2)
+    .map((c) => `${c.text}${c.subject ? ` (${c.subject})` : ''}: ${c.times} veces`);
+
   // Cómo va en cada área: el trimestre más reciente con notas, en palabras.
   const subjects: TutoriaPrep['subjects'] = [];
   for (const x of f.subjects) {
@@ -101,6 +107,7 @@ export function prepareTutoria(doc: Doc, studentId: string, today = todayISO()):
   const last = hist[0];
 
   const questions: string[] = [];
+  if (repeated.length) questions.push(`Contar lo que se repite (${repeated.length === 1 ? 'un punto' : `${repeated.length} puntos`}) y acordar cómo trabajarlo en casa.`);
   if (work.length) questions.push('¿Cómo lo veis en casa? ¿Le cuesta lo mismo con los deberes?');
   if (last) questions.push('Repasar si se han cumplido los acuerdos de la última tutoría.');
   if (F + R >= 3) questions.push('Preguntar por las faltas o los retrasos.');
@@ -121,7 +128,7 @@ export function prepareTutoria(doc: Doc, studentId: string, today = todayISO()):
   ];
 
   return {
-    name: `${s.firstName} ${s.lastName}`, good: [...new Set(good)], work: [...new Set(work)], subjects, attendance, behaviour, pending,
+    name: `${s.firstName} ${s.lastName}`, good: [...new Set(good)], work: [...new Set(work)], repeated, subjects, attendance, behaviour, pending,
     ...(last ? { lastAgreements: { date: last.date, text: last.summary!.trim() } } : {}), questions, private: priv, other,
   };
 }
@@ -133,7 +140,8 @@ export function prepText(p: TutoriaPrep): string {
     `Tutoría con la familia de ${p.name}\n`,
     sec('1. Empezar por lo que va bien', p.good.length ? p.good : ['(no hay puntos fuertes apuntados: piensa uno antes de la reunión)']),
     sec('2. Cómo va en cada área', p.subjects.map((x) => `${x.subject}: ${x.how}${x.comp ? ' (compensatoria)' : ''}`)),
-    sec('3. Lo que hay que trabajar', p.work),
+    sec('3. Lo que se repite (lo más importante)', p.repeated),
+    sec(p.repeated.length ? 'Otras cosas a trabajar' : '3. Lo que hay que trabajar', p.work),
     sec('4. Actitud y asistencia', [p.behaviour, p.attendance].filter(Boolean) as string[]),
     p.lastAgreements ? sec(`5. Acuerdos de la última tutoría (${dmy(p.lastAgreements.date)})`, [p.lastAgreements.text]) : '',
     sec('Pendiente de entregar', p.pending),

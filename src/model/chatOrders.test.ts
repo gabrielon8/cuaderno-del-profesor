@@ -161,3 +161,21 @@ describe('borrar cuaderno', () => {
     expect(live(getDoc().slots)).toHaveLength(0);
   });
 });
+
+describe('órdenes del chat: informe por alumno', () => {
+  beforeEach(() => __reset());
+  it('guarda plantillas, textos y medidas sin duplicar; rellenar usa las plantillas', () => {
+    const { g } = setup();
+    const acc = [{ tipo: 'informe' as const, grupo: '4.º A', alumno: 'Pepe', trimestre: 2, plantillas: ['suspende', 'Faltas'], junta: 'Le cuestan las divisiones.', medidas: [{ texto: 'Refuerzo de divisiones', responsable: 'Tutor' }] }];
+    expect(applyAcciones(acc, 'i1').problemas).toEqual([]);
+    applyAcciones(acc, 'i2');
+    const pepe = live(getDoc().students).find((s) => s.firstName === 'Pepe')!;
+    const n = getDoc().juntas[`group|${g}|T2|${pepe.id}`];
+    expect(n.profiles).toEqual(['suspende', 'absentismo']);
+    expect(n.report).toBe('Le cuestan las divisiones.');
+    expect(n.measures).toHaveLength(1);
+    applyAcciones([{ tipo: 'informe', grupo: '4.º A', alumno: 'Rosa', trimestre: 2, rellenar: true }], 'i3');
+    const rosa = live(getDoc().students).find((s) => s.firstName === 'Rosa')!;
+    expect(getDoc().juntas[`group|${g}|T2|${rosa.id}`]).toBeTruthy();
+  });
+});

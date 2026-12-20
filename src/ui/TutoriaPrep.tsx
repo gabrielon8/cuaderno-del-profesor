@@ -23,7 +23,8 @@ export function TutoriaPrepModal({ studentId, onClose }: { studentId: string; on
       <div className="prep">
         <section className="good"><h4>1. Empezar por lo que va bien</h4><List xs={p.good} empty="No hay puntos fuertes apuntados: piensa uno antes de la reunión." /></section>
         {p.subjects.length > 0 && <section><h4>2. Cómo va en cada área</h4><List xs={p.subjects.map((x) => `${x.subject}: ${x.how}${x.comp ? ' (compensatoria)' : ''}`)} /></section>}
-        <section className="work"><h4>3. Lo que hay que trabajar</h4><List xs={p.work} empty="Nada apuntado." /></section>
+        {p.repeated.length > 0 && <section className="work"><h4>3. Lo que se repite (lo más importante)</h4><List xs={p.repeated} /></section>}
+        <section className="work"><h4>{p.repeated.length ? 'Otras cosas a trabajar' : '3. Lo que hay que trabajar'}</h4><List xs={p.work} empty="Nada apuntado." /></section>
         <section><h4>4. Actitud y asistencia</h4><List xs={[p.behaviour, p.attendance].filter(Boolean) as string[]} /></section>
         {p.lastAgreements && <section><h4>5. Acuerdos de la última tutoría ({dmy(p.lastAgreements.date)})</h4><p className="pre">{p.lastAgreements.text}</p></section>}
         {p.pending.length > 0 && <section><h4>Pendiente de entregar</h4><List xs={p.pending} /></section>}

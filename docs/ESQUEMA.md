@@ -146,6 +146,12 @@ id = fecha `AAAA-MM-DD`. `note?` («Fiesta local»).
 - `nb|<notebookId>|<period>|<studentId>`: `grade?` nota de junta puesta a mano (sustituye a la calculada) y `text?` observación.
 - `nb|<notebookId>|<period>`: `text` = valoración de la asignatura para la junta.
 - `group|<groupId>|<period>|<studentId>`: `text` = observación del alumno en la hoja de notas del grupo.
+  Además, **informe por alumno**: `profiles?` (ids de plantilla: `bien`, `suspende`, `justo`, `comp`, `nee`, `altas`,
+  `absentismo`, `convivencia`, `nuevo` o propias), `report?` (texto para la junta), `family?` (texto para la familia, sin notas) y
+  `measures?` `[{ id, text, who?, area?, result?: "si" | "parte" | "no" }]` (medidas; `result` se rellena en la junta siguiente).
+- `group|<groupId>|<period>`: acta de la junta: `text` = valoración general del grupo, `acta: { date?, who? (asistentes), agreements? }`.
+
+Plantillas de informe: `settings.informes.reportTpls` (solo las cambiadas y las propias; las de serie están en `src/model/informe.ts`).
 
 Nota de junta: la manual si existe; si no, 4 para los alumnos de compensatoria en esa
 asignatura (la real se ve tachada) y, si no, la redondeada.

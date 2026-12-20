@@ -552,3 +552,101 @@ export async function exportStudentPdf(doc: Doc, studentId: string, parts?: Part
   }
   downloadBlob(pdf.output('blob'), `ficha_${s.lastName}_${s.firstName}.pdf`.replace(/\s+/g, '_'));
 }
+
+// ---------- Informes por alumno y acta de la junta ----------
+
+/** Escribe un texto con saltos de página; devuelve la y final. */
+function writeText(pdf: any, text: string, y: number, size = 9.5, x = 12) {
+  const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
+  pdf.setFontSize(size);
+  for (const l of pdf.splitTextToSize(text, W - x - 12)) {
+    if (y > H - 12) { pdf.addPage(); y = 15; }
+    pdf.text(l, x, y);
+    y += size * 0.45;
+  }
+  return y;
+}
+const noEmoji = (t: string) => t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/ {2,}/g, ' ');
+
+/** Informes de todos los alumnos: `junta` (todo seguido, con perfil y medidas) o `family` (una hoja por alumno, sin notas). */
+export async function exportReportsPdf(doc: Doc, groupId: string, period: string, label: string, mode: 'junta' | 'family') {
+  const { noteOf, templatesOf } = await import('./informe');
+  const { pdf } = await newPdf('portrait');
+  const g = doc.groups[groupId]?.name ?? '';
+  const tpls = templatesOf(doc);
+  const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
+  let y = 15, first = true, any = false;
+  if (mode === 'junta') {
+    pdf.setFontSize(14); pdf.text(`${g} · ${label} · Informes por alumno para la junta`, 12, y); y += 9;
+  }
+  for (const s of students) {
+    const n = noteOf(doc, groupId, period, s.id);
+    const text = mode === 'junta' ? n?.report : n?.family;
+    if (!text?.trim() && !(mode === 'junta' && n?.measures?.length)) continue;
+    any = true;
+    if (mode === 'family') {
+      if (!first) pdf.addPage();
+      y = 18;
+      pdf.setFontSize(10); pdf.setTextColor(90); pdf.text(`${g} · ${label}`, 12, y); pdf.setTextColor(0);
+      y += 9; pdf.setFontSize(15); pdf.text(`${s.firstName} ${s.lastName}`, 12, y); y += 9;
+      y = writeText(pdf, noEmoji(text!), y, 11);
+      first = false;
+      continue;
+    }
+    if (y > pdf.internal.pageSize.getHeight() - 40) { pdf.addPage(); y = 15; }
+    const prof = (n?.profiles ?? []).map((id) => tpls.find((t) => t.id === id)?.name).filter(Boolean).join(', ');
+    pdf.setFontSize(11.5); pdf.text(`${s.lastName}, ${s.firstName}`, 12, y);
+    if (prof) { pdf.setFontSize(8.5); pdf.setTextColor(90); pdf.text(prof, pdf.internal.pageSize.getWidth() - 12, y, { align: 'right' }); pdf.setTextColor(0); }
+    y += 5.5;
+    if (text?.trim()) y = writeText(pdf, noEmoji(text), y);
+    if (n?.measures?.length) y = writeText(pdf, 'Medidas: ' + n.measures.map((m) => `${m.text}${m.who ? ` (${m.who})` : ''}`).join('; ') + '.', y + 1);
+    pdf.setDrawColor(210); pdf.line(12, y + 1, pdf.internal.pageSize.getWidth() - 12, y + 1);
+    y += 7;
+  }
+  if (!any) throw new Error(mode === 'junta' ? 'todavía no hay informes para la junta en este periodo' : 'todavía no hay textos para las familias en este periodo');
+  downloadBlob(pdf.output('blob'), `${g.replace(/[\\/:*?"<>|.º]+/g, '').replace(/\s+/g, '_')}_informes_${mode === 'junta' ? 'junta' : 'familias'}_${period}.pdf`);
+}
+
+/** Acta de la junta del grupo: fecha, asistentes, resultados, valoración, acuerdos y alumnos con medidas. */
+export async function exportActaPdf(doc: Doc, groupId: string, period: string, label: string) {
+  const { actaOf, noteOf, templatesOf } = await import('./informe');
+  const { pdf, autoTable } = await newPdf('portrait');
+  const g = doc.groups[groupId]?.name ?? '';
+  const a = actaOf(doc, groupId, period);
+  const sh = groupSheet(doc, groupId, period);
+  const tpls = templatesOf(doc);
+  pdf.setFontSize(15); pdf.text(`Acta de la junta de evaluación · ${g} · ${label}`, 12, 15);
+  let y = 23;
+  pdf.setFontSize(10);
+  if (a?.acta?.date) { pdf.text(`Fecha: ${a.acta.date.split('-').reverse().join('/')}`, 12, y); y += 5.5; }
+  if (a?.acta?.who) y = writeText(pdf, `Asistentes: ${a.acta.who}`, y, 10) + 1;
+  autoTable(pdf, {
+    startY: y + 1, margin: { left: 12, right: 12 }, headStyles: HEAD, styles: { fontSize: 8.5, cellPadding: 1, halign: 'center' },
+    head: [['', ...sh.nbs.map((n) => n.subject)]],
+    body: [['Aprobados', ...sh.bySubject.map((st) => `${st.pass} (${pct(st.pass, st.graded)})`)],
+      ['Suspensos', ...sh.bySubject.map((st) => String(st.fail))], ['Media', ...sh.bySubject.map((st) => fmt(st.mean, 2))]],
+    columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+  });
+  y = (pdf as any).lastAutoTable.finalY + 5;
+  y = writeText(pdf, `Aprueban todo: ${sh.byFails[0]} · Suspenden 1: ${sh.byFails[1]} · Suspenden 2: ${sh.byFails[2]} · Suspenden 3 o más: ${sh.byFails[3]}`, y, 9.5) + 3;
+  const section = (t: string, body?: string) => {
+    if (!body?.trim()) return;
+    if (y > pdf.internal.pageSize.getHeight() - 25) { pdf.addPage(); y = 15; }
+    pdf.setFontSize(12); pdf.text(t, 12, y); y += 6;
+    y = writeText(pdf, noEmoji(body), y) + 3;
+  };
+  section('Valoración del grupo', a?.text);
+  section('Acuerdos', a?.acta?.agreements);
+  const rows = sh.rows.map((r) => ({ s: r.s, n: noteOf(doc, groupId, period, r.s.id) })).filter((x) => x.n?.report?.trim() || x.n?.measures?.length);
+  if (rows.length) {
+    autoTable(pdf, {
+      startY: y, margin: { left: 12, right: 12 }, headStyles: HEAD, styles: { fontSize: 8, cellPadding: 1.2, valign: 'top' },
+      head: [['Alumno', 'Perfil', 'Valoración', 'Medidas (responsable)']],
+      body: rows.map(({ s, n }) => [`${s.lastName}, ${s.firstName}`,
+        (n!.profiles ?? []).map((id) => tpls.find((t) => t.id === id)?.name).filter(Boolean).join(', '),
+        noEmoji(n!.report ?? ''), (n!.measures ?? []).map((m) => `${m.text}${m.who ? ` (${m.who})` : ''}`).join('\n')]),
+      columnStyles: { 0: { cellWidth: 34 }, 1: { cellWidth: 26 }, 3: { cellWidth: 45 } },
+    });
+  }
+  downloadBlob(pdf.output('blob'), `${g.replace(/[\\/:*?"<>|.º]+/g, '').replace(/\s+/g, '_')}_acta_junta_${period}.pdf`);
+}
