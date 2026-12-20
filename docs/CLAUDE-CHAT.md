@@ -253,9 +253,9 @@ El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadr
   el conector de Gmail, decide qué hace falta y deja las órdenes en la carpeta de Drive. Por cada correo de familia:
   `tutoria` con `"via": "Correo"` (historial con la familia) y, si piden algo, una `tarea`.
 - Con Claude gratis (sin conector de Gmail): el maestro pega el correo en el chat y Claude le da el bloque para
-  «✦ Pegar lo que te dé Claude». **Cada orden que sale de un correo lleva `"correo": "<id del mensaje de
-  Gmail>"`**: los ids de lo que se crea salen de ese id, así que si la app ya lo había hecho (o Claude lo hace dos
-  veces) no se duplica,).
+  «✦ Pegar lo que te dé Claude».
+- **Cada orden que sale de un correo lleva `"correo": "<id del mensaje de Gmail>"`**: los ids de lo que se crea salen
+  de ese id, así que si Claude lo hace dos veces (chat y tarea programada) no se duplica.
 - `tarea` admite `"fecha": "AAAA-MM-DD"` (fecha límite).
 - En `documento`, el `texto` puede llevar huecos (`{alumno}`, `{grupo}`, `{faltas}`, `{anotaciones}`, `{familia}`…, los mismos de las plantillas propias): la app los rellena con los datos del alumno.
 - Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Baddy Vega", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.
