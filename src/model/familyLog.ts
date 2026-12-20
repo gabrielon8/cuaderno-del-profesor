@@ -31,7 +31,7 @@ export function syncEventTutoria(tx: Tx, ev: Pick<CalEvent, 'id' | 'kind' | 'stu
       ...(ev.start ? { time: ev.start } : {}),
       ...(ev.title?.trim() ? { reason: ev.title.trim() } : {}),
       ...(keep?.with ? { with: keep.with } : {}), ...(keep?.summary ? { summary: keep.summary } : {}),
-      ...(keep?.photos?.length ? { photos: keep.photos } : {}), ...(keep?.via ? { via: keep.via } : {}),
+      ...(keep?.photos?.length ? { photos: keep.photos } : {}), ...(keep?.via ? { via: keep.via } : {}), ...(keep?.noShow ? { noShow: true } : {}),
     } as Tutoria);
   } else if (prev) {
     if (hasContent(prev)) tx.patch('tutorias', tid, { eventId: undefined });
@@ -48,6 +48,7 @@ export type FamilyEntry = {
   with?: string;
   summary?: string;
   photos?: string[];
+  noShow?: boolean;
   status: 'programada' | 'hecha' | 'sin acta';
   tutoria?: Tutoria;
   eventId?: string;
@@ -62,11 +63,11 @@ export function familyHistory(doc: Doc, studentId: string, today = todayISO()): 
   for (const t of live(doc.tutorias ?? {})) {
     if (t.studentId !== studentId) continue;
     if (t.eventId) linked.add(t.eventId);
-    const done = !!(t.summary?.trim() || t.photos?.length);
+    const done = !!(t.summary?.trim() || t.photos?.length || t.noShow);
     const via = t.via || 'Tutoría';
     out.push({
       id: t.id, date: t.date, time: t.time, via, title: t.reason || (via === 'Tutoría' ? 'Tutoría' : via), with: t.with,
-      summary: t.summary, photos: t.photos, tutoria: t, eventId: t.eventId,
+      summary: t.summary, photos: t.photos, noShow: t.noShow, tutoria: t, eventId: t.eventId,
       status: t.date > today ? 'programada' : done || via !== 'Tutoría' ? 'hecha' : 'sin acta',
     });
   }
@@ -103,7 +104,7 @@ export function familyOverview(doc: Doc, groupId: string, today = todayISO()): F
     const future = h.filter((e) => e.date > today).sort((a, b) => a.date.localeCompare(b.date));
     return {
       s, last: past[0], next: future[0], total: past.length,
-      inTerm: past.filter((e) => e.date >= term.from && e.date <= term.to).length,
+      inTerm: past.filter((e) => !e.noShow && e.date >= term.from && e.date <= term.to).length,  // si no acudió, no cuenta como contacto
       noActa: past.filter((e) => e.status === 'sin acta'),
     };
   });
@@ -113,20 +114,21 @@ export function familyOverview(doc: Doc, groupId: string, today = todayISO()): F
  * Añade el acta (resumen) de una tutoría: la de ese alumno en esa fecha si ya existe (p. ej. la del calendario);
  * si no hay ninguna ese día, se crea. Si ya tenía resumen, el nuevo se añade debajo.
  */
-export function addActa(studentId: string, date: string, summary: string, opts: { with?: string; id?: string } = {}): { id: string; created: boolean } {
+export function addActa(studentId: string, date: string, summary: string, opts: { with?: string; id?: string; noShow?: boolean } = {}): { id: string; created: boolean } {
   const doc = getDoc();
   const same = live(doc.tutorias ?? {}).filter((t) => t.studentId === studentId && t.date === date && (!t.via || t.via === 'Tutoría'));
   const target = same.find((t) => !t.summary?.trim()) ?? same[0];
   const text = summary.trim();
   if (target) {
-    if (target.summary?.includes(text)) return { id: target.id, created: false };
+    if (target.summary?.includes(text) && (!opts.noShow || target.noShow)) return { id: target.id, created: false };
     transact('Acta de la tutoría', (tx) => tx.patch('tutorias', target.id, {
-      summary: target.summary?.trim() ? `${target.summary.trim()}\n\n${text}` : text,
+      summary: target.summary?.includes(text) ? target.summary : target.summary?.trim() ? `${target.summary.trim()}\n\n${text}` : text,
+      ...(opts.noShow ? { noShow: true } : {}),
       ...(opts.with && !target.with ? { with: opts.with } : {}),
     }));
     return { id: target.id, created: false };
   }
   const id = opts.id ?? `tu_${Date.now().toString(36)}`;
-  transact('Tutoría', (tx) => tx.put('tutorias', { id, studentId, date, summary: text, ...(opts.with ? { with: opts.with } : {}) } as Tutoria));
+  transact('Tutoría', (tx) => tx.put('tutorias', { id, studentId, date, summary: text, ...(opts.with ? { with: opts.with } : {}), ...(opts.noShow ? { noShow: true } : {}) } as Tutoria));
   return { id, created: true };
 }

@@ -132,6 +132,8 @@ export interface Tutoria extends Meta {
   time?: string;       // «16:30»
   /** Evento del calendario del que sale (las tutorías del calendario con alumno se apuntan solas). */
   eventId?: string;
+  /** La familia estaba citada y no acudió. */
+  noShow?: boolean;
 }
 
 /** Un cuaderno = un grupo + una asignatura (como una «clase» de Additio). */

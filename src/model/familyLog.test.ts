@@ -51,4 +51,14 @@ describe('historial con familias', () => {
     const rows = familyOverview(getDoc(), g, '2027-10-10');
     expect(rows.map((r) => [r.s.firstName, r.inTerm, r.noActa.length])).toEqual([['Pepe', 1, 1], ['Rosa', 1, 0]]);
   });
+  it('la familia no acudió: queda marcada, no cuenta como contacto y sale en el informe', () => {
+    const { g, pepe } = setup();
+    saveEvent({ title: 'Tutoría Pepe', date: '2027-10-05', kind: 'tutoria', studentId: pepe.id, remind: [] });
+    const r = applyAcciones([{ tipo: 'tutoria', grupo: '3.º C', alumno: 'Pepe', fecha: '2027-10-05', con: 'Madre', noAcudio: true }], 'ns');
+    expect(r.problemas).toEqual([]);
+    const h = familyHistory(getDoc(), pepe.id, '2027-10-06');
+    expect(h).toHaveLength(1);
+    expect(h[0]).toMatchObject({ noShow: true, status: 'hecha', summary: 'Madre no acudió a la tutoría.' });
+    expect(familyOverview(getDoc(), g, '2027-10-10').find((x) => x.s.id === pepe.id)!.inTerm).toBe(0);
+  });
 });

@@ -31,7 +31,7 @@ export type Accion =
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora'; texto: string; fecha?: string }
   | AccionAlumno
-  | { tipo: 'tutoria'; grupo: string; alumno: string; fecha: string; con?: string; resumen: string; via?: string; motivo?: string }
+  | { tipo: 'tutoria'; grupo?: string; alumno: string; fecha: string; con?: string; resumen?: string; via?: string; motivo?: string; noAcudio?: boolean }
   | AccionRubrica
   | { tipo: 'casilla'; grupo: string; lista: string; casilla: string; paso?: string; pasos?: boolean; fecha?: string; estado?: string; alumnos?: string[]; todosMenos?: string[]; restoEstado?: string; nota?: string }
   | { tipo: 'recurso'; titulo: string; enlace: string; carpeta?: string; etiquetas?: string[]; notas?: string; asignatura?: string }
@@ -153,9 +153,11 @@ export function applyAcciones(acciones: Accion[], key = uid('c')): Informe {
   return out;
 }
 
-function groupStudents(doc: Doc, grupo: string, out: Informe): { g: Group; list: Student[] } | null {
-  const g = findGroup(doc, grupo);
-  if (!g) { out.problemas.push(`No encuentro el grupo «${grupo}».`); return null; }
+function groupStudents(doc: Doc, grupo: string | undefined, out: Informe, alumno?: string): { g: Group; list: Student[] } | null {
+  let g = grupo ? findGroup(doc, grupo) : undefined;
+  // Si el grupo no se encuentra (o no viene) pero el alumno solo está en un grupo, vale ese.
+  if (!g && alumno) { const s = findStudent(live(doc.students), alumno); if (s) g = live(doc.groups).find((x) => x.id === s.groupId); }
+  if (!g) { out.problemas.push(`No encuentro el grupo «${grupo ?? ''}».`); return null; }
   return { g, list: live(doc.students).filter((s) => s.groupId === g.id).sort((a, b) => a.order - b.order) };
 }
 
@@ -357,7 +359,7 @@ function one(a: Accion, out: Informe, key: string) {
       return;
     }
     case 'tutoria': {
-      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const gs = groupStudents(doc, a.grupo, out, a.alumno); if (!gs) return;
       const s = findStudent(gs.list, a.alumno);
       if (!s) { out.problemas.push(`Tutoría: no sé quién es «${a.alumno}» en ${gs.g.name}.`); return; }
       const id = `tu_c_${key}`;
@@ -367,7 +369,7 @@ function one(a: Accion, out: Informe, key: string) {
         out.hecho.push(`${a.via} con la familia de ${s.firstName} del ${fecha(a.fecha).split('-').reverse().join('/')}.`);
         return;
       }
-      const r = addActa(s.id, fecha(a.fecha), a.resumen, { with: a.con, id });
+      const r = addActa(s.id, fecha(a.fecha), a.resumen?.trim() || (a.noAcudio ? `${a.con || 'La familia'} no acudió a la tutoría.` : ''), { with: a.con, id, noShow: !!a.noAcudio });
       out.hecho.push(`${r.created ? 'Tutoría' : 'Acta añadida a la tutoría'} de ${s.firstName} del ${fecha(a.fecha).split('-').reverse().join('/')} (historial con la familia).`);
       return;
     }

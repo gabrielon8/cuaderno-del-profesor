@@ -76,7 +76,7 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `tutoria`: **acta de una tutoría** (historial con la familia y ficha). Si ese alumno ya tiene una tutoría ese día
   (p. ej. la que se apuntó sola al crear el evento «Tutoría con…» en el calendario), el resumen se **añade a esa**; si no,
   se crea. Para otros contactos: `"via": "Llamada"` (o «Nota en la agenda», «Correo», «Videollamada», «A la entrada o
-  salida»), con `"motivo"`. Las fotos de las hojas hechas a mano se añaden en la propia app.
+  salida»), con `"motivo"`. Si la familia estaba citada y **no acudió**: `"noAcudio": true` (pon también `"resumen": "La madre no acudió a la tutoría."`); sale «🚫 No acudió», no cuenta como contacto del trimestre y el informe de la junta lo dice. Si no sabes el grupo exacto, basta con el alumno si su nombre no se repite. Las fotos de las hojas hechas a mano se añaden en la propia app.
   Cuando el maestro manda el acta (foto o texto): léela, resume lo hablado y los acuerdos en pocas líneas, enséñale el
   resumen y, con su visto bueno, deja la orden con la **misma fecha** que la tutoría.
 - `notas`: notas de una columna (examen, control…). Ejemplo:

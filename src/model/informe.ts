@@ -249,7 +249,7 @@ export function factsOf(doc: Doc, groupId: string, period: string, studentId: st
   const sanc = live(doc.sanctions ?? {}).filter((x) => x.studentId === studentId && x.date >= from && x.date <= to);
   const familyContacts = live(doc.tutorias ?? {}).filter((t: any) => t.studentId === studentId && t.date >= from && t.date <= to)
     .sort((a: any, b: any) => a.date.localeCompare(b.date))
-    .map((t: any) => `${t.via ?? 'tutoría'} el ${dmy(t.date)}`);
+    .map((t: any) => `${t.via ?? 'tutoría'} el ${dmy(t.date)}${t.noShow ? ' (la familia no acudió)' : ''}`);
   const prevMeasures = prevKey ? noteOf(doc, groupId, prevKey, studentId)?.measures ?? [] : [];
   return {
     s, name: s.firstName, fails, high, just, down, downLow, up, comp, mean: row?.mean ?? null,

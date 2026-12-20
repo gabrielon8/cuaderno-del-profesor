@@ -45,6 +45,7 @@ export function TutoriasTab({ s, newSignal = 0 }: { s: Student; newSignal?: numb
               <b>{dmy(e.date)}{e.time ? ` · ${e.time}` : ''}</b>
               <span className="tag">{VIA_ICON[e.via] ?? '•'} {e.via}</span>
               {e.status === 'programada' && <span className="tag blue">📅 Programada</span>}
+              {e.noShow && <span className="tag red">🚫 No acudió</span>}
               {e.status === 'sin acta' && <span className="tag orange">Sin acta</span>}
               {e.eventId && <span className="hint">del calendario</span>}
               <span className="spacer" />
@@ -82,7 +83,7 @@ function TutoriaEditor({ t, onClose }: { t: TutoriaDraft; onClose: () => void })
   };
   const save = () => {
     const rec = { ...d, with: d.with?.trim() || undefined, summary: d.summary?.trim() || undefined, photos: d.photos?.length ? d.photos : undefined,
-      reason: d.reason?.trim() || undefined, time: d.time || undefined, via: d.via && d.via !== 'Tutoría' ? d.via : undefined };
+      reason: d.reason?.trim() || undefined, time: d.time || undefined, noShow: d.noShow || undefined, via: d.via && d.via !== 'Tutoría' ? d.via : undefined };
     transact('Tutoría', (tx) => tx.put('tutorias', rec as Tutoria));
     onClose();
   };
@@ -106,6 +107,7 @@ function TutoriaEditor({ t, onClose }: { t: TutoriaDraft; onClose: () => void })
         <label className="field"><span>Con quién</span><input list="tut-with" value={d.with ?? ''} onChange={(e) => setD({ ...d, with: e.target.value })} placeholder="Madre, padre, los dos…" /></label>
         <datalist id="tut-with">{['Madre', 'Padre', 'Madre y padre', 'Abuela', 'Tutor legal', 'Orientación'].map((x) => <option key={x} value={x} />)}</datalist>
       </div>
+      <label className="check"><input type="checkbox" checked={!!d.noShow} onChange={(e) => setD({ ...d, noShow: e.target.checked })} /> 🚫 Estaba citada y la familia <b>no acudió</b></label>
       <label className="field"><span>Motivo</span><input value={d.reason ?? ''} onChange={(e) => setD({ ...d, reason: e.target.value })} placeholder="Seguimiento, lectura, conducta, inicio de curso…" /></label>
       {d.eventId && <p className="hint">📅 Viene de un evento del calendario: la fecha y el motivo se cambian allí.</p>}
       <label className="field"><span>Resumen y acuerdos (acta)</span><textarea rows={5} value={d.summary ?? ''} onChange={(e) => setD({ ...d, summary: e.target.value })} placeholder="Qué se habló, acuerdos, próxima cita…" /></label>
