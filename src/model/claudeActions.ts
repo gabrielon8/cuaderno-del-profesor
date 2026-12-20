@@ -305,7 +305,7 @@ function one(a: Accion, out: Informe, key: string) {
       return;
     }
     case 'anotacion': {
-      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const gs = groupStudents(doc, a.grupo, out, a.alumno); if (!gs) return;
       const s = findStudent(gs.list, a.alumno);
       if (!s) { out.problemas.push(`Anotación: no sé quién es «${a.alumno}» en ${gs.g.name}.`); return; }
       if (getDoc().annotations[`a_c_${key}`]) return;

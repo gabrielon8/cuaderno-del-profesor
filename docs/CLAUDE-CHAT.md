@@ -12,6 +12,13 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
   Mientras esté conectado a otra cuenta, Claude no ve el cuaderno ni puede dejar órdenes.
 - Visto bueno del centro para usarlo con datos reales (datos de menores y de sus familias): **concedido**; la app se usa con datos reales desde el 8 de enero de 2027.
 
+## Sin conector de Drive (p. ej. con Claude gratis)
+
+En la app, **Alumnos** o **💾 Copias y datos** › **«📋 Instrucciones para Claude»** › Copiar. Se pega al principio de un chat
+nuevo: lleva las órdenes (resumidas en `src/model/claudeGuide.ts`), la fecha de hoy y, si se marca, los grupos, alumnos y
+columnas del trimestre. Claude contesta con un bloque y el maestro lo pega en «✦ Pegar lo que te dé Claude».
+Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
+
 ## Qué hace Claude (instrucciones para la sesión de Claude)
 
 1. Lee `Cuaderno del profesor/cuaderno.json` (solo lectura) para saber los grupos y los nombres completos de los

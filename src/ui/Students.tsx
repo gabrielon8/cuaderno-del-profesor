@@ -1,4 +1,4 @@
-import { PasteOrdersButton } from './PasteOrders';
+import { ClaudeGuideButton, PasteOrdersButton } from './PasteOrders';
 import { FichaInicial } from './FichaInicial';
 import { useRef, useState } from 'react';
 import { addStudents } from '../model/actions';
@@ -49,6 +49,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
         <button onClick={() => setExportOpen(true)}>⬇ Exportar datos…</button>
         <button onClick={() => setGameOpen(true)}>🎮 Juego…</button>
         <PasteOrdersButton />
+        <ClaudeGuideButton doc={doc} />
       </div>
       {gameOpen && <GameDialog doc={doc} groupId={groupId} onClose={() => setGameOpen(false)} />}
       {exportOpen && <ExportStudents doc={doc} groupId={groupId} onClose={() => setExportOpen(false)} />}

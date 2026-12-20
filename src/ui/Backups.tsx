@@ -3,6 +3,7 @@ import { exportDoc, listLocalBackups, mergeIn, replaceAll } from '../model/store
 import type { Doc } from '../model/types';
 import { ask } from './dialogs';
 import { DrivePanel } from '../sync/DrivePanel';
+import { ClaudeGuideButton, PasteOrdersButton } from './PasteOrders';
 
 export function downloadJson(doc: Doc, name: string) {
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
@@ -30,6 +31,9 @@ export function Backups() {
       <p className="hint">Todo se guarda en este dispositivo al momento. Además se hace una copia local cada día (se guardan 30).</p>
       <p className="hint">Versión de la app en este dispositivo: <b>{typeof __BUILD__ === 'string' ? __BUILD__ : 'de prueba'}</b>. Si no coincide en el ordenador y en el móvil, cierra la app del todo y vuelve a abrirla.</p>
       <DrivePanel />
+      <h3>✦ Claude</h3>
+      <p className="hint">Para apuntar cosas hablando con Claude en el chat (también con Claude gratis): copia las instrucciones, pégalas al empezar el chat y luego pega aquí el bloque que te dé.</p>
+      <div className="toolbar"><ClaudeGuideButton doc={exportDoc()} /><PasteOrdersButton /></div>
       <h3>Archivo del cuaderno</h3>
       <div className="toolbar">
         <button className="primary" onClick={() => downloadJson(exportDoc(), `cuaderno-${new Date().toISOString().slice(0, 10)}.json`)}>
