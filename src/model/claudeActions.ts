@@ -23,7 +23,8 @@ import { applyFamily, parseBirth, parseFamilyTable } from './family';
 import { live } from './grading';
 import { matchStudent } from './pasteGrades';
 import { getDoc, transact, uid } from './store';
-import { markMail } from './mail';
+import { mailSettings, markMail } from './mail';
+import { fillDocTemplate, studentData } from './studentDocs';
 import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
@@ -158,10 +159,15 @@ export function applyAcciones(acciones: Accion[], key = uid('c')): Informe {
     // Lo que sale de un correo tiene ids fijos (del id del mensaje): si la app y Claude lo hacen los dos, no se duplica.
     const m = a.correo ? String(a.correo).replace(/[^A-Za-z0-9]/g, '') : '';
     let k = `${key.replace(/[^A-Za-z0-9_-]/g, '')}_${i}`;
-    if (m) { const n = `${m}_${a.tipo}`; perMail[n] = (perMail[n] ?? 0) + 1; k = `m${n}${perMail[n] > 1 ? perMail[n] : ''}`; mails.add(String(a.correo)); }
+    if (m) {
+      // Descartado por el maestro en «📥 Correo»: lo que llegue después (p. ej. de la tarea programada de Claude) no se hace.
+      if (mailSettings().seen[String(a.correo)]?.st === 'ignorado') { if (!mails.has('!' + a.correo)) out.problemas.push(`El correo «${a.correo}» lo descartaste en 📥 Correo: no hago nada con él.`); mails.add('!' + a.correo); return; }
+      const n = `${m}_${a.tipo}`; perMail[n] = (perMail[n] ?? 0) + 1; k = `m${n}${perMail[n] > 1 ? perMail[n] : ''}`; mails.add(String(a.correo));
+    }
     try { one(a, out, k); } catch (e: any) { out.problemas.push(`${a.tipo}: ${e?.message ?? e}`); }
   });
-  if (mails.size) markMail([...mails], 'hecho', today());
+  const ok = [...mails].filter((x) => !x.startsWith('!'));
+  if (ok.length) markMail(ok, 'hecho', today());
   return out;
 }
 
@@ -667,7 +673,8 @@ function one(a: Accion, out: Informe, key: string) {
       const to = a.clase === 'dia' ? from : fecha(a.hasta);
       if (getDoc().prints?.[`pr_c_${key}`]) return;
       const id = addStudentDoc(tpl ? 'libre' : a.clase, s.id, from, to, today(), `pr_c_${key}`, { title: a.titulo, tplId: tpl?.id });
-      if (a.texto?.trim()) transact('Documento (Claude)', (tx) => tx.patch('prints', id, { text: a.texto }));
+      // El texto puede traer huecos ({alumno}, {faltas}…): se rellenan con los datos del alumno.
+      if (a.texto?.trim()) transact('Documento (Claude)', (tx) => tx.patch('prints', id, { text: fillDocTemplate(a.texto!, studentData(getDoc(), s.id, from, to, today())) }));
       out.hecho.push(`Documento preparado en 🖨 Imprimir: ${getDoc().prints[id]?.title}.`);
       return;
     }

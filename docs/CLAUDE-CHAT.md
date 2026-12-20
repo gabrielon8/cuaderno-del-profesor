@@ -256,4 +256,6 @@ El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadr
   Gmail>"`**: los ids de lo que se crea salen de ese id, así que si la app ya lo había hecho (o Claude lo hace dos
   veces) no se duplica, y el correo queda como atendido en «📥 Correo».
 - `tarea` admite `"fecha": "AAAA-MM-DD"` (fecha límite).
+- Si el maestro **descartó** el correo en «📥 Correo» («✕ No hace falta»), las órdenes con ese `correo` no se aplican.
+- En `documento`, el `texto` puede llevar huecos (`{alumno}`, `{grupo}`, `{faltas}`, `{anotaciones}`, `{familia}`…, los mismos de las plantillas propias): la app los rellena con los datos del alumno.
 - Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Baddy Vega", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.

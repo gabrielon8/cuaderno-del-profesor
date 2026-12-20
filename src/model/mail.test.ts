@@ -49,3 +49,16 @@ describe('📥 Correo', () => {
     expect(planMail(msg('Felices fiestas', 'Os deseamos unas felices fiestas.'), getDoc(), T).acciones).toEqual([]);
   });
 });
+
+describe('📥 Correo descartado', () => {
+  beforeEach(() => { __reset(); const g = createGroup('3.º A'); addStudents(g, [{ firstName: 'Baddy', lastName: 'Vega' }]); });
+  it('lo que llega de Claude para un correo descartado no se hace; los huecos del texto se rellenan', async () => {
+    const { markMail } = await import('./mail');
+    markMail(['x1'], 'ignorado', T);
+    const r = applyAcciones([{ tipo: 'tarea', texto: 'Algo', correo: 'x1' } as any], 'claude');
+    expect(r.problemas[0]).toMatch(/descartaste/);
+    expect(live(getDoc().todos)).toHaveLength(0);
+    applyAcciones([{ tipo: 'documento', clase: 'libre', alumno: 'Baddy Vega', desde: '2026-09-01', hasta: T, texto: 'Informe de {alumno} ({grupo})', correo: 'x2' } as any], 'claude');
+    expect(live(getDoc().prints)[0].text).toBe('Informe de Baddy Vega (3.º A)');
+  });
+});
