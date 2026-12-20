@@ -134,6 +134,10 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **Castigos** (18-12-2026): pestaña «⛔ Castigos» en el grupo; cada día de castigo es una tarea importante (contador rojo, widget, aviso a las 9:00), sale en el recreo del planificador, en la asistencia y en un botón ⛔ arriba; «sin cumplir» si pasa el día sin marcarlo; queda en la ficha. También desde el chat.
 - **Todo desde el chat** (18-12-2026): además de lo anterior, notas de exámenes cantadas (con fallos y puntos fuertes para informes), observaciones de la junta, sesiones del planificador y vacaciones. Tabla completa en `docs/CLAUDE-CHAT.md`.
 
+- **Exportar datos del alumnado** (20-12-2026): Alumnos › «⬇ Exportar datos…», en Excel o PDF, del grupo o de todos. Se elige qué
+  sale (nacimiento, DEA y compensatoria, usuario del juego, observaciones, más datos y, marcados con 🔒, secretaría, familia,
+  salud y situación familiar). En Excel, los contactos van también en una hoja aparte, una fila por persona.
+
 ## Decisiones del 18-12-2026
 - **MAE:** se quita del cuaderno (no se usa).
 - **Pantalla «Hoy»:** no, de momento.

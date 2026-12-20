@@ -13,6 +13,7 @@ import { annotationCounts } from '../model/student';
 import { applyFamily, familyPrompt, FAMILY_COLUMNS, parseFamilyTable } from '../model/family';
 import { claudeLink } from '../model/rubricAI';
 import { notify } from './dialogs';
+import { exportStudentsPdf, exportStudentsXlsx, STUDENT_EXPORT_PARTS, type StudentPart } from '../model/export';
 
 export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
@@ -22,6 +23,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const [paste, setPaste] = useState('');
   const [fichaOpen, setFichaOpen] = useState(false);
   const [familyOpen, setFamilyOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const counts = annotationCounts(doc, groupId);
 
@@ -42,8 +44,10 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
         <button onClick={sortAlpha}>Ordenar A-Z</button>
         <button onClick={() => setFamilyOpen(true)}>👪 Datos de familias…</button>
         <button onClick={() => setFichaOpen(true)}>📋 Ficha inicial de la clase…</button>
+        <button onClick={() => setExportOpen(true)}>⬇ Exportar datos…</button>
         <PasteOrdersButton />
       </div>
+      {exportOpen && <ExportStudents doc={doc} groupId={groupId} onClose={() => setExportOpen(false)} />}
       <label className="field">
         <span>Añadir alumnos: uno por línea («Apellidos, Nombre» o «Nombre Apellidos»)</span>
         <textarea rows={3} value={paste} onChange={(e) => setPaste(e.target.value)} />
@@ -202,6 +206,41 @@ function FamilyImport({ doc, groupId, students, onClose }: { doc: Doc; groupId: 
       )}
       {!!bad.length && <p className="hint">Las filas con ❌ no se guardan: corrige el nombre en el texto pegado o añade antes al alumno.</p>}
       <p className="hint">Si un contacto ya estaba (mismo nombre y parentesco), se actualiza; si no, se añade. Se puede deshacer con ↶.</p>
+    </Modal>
+  );
+}
+
+const EXPORT_LS = 'cuaderno.exportarAlumnos';
+
+/** Exportar los datos del alumnado (Excel o PDF), eligiendo qué sale. */
+function ExportStudents({ doc, groupId, onClose }: { doc: Doc; groupId: string; onClose: () => void }) {
+  const [parts, setParts] = useState<Partial<Record<StudentPart, boolean>>>(() => {
+    try { return JSON.parse(localStorage.getItem(EXPORT_LS) ?? '') ?? {}; } catch { return { nacimiento: true, apoyos: true }; }
+  });
+  const [all, setAll] = useState(false);
+  const groups = live(doc.groups).sort((a, b) => a.order - b.order).map((g) => g.id);
+  const sensitive = STUDENT_EXPORT_PARTS.some((p) => 'sensitive' in p && p.sensitive && parts[p.k]);
+  const run = (f: typeof exportStudentsXlsx) => {
+    try { localStorage.setItem(EXPORT_LS, JSON.stringify(parts)); } catch { /* sin almacenamiento */ }
+    f(doc, all ? groups : [groupId], parts).then(onClose).catch((e) => notify('No se pudo exportar: ' + (e as Error).message));
+  };
+  return (
+    <Modal title="⬇ Exportar datos del alumnado" onClose={onClose} actions={<>
+      <button onClick={onClose}>Cancelar</button>
+      <span className="spacer" />
+      <button onClick={() => run(exportStudentsPdf)}>PDF</button>
+      <button className="primary" onClick={() => run(exportStudentsXlsx)}>Excel</button>
+    </>}>
+      <p className="hint">Siempre salen los apellidos y el nombre. Elige qué más:</p>
+      {STUDENT_EXPORT_PARTS.map((p) => (
+        <label key={p.k} className="field-inline">
+          <input type="checkbox" checked={!!parts[p.k]} onChange={(e) => setParts({ ...parts, [p.k]: e.target.checked })} />
+          {p.label}{'sensitive' in p && p.sensitive ? ' 🔒' : ''}
+        </label>
+      ))}
+      <label className="field-inline"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Todos mis grupos (si no, solo este)</label>
+      {parts.familia && <p className="hint">En Excel, los contactos salen además en una hoja aparte, una fila por persona.</p>}
+      {sensitive && <p className="warn-box">🔒 Lleva datos personales o de salud de menores: guárdalo solo donde lo permita el centro y no lo envíes por correo personal.</p>}
     </Modal>
   );
 }

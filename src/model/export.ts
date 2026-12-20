@@ -650,3 +650,78 @@ export async function exportActaPdf(doc: Doc, groupId: string, period: string, l
   }
   downloadBlob(pdf.output('blob'), `${g.replace(/[\\/:*?"<>|.º]+/g, '').replace(/\s+/g, '_')}_acta_junta_${period}.pdf`);
 }
+
+// ---------- Datos del alumnado (pestaña Alumnos) ----------
+
+/** Partes que se pueden exportar de los alumnos. `sensitive`: datos personales, de familia o de salud. */
+export const STUDENT_EXPORT_PARTS = [
+  { k: 'nacimiento', label: 'Fecha de nacimiento' },
+  { k: 'apoyos', label: 'DEA y compensatoria' },
+  { k: 'juego', label: 'Usuario de «Aventura en el Cole»' },
+  { k: 'obs', label: 'Observaciones de la ficha' },
+  { k: 'extra', label: 'Más datos (ficha inicial, nivel de lectura…)' },
+  { k: 'secretaria', label: 'Datos de secretaría (NIA, expediente, dirección, teléfonos, correo)', sensitive: true },
+  { k: 'familia', label: 'Familia: contactos, tutores legales y autorizados a recoger', sensitive: true },
+  { k: 'salud', label: 'Alergias y salud', sensitive: true },
+  { k: 'situacion', label: 'Situación familiar', sensitive: true },
+] as const;
+export type StudentPart = (typeof STUDENT_EXPORT_PARTS)[number]['k'];
+
+const dmyFull = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d ?? '');
+
+/** Tabla de alumnos de uno o varios grupos con las partes elegidas (cabecera + filas de texto). */
+export function studentTable(doc: Doc, groupIds: string[], parts: Partial<Record<StudentPart, boolean>>) {
+  const students = groupIds.flatMap((g) => live(doc.students).filter((s) => s.groupId === g).sort((a, b) => a.order - b.order));
+  const extraLabels = parts.extra ? [...new Set(students.flatMap((s) => (s.extra ?? []).filter((e) => e.value?.trim()).map((e) => e.label)))] : [];
+  const nbName = (id: string) => doc.notebooks[id]?.subject ?? '';
+  const cols: [string, (s: (typeof students)[number]) => string][] = [
+    ...(groupIds.length > 1 ? [['Grupo', (s) => doc.groups[s.groupId]?.name ?? ''] as [string, (s: any) => string]] : []),
+    ['Apellidos', (s) => s.lastName], ['Nombre', (s) => s.firstName],
+    ...(parts.nacimiento ? [['Fecha de nacimiento', (s) => dmyFull(s.birthDate)] as [string, (s: any) => string]] : []),
+    ...(parts.apoyos ? [['DEA', (s) => (s.dea ? 'Sí' : '')], ['Compensatoria', (s) => (s.compensatoria ?? []).map(nbName).filter(Boolean).join(', ')]] as [string, (s: any) => string][] : []),
+    ...(parts.juego ? [['Usuario juego', (s) => s.gameUser ?? '']] as [string, (s: any) => string][] : []),
+    ...(parts.secretaria ? [['NIA', (s) => s.nia ?? ''], ['Nº expediente', (s) => s.fileNo ?? ''], ['Dirección', (s) => s.address ?? ''],
+      ['Teléfono', (s) => s.phone ?? ''], ['Teléfono urgencias', (s) => s.phoneUrgent ?? ''], ['Correo', (s) => s.email ?? '']] as [string, (s: any) => string][] : []),
+    ...(parts.familia ? [
+      ['Contactos', (s) => (s.contacts ?? []).map((c: any) => [`${c.relation ? `${c.relation}: ` : ''}${c.name}`, c.phone, c.phone2, c.email, c.guardian && 'tutor legal'].filter(Boolean).join(' · ')).join('\n')],
+      ['Autorizados a recoger', (s) => (s.contacts ?? []).filter((c: any) => c.canPickUp).map((c: any) => `${c.name}${c.relation ? ` (${c.relation})` : ''}`).join(', ')],
+    ] as [string, (s: any) => string][] : []),
+    ...(parts.salud ? [['Alergias y salud', (s) => s.health ?? '']] as [string, (s: any) => string][] : []),
+    ...(parts.situacion ? [['Situación familiar', (s) => s.family ?? '']] as [string, (s: any) => string][] : []),
+    ...(parts.obs ? [['Observaciones', (s) => s.notes ?? '']] as [string, (s: any) => string][] : []),
+    ...extraLabels.map((l) => [l, (s: any) => (s.extra ?? []).find((e: any) => e.label === l)?.value ?? ''] as [string, (s: any) => string]),
+  ];
+  return { head: cols.map((c) => c[0]), rows: students.map((s) => cols.map((c) => c[1](s) ?? '')), students };
+}
+
+const groupsLabel = (doc: Doc, groupIds: string[]) => (groupIds.length === 1 ? doc.groups[groupIds[0]]?.name ?? 'grupo' : 'todos_los_grupos');
+const safeName = (t: string) => t.replace(/[\\/:*?"<>|.º]+/g, '').replace(/\s+/g, '_');
+
+export async function exportStudentsXlsx(doc: Doc, groupIds: string[], parts: Partial<Record<StudentPart, boolean>>) {
+  const { default: writeXlsxFile } = await import('write-excel-file/browser');
+  const t = studentTable(doc, groupIds, parts);
+  const bold = (v: string) => ({ value: v, fontWeight: 'bold' as const, wrap: true });
+  const cell = (v: string) => (v ? { value: v, wrap: v.includes('\n') } : null);
+  const sheets: any[] = [{ sheet: 'Alumnos', data: [t.head.map(bold), ...t.rows.map((r) => r.map(cell))], columns: t.head.map((h) => ({ width: /Contactos|Dirección|Observ|salud|Situación/.test(h) ? 40 : 16 })) }];
+  if (parts.familia) {
+    const head = ['Grupo', 'Alumno', 'Contacto', 'Parentesco', 'Teléfono', 'Teléfono 2', 'Correo', 'Tutor legal', 'Puede recoger', 'Observaciones'];
+    const rows = t.students.flatMap((s) => (s.contacts ?? []).map((c) => [doc.groups[s.groupId]?.name ?? '', `${s.lastName}, ${s.firstName}`, c.name, c.relation ?? '', c.phone ?? '', c.phone2 ?? '', c.email ?? '', c.guardian ? 'Sí' : '', c.canPickUp ? 'Sí' : '', c.notes ?? '']));
+    sheets.push({ sheet: 'Contactos', data: [head.map(bold), ...rows.map((r) => r.map(cell))], columns: head.map((_, i) => ({ width: i === 1 ? 26 : 16 })) });
+  }
+  const blob = await writeXlsxFile(sheets).toBlob();
+  downloadBlob(blob, `${safeName(groupsLabel(doc, groupIds))}_alumnos.xlsx`);
+}
+
+export async function exportStudentsPdf(doc: Doc, groupIds: string[], parts: Partial<Record<StudentPart, boolean>>) {
+  const { pdf, autoTable } = await newPdf('landscape');
+  const t = studentTable(doc, groupIds, parts);
+  pdf.setFontSize(14);
+  pdf.text(`${groupIds.length === 1 ? doc.groups[groupIds[0]]?.name ?? '' : 'Todos los grupos'} · Alumnos`, 10, 13);
+  pdf.setFontSize(8); pdf.text(new Date().toLocaleDateString('es-ES'), pdf.internal.pageSize.getWidth() - 10, 13, { align: 'right' });
+  autoTable(pdf, {
+    startY: 18, margin: { left: 10, right: 10 }, headStyles: HEAD, styles: { fontSize: t.head.length > 10 ? 6.5 : 8, cellPadding: 1.2, valign: 'top' },
+    head: [['Nº', ...t.head]], body: t.rows.map((r, i) => [String(i + 1), ...r.map(noEmoji)]),
+    columnStyles: { 0: { cellWidth: 8, halign: 'center' } },
+  });
+  downloadBlob(pdf.output('blob'), `${safeName(groupsLabel(doc, groupIds))}_alumnos.pdf`);
+}
