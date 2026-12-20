@@ -1,6 +1,7 @@
 // «Aventura en el Cole» (el juego del maestro): aciertos por asignatura y tema de cada alumno.
 // El juego solo conoce el código y el apodo; aquí se unen con el «Usuario juego» de la ficha.
 import { live } from './grading';
+import { matchStudent } from './pasteGrades';
 import { transact } from './store';
 import type { Doc, Student } from './types';
 
@@ -79,4 +80,51 @@ export async function fetchGame(doc: Doc, c: GameConn) {
   if (!r.ok) throw new Error(j.error ?? `el juego respondió ${r.status}`);
   setGameConn({ ...c, last: Date.now() });
   return applyGameRows(doc, (j.alumnos ?? []).map((a: any) => ({ code: a.code, nick: a.nick, stats: a.stats })));
+}
+
+// ---------- Códigos del juego en las fichas ----------
+
+const CODE_RE = /\b([A-ZÁÉÍÓÚÑ]{2,8})\s*[-–]\s*(\d{4})\b/i;
+
+/** Lee la hoja de códigos del juego (pegada del PDF, del CSV o escrita): una línea por alumno con su nombre y su código. */
+export function parseCodeList(text: string): { name: string; code: string }[] {
+  const out: { name: string; code: string }[] = [];
+  const clean = (t: string) => t.replace(/^\s*\d+[\s.)·-]+/, '').replace(/^\s*\d+\s*$/, '').replace(/[;\t|"]+/g, ' ').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim().replace(/^,|,$/g, '').trim();
+  let prev = ''; // al copiar del PDF, el nombre y el código pueden quedar en líneas distintas
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(CODE_RE);
+    if (!m) { const c = clean(line); if (c) prev = /[a-záéíóúñ]/i.test(c) ? c : ''; continue; }
+    const code = `${m[1]}-${m[2]}`.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const name = clean(line.replace(m[0], ' ')) || prev;
+    prev = '';
+    if (name && !out.some((x) => x.code === code)) out.push({ name, code });
+  }
+  return out;
+}
+
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function findByName(list: Student[], name: string): Student | undefined {
+  const hit = matchStudent(name, list);
+  if (hit) return hit;
+  const words = fold(name).split(/[\s,]+/).filter((w) => w.length >= 3);
+  if (!words.length) return undefined;
+  const c = list.filter((s) => { const p = fold(`${s.firstName} ${s.lastName}`).split(/\s+/); return words.every((w) => p.some((x) => x.startsWith(w))); });
+  return c.length === 1 ? c[0] : undefined;
+}
+
+/** Pone el «Usuario juego» a los alumnos de la lista (buscando primero en `groupId`, si se da). */
+export function assignGameCodes(doc: Doc, list: { name: string; code: string }[], groupId?: string) {
+  const all = live(doc.students);
+  const inGroup = groupId ? all.filter((s) => s.groupId === groupId) : all;
+  const set: string[] = [], same: string[] = [], missing: string[] = [];
+  transact('Códigos del juego', (tx) => {
+    for (const { name, code } of list) {
+      const s = findByName(inGroup, name) ?? (groupId ? findByName(all, name) : undefined);
+      if (!s) { missing.push(`${name} (${code})`); continue; }
+      if (normCode(s.gameUser) === code) { same.push(s.firstName); continue; }
+      tx.patch('students', s.id, { gameUser: code });
+      set.push(`${s.firstName} ${s.lastName}`);
+    }
+  });
+  return { set, same, missing };
 }

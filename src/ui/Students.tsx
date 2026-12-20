@@ -13,6 +13,7 @@ import { annotationCounts } from '../model/student';
 import { applyFamily, familyPrompt, FAMILY_COLUMNS, parseFamilyTable } from '../model/family';
 import { claudeLink } from '../model/rubricAI';
 import { notify } from './dialogs';
+import { GameDialog } from './Informes';
 import { exportStudentsPdf, exportStudentsXlsx, STUDENT_EXPORT_PARTS, type StudentPart } from '../model/export';
 
 export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
@@ -24,6 +25,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
   const [fichaOpen, setFichaOpen] = useState(false);
   const [familyOpen, setFamilyOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const counts = annotationCounts(doc, groupId);
 
@@ -45,8 +47,10 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
         <button onClick={() => setFamilyOpen(true)}>👪 Datos de familias…</button>
         <button onClick={() => setFichaOpen(true)}>📋 Ficha inicial de la clase…</button>
         <button onClick={() => setExportOpen(true)}>⬇ Exportar datos…</button>
+        <button onClick={() => setGameOpen(true)}>🎮 Juego…</button>
         <PasteOrdersButton />
       </div>
+      {gameOpen && <GameDialog doc={doc} groupId={groupId} onClose={() => setGameOpen(false)} />}
       {exportOpen && <ExportStudents doc={doc} groupId={groupId} onClose={() => setExportOpen(false)} />}
       <label className="field">
         <span>Añadir alumnos: uno por línea («Apellidos, Nombre» o «Nombre Apellidos»)</span>

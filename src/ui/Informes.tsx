@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_GAME_URL, fetchGame, gameConn, setGameConn } from '../model/game';
+import { assignGameCodes, DEFAULT_GAME_URL, fetchGame, gameConn, parseCodeList, setGameConn } from '../model/game';
 import { todayISO } from '../model/familyLog';
 import {
   actaOf, addMeasure, compose, DEFAULT_TPLS, factsOf, MARKERS, noteOf, patchReport, reviewMeasure, saveTemplates, setActa,
@@ -278,12 +278,15 @@ function Acta({ doc, groupId }: { doc: Doc; groupId: string }) {
 }
 
 /** Conexión con «Aventura en el Cole»: dirección y clave del profe (solo en este dispositivo). */
-function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: string; onClose: () => void }) {
+export function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: string; onClose: () => void }) {
   const c = gameConn();
   const [url, setUrl] = useState(c?.url ?? DEFAULT_GAME_URL);
   const [key, setKey] = useState(c?.key ?? '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [codes, setCodes] = useState('');
+  const [codesMsg, setCodesMsg] = useState('');
+  const parsed = parseCodeList(codes);
   const students = studentsOfGroup(doc, groupId);
   const noUser = students.filter((s) => !s.gameUser?.trim());
   const withData = students.filter((s) => s.gameStats);
@@ -302,6 +305,20 @@ function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: string; onCl
       <button onClick={onClose}>Cerrar</button>
       <button className="primary" disabled={busy || !url.trim() || !key.trim()} onClick={bring}>{busy ? 'Trayendo…' : 'Traer los datos ahora'}</button>
     </>}>
+      <div className="card">
+        <h3>1. Códigos de los alumnos</h3>
+        <p className="hint">Pega la lista de la hoja de códigos del juego (del PDF o del CSV): en cada línea, el alumno y su código. La app pone cada código en el «Usuario juego» de su ficha.</p>
+        <textarea rows={4} value={codes} onChange={(e) => { setCodes(e.target.value); setCodesMsg(''); }} placeholder={'Alcina Ramirez, Diego  HADA-4529\nBelhimer El Idrissi, Mohamed Taha  MIEL-5662'} />
+        <div className="row">
+          <button disabled={!parsed.length} onClick={() => {
+            const r = assignGameCodes(doc, parsed, groupId);
+            setCodesMsg(`✓ ${r.set.length} códigos puestos${r.same.length ? `, ${r.same.length} ya estaban` : ''}.${r.missing.length ? ` No encuentro a: ${r.missing.join(', ')}.` : ''}`);
+            if (!r.missing.length) setCodes('');
+          }}>Poner {parsed.length || ''} códigos</button>
+        </div>
+        {codesMsg && <p className="msg">{codesMsg}</p>}
+      </div>
+      <h3>2. Traer los datos del juego</h3>
       <p className="hint">La app pide al juego los aciertos de tus alumnos y los une con el <b>«Usuario juego»</b> de cada ficha (el código del juego, p. ej. LUNA-4827). Los nombres no salen del cuaderno. Con el juego conectado, al abrir los informes se actualiza solo. Los temas flojos (menos del 60 % con 10 preguntas o más) salen en el informe y en «Preparar tutoría».</p>
       <label className="field"><span>Dirección del juego</span><input value={url} onChange={(e) => setUrl(e.target.value)} /></label>
       <label className="field"><span>Tu clave de profe del juego (la del panel del profe; se guarda solo en este dispositivo)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>

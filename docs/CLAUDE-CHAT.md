@@ -101,6 +101,8 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - `juego`: aciertos de «Aventura en el Cole» (lo que copia el botón «📋 Para el cuaderno» del panel del profe del juego):
   `{ "tipo": "juego", "alumnos": [ { "codigo": "LUNA-4827", "apodo": "…", "stats": { "Matemáticas": { "Dividir": [4, 12] } } } ] }`.
   Se une por el «Usuario juego» de cada alumno; los códigos que no encajan salen en el aviso.
+  Para **poner los códigos** en las fichas (de la hoja de códigos del juego): `{ "tipo": "juego", "grupo": "3.º A",
+  "codigos": [ { "alumno": "Alcina Ramirez, Diego", "codigo": "HADA-4529" } ] }`. En la app: Alumnos › «🎮 Juego…» › pegar la lista.
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
