@@ -10,7 +10,7 @@ que esté abierta, sin duplicar nada) y enseña un aviso con lo que ha hecho y l
 - La app conectada a Google Drive (Copias y datos › Google Drive) con la Gmail del cuaderno.
 - **El conector de Google Drive de Claude conectado a esa misma Gmail** (claude.ai › Configuración › Conectores).
   Mientras esté conectado a otra cuenta, Claude no ve el cuaderno ni puede dejar órdenes.
-- Antes de usarlo con datos reales: el visto bueno del centro (datos de menores y de sus familias).
+- Visto bueno del centro para usarlo con datos reales (datos de menores y de sus familias): **concedido**; la app se usa con datos reales desde el 8 de enero de 2027.
 
 ## Qué hace Claude (instrucciones para la sesión de Claude)
 

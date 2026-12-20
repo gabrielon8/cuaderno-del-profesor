@@ -1,8 +1,8 @@
 # Funciones de Additio que uso de verdad (para diseñar mi cuaderno del profesor)
 
-> **18-12-2026:** el maestro piensa empezar a usarla en el **2.º trimestre del curso 2026-27** (desde el 8 de enero de 2027), no en septiembre de 2027.
+> **20-12-2026:** el maestro usa la app **con datos reales desde el 2.º trimestre del curso 2026-27 (8 de enero de 2027)**, con el **visto bueno del centro**. Más adelante pasará a la versión gratis de Claude: todo lo importante tiene que funcionar dentro de la app. Los cambios se publican directamente en `main` y hay que comprobar que GitHub los publica bien.
 
-> **Esta es la lista que manda.** La escribió el maestro. La app es para el curso **2027-28**; en 2026-27 sigue con Additio, así que no hace falta importar nada de este año. El orden de trabajo es el de «Prioridades para mi app» (al final). `ADDITIO-REVISION.md` queda como detalle técnico.
+> **Esta es la lista que manda.** La escribió el maestro. Los cuadernos del 1.er trimestre se traen de Additio con la orden `estructura` (ver `CLAUDE-CHAT.md`). El orden de trabajo es el de «Prioridades para mi app» (al final). `ADDITIO-REVISION.md` queda como detalle técnico.
 
 Revisión del 16-12-2026, hecha solo mirando y apartado por apartado del menú lateral. El objetivo es construir **mi propia app para el curso que viene**, con lo que uso y mejor. No importan ni mis alumnos ni cómo están montadas mis asignaturas este año. Aquí no hay nombres, notas ni observaciones.
 
