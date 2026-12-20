@@ -61,6 +61,7 @@ el `_dev` mayor alfabéticamente). Por eso:
 | `dea?` | `true` si tiene DEA. |
 | `compensatoria?` | Lista de ids de **cuaderno** (asignatura) en los que es de compensatoria. |
 | `gameUser?` | Usuario en «Aventura en el Cole». |
+| `gameStats?`, `gameAt?` | Aciertos en el juego traídos de «Aventura en el Cole» (`{ asignatura: { tema: [aciertos, preguntas] } }`) y fecha. Tema flojo: menos del 60 % con 10 preguntas o más; fuerte: 80 % o más. |
 | `notes?` | Observaciones. |
 
 ### `notebooks`: un cuaderno = grupo + asignatura

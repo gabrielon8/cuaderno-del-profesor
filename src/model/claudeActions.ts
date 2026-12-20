@@ -1,3 +1,4 @@
+import { applyGameRows } from './game';
 import { compose, factsOf, noteOf, patchReport, suggestProfiles, templatesOf } from './informe';
 import { describeRule, removeWatchRule, saveWatchRule } from './watch';
 // Órdenes de Claude: lo que el maestro le pide en el chat («hoy no han venido Nerea, Javi y
@@ -37,6 +38,7 @@ export type Accion =
   | AccionNotas
   | AccionEstructura
   | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
+  | { tipo: 'juego'; alumnos: { codigo: string; apodo?: string; stats: Record<string, Record<string, [number, number]>> }[] }
   | { tipo: 'informe'; grupo: string; alumno: string; trimestre?: string | number; plantillas?: string[]; junta?: string; familia?: string; medidas?: { texto: string; responsable?: string }[]; rellenar?: boolean }
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
@@ -474,6 +476,12 @@ function one(a: Accion, out: Informe, key: string) {
         setGroupObs(gs.g.id, period, s.id, a.sustituir || !old ? a.texto.trim() : `${old} ${a.texto.trim()}`);
         out.hecho.push(`Observación general de ${s.firstName} (${period}).`);
       }
+      return;
+    }
+    case 'juego': {
+      const r = applyGameRows(getDoc(), a.alumnos ?? []);
+      out.hecho.push(`«Aventura en el Cole»: datos de ${r.matched.length} alumno(s).`);
+      if (r.unknown.length) out.problemas.push(`Juego: estos códigos no están en ningún «Usuario juego» de la ficha: ${r.unknown.join(', ')}.`);
       return;
     }
     case 'informe': {

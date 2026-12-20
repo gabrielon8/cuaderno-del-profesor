@@ -4,6 +4,7 @@ import { live, termValue } from './grading';
 import { listsOf, columnsOf, itemSummary } from './checklists';
 import { studentFile } from './student';
 import { clusterItems, itemsOf } from './informe';
+import { gameSummary, topicText } from './game';
 import type { Doc } from './types';
 
 /**
@@ -68,6 +69,13 @@ export function prepareTutoria(doc: Doc, studentId: string, today = todayISO()):
   // Fallos que se repiten en el curso (exámenes, anotaciones 🎯).
   const repeated = clusterItems(itemsOf(doc, studentId)).filter((c) => c.kind === 'mejora' && c.times >= 2)
     .map((c) => `${c.text}${c.subject ? ` (${c.subject})` : ''}: ${c.times} veces`);
+
+  // «Aventura en el Cole»: temas flojos y fuertes (con 10 preguntas o más).
+  const gs = gameSummary(s);
+  if (gs) {
+    for (const t of gs.weak.slice(0, 3)) work.push(`En el juego le cuesta ${topicText(t, false)}`);
+    for (const t of gs.strong.slice(0, 2)) good.push(`En el juego se le da muy bien ${topicText(t, false)}`);
+  }
 
   // Cómo va en cada área: el trimestre más reciente con notas, en palabras.
   const subjects: TutoriaPrep['subjects'] = [];

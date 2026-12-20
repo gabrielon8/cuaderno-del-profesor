@@ -49,6 +49,9 @@ export interface Student extends Meta {
   alertsSeen?: string[];
   /** Usuario en «Aventura en el Cole». */
   gameUser?: string;
+  /** Aciertos en el juego (traídos de «Aventura en el Cole»): { asignatura: { tema: [aciertos, preguntas] } }, y cuándo. */
+  gameStats?: Record<string, Record<string, [number, number]>>;
+  gameAt?: string;
   notes?: string;
   /** Familia y personas de contacto (también quién puede recogerle). */
   contacts?: Contact[];

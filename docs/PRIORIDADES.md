@@ -110,8 +110,11 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
      responsable**, que en la junta siguiente se revisan («¿ha funcionado?»). Los **fallos que se repiten** (de los exámenes y
      anotaciones 🎯) salen primero, también en «Preparar tutoría». Las plantillas se pueden cambiar y crear (🧩 Plantillas). Hay
      PDF de los informes, de las familias (una hoja por alumno, sin notas) y del acta. Desde el chat, orden `informe`.
-   - **Pendiente:** traer al informe los temas flojos de «Aventura en el Cole» (de momento, el marcador `{juego}` lee el apartado
-     «Aventura en el Cole» de «📋 Más datos» de la ficha).
+   - ✅ **«Aventura en el Cole» en el informe (20-12-2026):** botón «🎮 Juego» en los informes. Con la clave de profe del juego
+     (guardada solo en ese dispositivo), la app trae los aciertos de todos los alumnos y los une con el «Usuario juego» de su ficha.
+     Al abrir los informes se actualiza solo (cada 6 h como mucho). Los temas flojos (< 60 % con ≥ 10 preguntas) y los fuertes
+     salen en el informe de la junta (con %), en el de la familia (sin %) y en «Preparar tutoría». En el juego: `GET /api/teacher?export=1`
+     con lectura permitida solo desde `gabrielon8.github.io`, y el botón «📋 Para el cuaderno» para copiar y pegar si no hay conexión.
 6. **Rúbricas** (criterios × niveles) creadas con ayuda de IA y vinculables a columnas. ✅ *Hecho (18-12-2026): carpetas en la biblioteca; niveles de serie Excelente 10 · Satisfactorio 7 · En proceso 5 · Necesita mejora 2 con colores de verde a rojo; «🎚 Mis niveles» para crear y editar escalas propias (nombre, puntos y color) y elegir la de por defecto; cambiar la escala de una rúbrica conservando los descriptores; Claude y la importación usan esos niveles y colores.*
 7. **Recursos:** archivos y enlaces, vinculables a sesiones.
    - ✅ **Hecho (18-12-2026):** biblioteca «📎 Recursos» con carpetas (Imprimir, Compensatoria, Profesor, por asignatura…), enlaces y archivos (se guardan en Drive), buscador y etiquetas; se enlazan a sesiones del planificador con «📎 De Recursos…». Claude puede añadir enlaces desde el chat (orden `recurso`).

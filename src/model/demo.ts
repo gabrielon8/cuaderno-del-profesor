@@ -19,6 +19,11 @@ export function loadDemo() {
   const g = createGroup('3.º A (ejemplo)', '3.º Primaria');
   addStudents(g, NAMES.map((n) => { const [l, f] = n.split(', '); return { firstName: f, lastName: l }; }));
   const students = live(getDoc().students).filter((s) => s.groupId === g).sort((a, b) => a.order - b.order);
+  // Datos inventados de «Aventura en el Cole» (códigos DEMO-…, que no existen en el juego).
+  transact('Ejemplo: juego', (tx) => students.slice(0, 6).forEach((s, i) => tx.patch('students', s.id, {
+    gameUser: `DEMO-${1001 + i}`, gameAt: '2026-12-15',
+    gameStats: { Matemáticas: { 'Restar llevando': [3 + i * 2, 14], 'Tablas de multiplicar': [10 + i, 16] }, Lengua: { 'Sílabas': [12, 13], 'Sustantivos y adjetivos': [5 + i, 12] } },
+  })));
 
   const mat = createNotebook(g, 'Matemáticas', 2);
   const ing = createNotebook(g, 'Inglés', 2);

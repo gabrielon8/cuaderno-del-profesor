@@ -2,6 +2,7 @@
 // Plantillas por perfil (va bien, suspende, compensatoria, DEA…), que la app sugiere con los datos
 // del alumno y rellena con lo que hay apuntado: notas, fallos que se repiten, faltas, convivencia y medidas.
 import { todayISO } from './familyLog';
+import { gameSummary, topicText } from './game';
 import { fmt, gradeId, live } from './grading';
 import { groupObsId, groupPeriods, groupSheet, type Period } from './junta';
 import { transact, uid } from './store';
@@ -12,18 +13,18 @@ import type { Doc, JuntaNote, Measure, ReportTpl, Student } from './types';
 export const DEFAULT_TPLS: ReportTpl[] = [
   {
     id: 'bien', icon: '✅', name: 'Va bien', when: 'Aprueba todo y no hay avisos.',
-    junta: 'Buen trimestre: aprueba todas las áreas.\nDestaca en {destaca}.\nPuntos fuertes: {fuertes}.\nPara seguir avanzando: {dificultades}.',
-    family: '{nombre} ha tenido un buen trimestre. Trabaja bien y va aprendiendo a buen ritmo.\nDestaca en {destaca}.\nLo que mejor hace: {fuertes}.\nPara seguir avanzando, puede practicar {dificultades}.',
+    junta: 'Buen trimestre: aprueba todas las áreas.\nDestaca en {destaca}.\nPuntos fuertes: {fuertes}.\nEn el juego destaca en {juego_fuertes}.\nPara seguir avanzando: {dificultades}.\nEn el juego le cuesta: {juego}.',
+    family: '{nombre} ha tenido un buen trimestre. Trabaja bien y va aprendiendo a buen ritmo.\nDestaca en {destaca}.\nLo que mejor hace: {fuertes}.\nPara seguir avanzando, puede practicar {dificultades}.\nEn el juego de clase le vendría bien repasar {juego_repasar}.',
   },
   {
     id: 'suspende', icon: '⚠️', name: 'Suspende alguna área', when: 'Suspende 1 o más áreas.',
     junta: 'No supera {suspensas}.\nDificultades que se repiten: {dificultades}.\nOtras dificultades: {otras}.\nHa bajado en {bajan}.\nEn el juego le cuesta: {juego}.\nPuntos fuertes: {fuertes}.\nMedidas: {medidas}.',
-    family: 'Este trimestre a {nombre} le está costando {suspensas}.\nSobre todo, {dificultades}.\nTambién hace bien cosas importantes: {fuertes}.\nEn clase le vamos a ayudar con: {medidas}.\nEn casa ayudaría mucho repasar un poco cada día lo que le cuesta.',
+    family: 'Este trimestre a {nombre} le está costando {suspensas}.\nSobre todo, {dificultades}.\nTambién hace bien cosas importantes: {fuertes}.\nEn clase le vamos a ayudar con: {medidas}.\nEn el juego de clase puede repasar {juego_repasar}.\nEn casa ayudaría mucho repasar un poco cada día lo que le cuesta.',
   },
   {
     id: 'justo', icon: '🟠', name: 'Aprueba justo o baja', when: 'Alguna área entre 5 y 5,5, o baja un punto o más.',
-    junta: 'Aprueba justo en {justas}.\nHa bajado en {bajan}.\nDificultades que se repiten: {dificultades}.\nConviene seguirle de cerca el próximo trimestre.',
-    family: '{nombre} aprueba, pero tiene que esforzarse más en {justas}.\nHa bajado un poco en {bajan}.\nLe vendría bien practicar {dificultades}.',
+    junta: 'Aprueba justo en {justas}.\nHa bajado en {bajan}.\nDificultades que se repiten: {dificultades}.\nEn el juego le cuesta: {juego}.\nConviene seguirle de cerca el próximo trimestre.',
+    family: '{nombre} aprueba, pero tiene que esforzarse más en {justas}.\nHa bajado un poco en {bajan}.\nLe vendría bien practicar {dificultades}.\nEn el juego de clase puede repasar {juego_repasar}.',
   },
   {
     id: 'comp', icon: '🧩', name: 'Compensatoria', when: 'Es de compensatoria en alguna área.',
@@ -72,7 +73,9 @@ export const MARKERS: [string, string][] = [
   ['{faltas}', 'faltas y retrasos del trimestre'],
   ['{convivencia}', 'llamadas de atención y castigos'],
   ['{familia}', 'tutorías y contactos con la familia del trimestre'],
-  ['{juego}', 'temas flojos en «Aventura en el Cole»'],
+  ['{juego}', 'temas flojos en «Aventura en el Cole» (con % de acierto)'],
+  ['{juego_repasar}', 'los mismos temas, sin %, para la familia'],
+  ['{juego_fuertes}', 'temas que mejor se le dan en el juego'],
   ['{medidas}', 'medidas acordadas'],
   ['{libre}', 'hueco para que lo escribas tú («…»)'],
 ];
@@ -202,7 +205,9 @@ export interface Facts {
   F: number; FJ: number; R: number;
   neg: number; sanctions: string[];
   familyContacts: string[];
-  game: string[];
+  game: string[];          // temas flojos del juego, con %
+  gameFamily: string[];    // los mismos, sin %
+  gameStrong: string[];
   prevMeasures: Measure[];
   note?: JuntaNote;
 }
@@ -254,14 +259,16 @@ export function factsOf(doc: Doc, groupId: string, period: string, studentId: st
     strengths: clusters.filter((c) => c.kind === 'fuerte'),
     F: att.filter((a) => a.status === 'F').length, FJ: att.filter((a) => a.status === 'FJ').length, R: att.filter((a) => a.status === 'R').length,
     neg, sanctions: [...new Set(sanc.map((x) => x.what))].map((w) => `${w} (${sanc.filter((x) => x.what === w).length})`),
-    familyContacts, game: gameWeak(s), prevMeasures, note: noteOf(doc, groupId, period, studentId),
+    familyContacts, ...gameFacts(s), prevMeasures, note: noteOf(doc, groupId, period, studentId),
   };
 }
 
-/** Temas flojos del juego guardados en la ficha (`extra` «Aventura en el Cole»). */
-function gameWeak(s: Student): string[] {
+/** Temas flojos y fuertes en «Aventura en el Cole» (traídos del juego; si no, el apartado «Aventura en el Cole» de la ficha). */
+function gameFacts(s: Student): Pick<Facts, 'game' | 'gameFamily' | 'gameStrong'> {
+  const g = gameSummary(s);
+  if (g && g.total) return { game: g.weak.slice(0, 4).map((t) => topicText(t)), gameFamily: g.weak.slice(0, 3).map((t) => topicText(t, false)), gameStrong: g.strong.slice(0, 3).map((t) => topicText(t, false)) };
   const e = (s.extra ?? []).find((x) => /aventura en el cole|juego/i.test(x.label));
-  return e?.value?.trim() ? [e.value.trim()] : [];
+  return { game: e?.value?.trim() ? [e.value.trim()] : [], gameFamily: [], gameStrong: [] };
 }
 
 /** Perfiles que sugiere la app con los datos. */
@@ -299,6 +306,8 @@ export function markerValues(f: Facts, measures: Measure[] = f.note?.measures ??
     convivencia: list(conv),
     familia: list(f.familyContacts),
     juego: list(f.game),
+    juego_repasar: list(f.gameFamily),
+    juego_fuertes: list(f.gameStrong),
     medidas: list(measures.map((m) => `${m.text}${m.who ? ` (${m.who})` : ''}`)),
     libre: '…',
   };

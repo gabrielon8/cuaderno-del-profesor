@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { DEFAULT_GAME_URL, fetchGame, gameConn, setGameConn } from '../model/game';
 import { todayISO } from '../model/familyLog';
 import {
   actaOf, addMeasure, compose, DEFAULT_TPLS, factsOf, MARKERS, noteOf, patchReport, reviewMeasure, saveTemplates, setActa,
@@ -39,6 +40,13 @@ function Reports({ doc, groupId }: { doc: Doc; groupId: string }) {
   const [key, setKey] = useState(() => defaultPeriod(doc, groupId));
   const [open, setOpen] = useState<string | null>(null);
   const [tpls, setTpls] = useState(false);
+  const [game, setGame] = useState(false);
+  // Con el juego conectado en este dispositivo, los datos se traen solos (como mucho, cada 6 horas).
+  useEffect(() => {
+    const c = gameConn();
+    if (c && (!c.last || Date.now() - c.last > 6 * 3600e3)) fetchGame(doc, c).catch(() => { /* se ve al pulsar 🎮 */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const label = periods.find((p) => p.key === key)?.label ?? key;
   const students = studentsOfGroup(doc, groupId);
   const all = templatesOf(doc);
@@ -60,6 +68,7 @@ function Reports({ doc, groupId }: { doc: Doc; groupId: string }) {
       <div className="toolbar small">
         <PeriodSelect periods={periods} value={key} onChange={setKey} />
         <span className="spacer" />
+        <button onClick={() => setGame(true)}>🎮 Juego</button>
         <button onClick={() => setTpls(true)}>🧩 Plantillas</button>
         <button onClick={fillEmpty}>✦ Rellenar los vacíos</button>
         <button onClick={() => exportReportsPdf(doc, groupId, key, label, 'junta').catch((e) => notify('No se pudo exportar: ' + (e as Error).message))}>PDF para la junta</button>
@@ -91,6 +100,7 @@ function Reports({ doc, groupId }: { doc: Doc; groupId: string }) {
       {open && <ReportEditor doc={doc} groupId={groupId} period={key} label={label} studentId={open} onClose={() => setOpen(null)}
         onNext={(dir) => { const i = students.findIndex((s) => s.id === open); const n = students[i + dir]; if (n) setOpen(n.id); }} />}
       {tpls && <TemplatesEditor doc={doc} onClose={() => setTpls(false)} />}
+      {game && <GameDialog doc={doc} groupId={groupId} onClose={() => setGame(false)} />}
     </div>
   );
 }
@@ -114,7 +124,8 @@ function FactsCard({ f }: { f: Facts }) {
         {(f.F + f.FJ + f.R > 0) && <li><b>Asistencia:</b> {f.F} F · {f.FJ} FJ · {f.R} R</li>}
         {(f.neg > 0 || f.sanctions.length > 0) && <li><b>Convivencia:</b> {f.neg} 👎{f.sanctions.length ? ` · ${f.sanctions.join(', ')}` : ''}</li>}
         {L('Familia', f.familyContacts)}
-        {L('🎮 Juego', f.game)}
+        {L('🎮 Juego, le cuesta', f.game)}
+        {L('🎮 Juego, se le da bien', f.gameStrong)}
       </ul>
       {!f.graded && <p className="hint">Todavía no hay notas en este periodo.</p>}
     </div>
@@ -263,5 +274,40 @@ function Acta({ doc, groupId }: { doc: Doc; groupId: string }) {
         <p className="hint">Resultados del grupo ({sh.byFails[0]} aprueban todo, {sh.byFails[1]} suspenden 1, {sh.byFails[2]} suspenden 2, {sh.byFails[3]} suspenden 3 o más), la valoración, los acuerdos y, de cada alumno con informe, lo que pusiste para la junta y sus medidas ({reports.length} alumnos).</p>
       </div>
     </div>
+  );
+}
+
+/** Conexión con «Aventura en el Cole»: dirección y clave del profe (solo en este dispositivo). */
+function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: string; onClose: () => void }) {
+  const c = gameConn();
+  const [url, setUrl] = useState(c?.url ?? DEFAULT_GAME_URL);
+  const [key, setKey] = useState(c?.key ?? '');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const students = studentsOfGroup(doc, groupId);
+  const noUser = students.filter((s) => !s.gameUser?.trim());
+  const withData = students.filter((s) => s.gameStats);
+  const bring = async () => {
+    setBusy(true); setMsg('');
+    try {
+      const r = await fetchGame(doc, { url, key });
+      setMsg(`✓ Datos de ${r.matched.length} alumno(s).${r.unknown.length ? ` Códigos sin alumno en el cuaderno: ${r.unknown.join(', ')} (ponlos en Alumnos › «Usuario juego»).` : ''}`);
+    } catch (e) { setMsg('No se pudo: ' + (e as Error).message + '.'); }
+    setBusy(false);
+  };
+  return (
+    <Modal title="🎮 Aventura en el Cole" onClose={onClose} actions={<>
+      {c && <button onClick={() => { setGameConn(null); setKey(''); setMsg('Desconectado en este dispositivo.'); }}>Desconectar</button>}
+      <span className="spacer" />
+      <button onClick={onClose}>Cerrar</button>
+      <button className="primary" disabled={busy || !url.trim() || !key.trim()} onClick={bring}>{busy ? 'Trayendo…' : 'Traer los datos ahora'}</button>
+    </>}>
+      <p className="hint">La app pide al juego los aciertos de tus alumnos y los une con el <b>«Usuario juego»</b> de cada ficha (el código del juego, p. ej. LUNA-4827). Los nombres no salen del cuaderno. Con el juego conectado, al abrir los informes se actualiza solo. Los temas flojos (menos del 60 % con 10 preguntas o más) salen en el informe y en «Preparar tutoría».</p>
+      <label className="field"><span>Dirección del juego</span><input value={url} onChange={(e) => setUrl(e.target.value)} /></label>
+      <label className="field"><span>Tu clave de profe del juego (la del panel del profe; se guarda solo en este dispositivo)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
+      {msg && <p className="msg">{msg}</p>}
+      <p className="hint">En este grupo: {withData.length} de {students.length} alumnos con datos del juego{c?.last ? ` (última vez: ${new Date(c.last).toLocaleString('es-ES')})` : ''}.{noUser.length ? ` Sin «Usuario juego»: ${noUser.map((s) => s.firstName).join(', ')}.` : ''}</p>
+      <p className="hint">Sin conexión directa: en el panel del profe del juego, «📋 Para el cuaderno», y aquí, en Alumnos o en Copias y datos, «✦ Pegar lo que te dé Claude».</p>
+    </Modal>
   );
 }
