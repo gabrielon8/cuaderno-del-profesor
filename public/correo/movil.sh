@@ -1,8 +1,10 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Correo de EducaMadrid -> Gmail del cuaderno, en un móvil Android con Termux.
-# Uso, dentro de Termux:  curl -fsSL https://gabrielon8.github.io/cuaderno-del-profesor/correo/movil.sh | bash
+# Uso, dentro de Termux:  curl -fsSL https://raw.githubusercontent.com/gabrielon8/cuaderno-del-profesor/main/public/correo/movil.sh | bash
 # Copia cada 30 minutos los correos nuevos de EducaMadrid a la etiqueta «EducaMadrid» de la Gmail del cuaderno.
 # Los datos se guardan solo en este móvil, en la carpeta privada de Termux (ninguna otra app puede leerla).
+# Todo va dentro de main: así bash lee el script entero antes de empezar (con «curl | bash»).
+main() {
 set -e
 D="$HOME/.correo-educamadrid"
 verde() { printf '\033[32m%s\033[0m\n' "$1"; }
@@ -10,7 +12,7 @@ rojo() { printf '\033[31m%s\033[0m\n' "$1"; }
 paso() { printf '\n\033[36m== %s ==\033[0m\n' "$1"; }
 
 paso '1. Programas necesarios (puede tardar unos minutos)'
-pkg install -y python >/dev/null 2>&1 || { yes | pkg upgrade >/dev/null 2>&1; pkg install -y python >/dev/null; }
+pkg install -y python </dev/null >/dev/null 2>&1 || { yes | pkg upgrade >/dev/null 2>&1; pkg install -y python </dev/null >/dev/null; }
 verde 'Listo.'
 
 paso '2. ¿Llega este móvil al correo de EducaMadrid?'
@@ -179,3 +181,5 @@ rm -f "$HOME/.termux/boot/correo-educamadrid"; rm -rf "$D"
 echo 'Quitado: ya no se copia el correo y tus datos se han borrado de este móvil.'
 EOF
 chmod 700 "$D/quitar.sh"
+}
+main "$@"
