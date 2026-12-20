@@ -7,6 +7,7 @@ import {
 import { live } from '../model/grading';
 import { addDays, dayOffNote, isDayOff, removeHoliday, saveHoliday, longDate, shortDate, weekStart, weekday } from '../model/planner';
 import type { CalEvent, Doc, EventKind } from '../model/types';
+import { parseConvocatoria } from '../model/convocatoria';
 import { useCalSync } from '../sync/gcal';
 import { useSync } from '../sync/sync';
 import { today } from './Attendance';
@@ -42,6 +43,7 @@ export function CalendarView({ doc, initialEvent }: { doc: Doc; initialEvent?: s
   const [hidden, setHidden] = useState<Set<EventKind>>(new Set());
   const [notif, setNotif] = useState(notificationsOn());
   const [holidays, setHolidays] = useState(false);
+  const [paste, setPaste] = useState(false);
   const drive = useSync();
   const cal = useCalSync();
   const show = (e: CalEvent) => !hidden.has(e.kind);
@@ -69,6 +71,7 @@ export function CalendarView({ doc, initialEvent }: { doc: Doc; initialEvent?: s
         {nav && <button onClick={() => setDate(t)}>Hoy</button>}
         <span className="spacer" />
         <button onClick={() => setHolidays(true)}>🏖 Vacaciones y festivos</button>
+        <button onClick={() => setPaste(true)}>📋 Pegar convocatoria</button>
         <button className="primary" onClick={() => newOn(mode === 'month' && firstOfMonth(date) !== firstOfMonth(t) ? firstOfMonth(date) : t)}>+ Evento</button>
       </div>
       <div className="chips cal-legend">
@@ -99,6 +102,7 @@ export function CalendarView({ doc, initialEvent }: { doc: Doc; initialEvent?: s
         {notif && <>🔔 Avisos activados en este dispositivo.</>}
       </div>
 
+      {paste && <PasteConvocatoria onClose={() => setPaste(false)} onRead={(e) => { setPaste(false); setEdit(e); }} />}
       {edit && <EventEditor key={edit.id ?? 'new'} doc={doc} initial={edit} onClose={() => setEdit(null)} />}
       {holidays && <HolidaysEditor doc={doc} onClose={() => setHolidays(false)} />}
     </>
@@ -370,6 +374,30 @@ function HolidaysEditor({ doc, onClose }: { doc: Doc; onClose: () => void }) {
           <button className="primary" disabled={!ok} onClick={save}>{f.id ? 'Guardar cambios' : 'Añadir'}</button>
         </div>
       </div>
+    </Modal>
+  );
+}
+
+/** «📋 Pegar convocatoria»: el texto del correo se lee aquí mismo (no sale del dispositivo) y abre el evento para revisarlo. */
+function PasteConvocatoria({ onClose, onRead }: { onClose: () => void; onRead: (e: EventData) => void }) {
+  const [text, setText] = useState('');
+  const [warn, setWarn] = useState<{ e: EventData; msg: string } | null>(null);
+  const read = () => {
+    const r = parseConvocatoria(text, today());
+    const miss = [!r.found.date && 'el día (he puesto hoy)', !r.found.time && 'la hora (lo he dejado de todo el día)'].filter(Boolean);
+    if (!r.found.date) { setWarn({ e: r.event, msg: `No he encontrado ${miss.join(' ni ')}. Revísalo en el evento.` }); return; }
+    onRead(r.event);
+  };
+  return (
+    <Modal wide title="📋 Pegar convocatoria" onClose={onClose} actions={<>
+      <span className="spacer" />
+      <button onClick={onClose}>Cancelar</button>
+      {warn ? <button className="primary" onClick={() => onRead(warn.e)}>Abrir el evento igualmente</button>
+        : <button className="primary" disabled={!text.trim()} onClick={read}>Leer y crear el evento</button>}
+    </>}>
+      <p className="hint">Copia el correo de la convocatoria (claustro, CCP, reunión de ciclo, junta, formación…) y pégalo aquí. La app busca el día, la hora, el lugar y el orden del día, y te abre el evento para que lo revises antes de guardarlo. El texto se lee en este dispositivo: no se manda a ningún sitio.</p>
+      <textarea rows={12} value={text} onChange={(e) => { setText(e.target.value); setWarn(null); }} placeholder={'Asunto: Convocatoria claustro ordinario\nSe convoca claustro ordinario el jueves 14 de enero a las 14:00 h en la sala de profesores.\nOrden del día: …'} style={{ width: '100%' }} />
+      {warn && <p className="warn">{warn.msg}</p>}
     </Modal>
   );
 }
