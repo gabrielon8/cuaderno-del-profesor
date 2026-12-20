@@ -126,7 +126,13 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
   tutoría → guion (editable, sale de «Preparar tutoría») y hoja de acta para firmar con la familia; junta → rellena con las
   plantillas los informes vacíos y da los PDF de la junta, las familias y el acta. Crea la tarea «🖨 Revisar e imprimir» con
   aviso en el móvil la víspera (20:00 por defecto, vía Google Calendar). Se prepara al abrir la app (`src/model/prints.ts`).
-  Siguiente paso: que el correo de EducaMadrid (etiqueta de Gmail) cree esos eventos y otros documentos (absentismo…).
+  **Documentos que se piden** («+ Preparar un documento», o desde el chat con la orden `documento`): 📝 **lo que te pidan**
+  (documento libre: título + alumno + fechas → borrador con todo lo apuntado: asistencia, áreas, anotaciones, notas, castigos,
+  familia, lo que se repite), 📅 absentismo, 📆 lo que pasó un día, 📈 seguimiento. Todos se revisan y cambian antes del PDF.
+  **💾 Guardar como plantilla** cualquier documento: el alumno, el grupo y las fechas pasan a huecos (`{alumno}`, `{faltas}`…) y la
+  próxima vez sale hecho para otro alumno (`src/model/studentDocs.ts`, `settings.imprimir.docTpls`). Para lo muy raro: Claude
+  lo redacta con esos datos y lo deja con `texto`.
+  Siguiente paso: que el correo de EducaMadrid (etiqueta de Gmail) cree esos eventos y documentos.
 - **Lista de tareas siempre a la vista** (17-12-2026): contador en la barra de arriba (rojo si hay atrasadas), tablero de colores en Inicio, alta escribiendo como se habla y aviso opcional en el móvil vía Google Calendar. En el planificador, botón «✅ Tareas» junto a Horario.
 - **Google Tasks conectado** (17-12-2026): las tareas van a la lista «Cuaderno» (widget de Tasks en el móvil), en los dos sentidos. Google Keep no se puede con una Gmail normal (su API es solo para Workspace).
 

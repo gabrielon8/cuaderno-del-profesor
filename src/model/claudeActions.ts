@@ -1,4 +1,5 @@
 import { applyGameRows, assignGameCodes } from './game';
+import { addStudentDoc, docTemplates } from './prints';
 import { compose, factsOf, noteOf, patchReport, suggestProfiles, templatesOf } from './informe';
 import { describeRule, removeWatchRule, saveWatchRule } from './watch';
 // Órdenes de Claude: lo que el maestro le pide en el chat («hoy no han venido Nerea, Javi y
@@ -43,6 +44,7 @@ export type Accion =
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
+  | { tipo: 'documento'; clase: 'absentismo' | 'dia' | 'seguimiento' | 'libre'; titulo?: string; plantilla?: string; grupo?: string; alumno: string; fecha?: string; desde?: string; hasta?: string; texto?: string }
   | { tipo: 'cuaderno'; grupo: string; asignatura: string; color?: string; temas?: number; borrar?: boolean }
   | { tipo: 'horario'; franjas: { inicio: string; fin: string; nombre?: string }[]; clases: { dia: string | number; inicio: string; grupo?: string; asignatura?: string; texto?: string }[] }
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
@@ -639,6 +641,21 @@ function one(a: Accion, out: Informe, key: string) {
       });
       const r = getDoc().watchRules[id];
       out.hecho.push(`🚨 Regla «${r.name}» (${studentId ? doc.students[studentId].firstName : groupId ? doc.groups[groupId].name : 'todos los grupos'}): ${describeRule(r)}.`);
+      return;
+    }
+    case 'documento': {
+      const gs = groupStudents(doc, a.grupo, out, a.alumno); if (!gs) return;
+      const s = findStudent(gs.list, a.alumno);
+      if (!s) { out.problemas.push(`Documento: no sé quién es «${a.alumno}» en ${gs.g.name}.`); return; }
+      const tpl = a.plantilla ? docTemplates(getDoc()).find((t) => norm(t.name) === norm(a.plantilla!)) : undefined;
+      if (a.plantilla && !tpl) { out.problemas.push(`Documento: no tengo ninguna plantilla «${a.plantilla}».`); return; }
+      if (!tpl && !['absentismo', 'dia', 'seguimiento', 'libre'].includes(a.clase)) { out.problemas.push(`Documento: no conozco la clase «${a.clase}» (absentismo, dia, seguimiento o libre).`); return; }
+      const from = a.clase === 'dia' ? fecha(a.fecha ?? a.desde) : fecha(a.desde);
+      const to = a.clase === 'dia' ? from : fecha(a.hasta);
+      if (getDoc().prints?.[`pr_c_${key}`]) return;
+      const id = addStudentDoc(tpl ? 'libre' : a.clase, s.id, from, to, today(), `pr_c_${key}`, { title: a.titulo, tplId: tpl?.id });
+      if (a.texto?.trim()) transact('Documento (Claude)', (tx) => tx.patch('prints', id, { text: a.texto }));
+      out.hecho.push(`Documento preparado en 🖨 Imprimir: ${getDoc().prints[id]?.title}.`);
       return;
     }
     case 'vacaciones': {

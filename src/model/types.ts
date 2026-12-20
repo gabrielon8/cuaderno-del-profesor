@@ -598,9 +598,14 @@ export interface Setting extends Meta {
   reportTpls?: ReportTpl[];
   /** id «imprimir»: qué se prepara solo para imprimir y con cuánta antelación. */
   prints?: PrintSettings;
+  /** id «imprimir»: plantillas propias de documentos. */
+  docTpls?: DocTpl[];
 }
 
 export interface PrintSettings { tutoria: boolean; junta: boolean; days: number; remindAt: string; }
+
+/** Plantilla propia de documento (se guarda desde uno ya hecho); huecos como {alumno}, {faltas}… (src/model/studentDocs.ts). */
+export interface DocTpl { id: string; name: string; text: string }
 
 /**
  * Documento preparado en «🖨 Imprimir» (tutoría con un alumno, junta de un grupo…). Sale solo unos días antes del
@@ -609,8 +614,14 @@ export interface PrintSettings { tutoria: boolean; junta: boolean; days: number;
  */
 export interface PrintItem extends Meta {
   id: string;
-  kind: 'tutoria' | 'junta';
+  /** tutoria y junta salen solas del calendario; los demás se piden (botón, chat o correo). */
+  kind: 'tutoria' | 'junta' | 'absentismo' | 'dia' | 'seguimiento' | 'libre';
+  /** Documento hecho con una plantilla propia. */
+  tplId?: string;
   eventId?: string;
+  /** Documentos de un periodo (absentismo, seguimiento) o de un día (from). */
+  from?: string;
+  to?: string;
   studentId?: string;
   groupId?: string;
   /** Junta: periodo de los informes (T1, T2, T3, F). */
@@ -618,7 +629,7 @@ export interface PrintItem extends Meta {
   date: string;
   time?: string;
   title: string;
-  /** Tutoría: guion cambiado a mano (si no, se genera al abrirlo). */
+  /** Tutoría: guion cambiado a mano (si no, se genera al abrirlo). Otros documentos: su texto. */
   text?: string;
   /** Cuándo se marcó como impreso (AAAA-MM-DD). */
   printed?: string;

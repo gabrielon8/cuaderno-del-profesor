@@ -140,6 +140,14 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
   (contador rojo, widget de Google Tasks y aviso a las 9:00 salvo `"aviso": false`), en el recreo del planificador, en la
   asistencia y como 👎 en la ficha. «Pepe ya ha cumplido» → `{ "tipo": "castigo", "grupo": "3.º A", "alumnos": ["Pepe"], "fecha": "hoy", "cumplido": true }`.
   «¿Quién está castigado hoy?» → mira `sanctions` (y si su tarea `td_cs_<id>` está `done`).
+- `documento`: papel para imprimir que queda en «🖨 Imprimir» (el maestro lo revisa y saca el PDF).
+  `{ "tipo": "documento", "clase": "absentismo", "grupo": "3.º A", "alumno": "Pepe", "desde": "2027-01-08", "hasta": "2027-02-28" }`.
+  `clase`: `absentismo` (faltas sin justificar, justificadas y retrasos con fechas, días lectivos, % y contactos con la familia),
+  `seguimiento` (cómo va en cada área, puntos fuertes, lo que trabajar, lo que se repite, asistencia y conducta), `libre`
+  (cualquier otra cosa, con `titulo`: borrador con todo lo apuntado en esas fechas), `"plantilla": "nombre"` (plantilla propia del
+  maestro, guardada con «💾 Guardar como plantilla»; sus huecos `{alumno}`, `{faltas}`… se rellenan solos) o `dia`
+  (con `fecha`: asistencia, clases y lo que se hizo, lo apuntado del alumno y hueco para contar lo que pasó). Con `texto`, ese
+  texto sustituye al generado (p. ej. el informe de un incidente redactado con el maestro; enséñaselo antes).
 - `vacaciones`: día o periodo no lectivo: `{ "tipo": "vacaciones", "nombre": "Navidad", "desde": "2027-12-23", "hasta": "2028-01-07" }`.
 
 ## Qué se puede pedir desde el chat (y qué no)

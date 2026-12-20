@@ -267,7 +267,7 @@ export function App() {
           ))}
           <hr />
           <button className={v.k === 'todos' ? 'on' : ''} onClick={() => setView({ k: 'todos' })}>✅ Tareas{(() => { const n = pendingTodos(doc).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
-          <button className={v.k === 'prints' ? 'on' : ''} onClick={() => setView({ k: 'prints' })}>🖨 Imprimir{(() => { const n = live(doc.prints ?? {}).filter((x) => !x.printed && x.date >= today()).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
+          <button className={v.k === 'prints' ? 'on' : ''} onClick={() => setView({ k: 'prints' })}>🖨 Imprimir{(() => { const n = live(doc.prints ?? {}).filter((x) => !x.printed && (!x.eventId || x.date >= today())).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
           <button className={v.k === 'notes' ? 'on' : ''} onClick={() => setView({ k: 'notes' })}>📒 Anotaciones</button>
           <button className={v.k === 'resources' ? 'on' : ''} onClick={() => setView({ k: 'resources' })}>📎 Recursos</button>
           <button className={v.k === 'calendar' ? 'on' : ''} onClick={() => setView({ k: 'calendar' })}>📅 Calendario</button>

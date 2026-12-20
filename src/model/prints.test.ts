@@ -49,3 +49,49 @@ describe('🖨 Imprimir', () => {
     expect(live(getDoc().prints)).toHaveLength(0);
   });
 });
+
+describe('documentos que se piden', () => {
+  beforeEach(() => __reset());
+  it('absentismo y lo que pasó un día, también desde el chat', async () => {
+    const { applyAcciones } = await import('./claudeActions');
+    const g = createGroup('3.º A');
+    addStudents(g, [{ firstName: 'Pepe', lastName: 'Martín' }]);
+    const s = live(getDoc().students)[0];
+    transact('lista', (tx) => {
+      tx.put('attendance', { id: `${g}|2027-01-11|${s.id}`, groupId: g, studentId: s.id, date: '2027-01-11', status: 'F' } as any);
+      tx.put('attendance', { id: `${g}|2027-01-12|${s.id}`, groupId: g, studentId: s.id, date: '2027-01-12', status: 'FJ', comment: 'médico' } as any);
+      tx.put('annotations', { id: 'a1', studentId: s.id, date: '2027-01-12', kind: 'negativo', text: 'Empuja a un compañero en la fila' } as any);
+    });
+    const r = applyAcciones([
+      { tipo: 'documento', clase: 'absentismo', alumno: 'Pepe', desde: '2027-01-11', hasta: '2027-01-15' },
+      { tipo: 'documento', clase: 'dia', alumno: 'Pepe', fecha: '2027-01-12' },
+    ] as any, 'doc1');
+    expect(r.problemas).toEqual([]);
+    const [abs, dia] = live(getDoc().prints).sort((a, b) => a.kind.localeCompare(b.kind));
+    expect(abs.text).toMatch(/Días lectivos en el periodo: 5/);
+    expect(abs.text).toMatch(/Faltas sin justificar: 1 — 11\/01/);
+    expect(abs.text).toMatch(/Faltas justificadas: 1 — 12\/01 \(médico\)/);
+    expect(abs.text).toMatch(/Porcentaje de ausencia: 40 %/);
+    expect(dia.text).toMatch(/Asistencia: Falta justificada \(médico\)/);
+    expect(dia.text).toMatch(/Negativo: Empuja a un compañero/);
+    expect(applyAcciones([{ tipo: 'documento', clase: 'dia', alumno: 'Pepe', fecha: '2027-01-12' }] as any, 'doc1').hecho).toEqual([]);
+  });
+  it('documento libre y plantilla propia: lo guardado vale para otro alumno', async () => {
+    const { applyAcciones } = await import('./claudeActions');
+    const { addStudentDoc, saveAsTemplate } = await import('./prints');
+    const g = createGroup('3.º A');
+    addStudents(g, [{ firstName: 'Pepe', lastName: 'Martín' }, { firstName: 'Rosa', lastName: 'Vega' }]);
+    const [pepe, rosa] = live(getDoc().students).sort((a, b) => a.order - b.order);
+    transact('x', (tx) => tx.put('annotations', { id: 'a2', studentId: rosa.id, date: '2027-02-01', kind: 'positivo', text: 'Ayuda en el comedor' } as any));
+    const id = addStudentDoc('libre', pepe.id, '2027-01-08', '2027-03-26', '2027-03-26', undefined, { title: 'Informe para Servicios Sociales' });
+    const it = getDoc().prints[id];
+    expect(it.text).toMatch(/^INFORME PARA SERVICIOS SOCIALES/);
+    expect(it.text).toMatch(/Alumno\/a: Pepe Martín/);
+    saveAsTemplate(it, 'Informe de {grupo}\nAlumno: Pepe Martín, del 08/01/2027 al 26/03/2027.\nFaltas: {faltas}\nLo positivo:\n{positivas}', 'Servicios Sociales');
+    const r = applyAcciones([{ tipo: 'documento', clase: 'libre', plantilla: 'servicios sociales', alumno: 'Rosa', desde: '2027-01-08', hasta: '2027-02-28' }] as any, 'tp');
+    expect(r.problemas).toEqual([]);
+    const doc2 = live(getDoc().prints).find((x) => x.studentId === rosa.id)!;
+    expect(doc2.text).toBe('Informe de 3.º A\nAlumno: Rosa Vega, del 08/01/2027 al 28/02/2027.\nFaltas: 0\nLo positivo:\n• 01/02 · 👍 Positivo: Ayuda en el comedor');
+    expect(doc2.title).toMatch(/^Servicios Sociales · Rosa Vega/);
+  });
+});

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { live } from '../model/grading';
 import { groupPeriods } from '../model/junta';
-import { DEFAULT_PRINTS, fillEmptyReports, markPrinted, prepareNow, printSettings, savePrintSettings, upcomingPrints } from '../model/prints';
-import { transact } from '../model/store';
+import { addStudentDoc, docTemplates, removeTemplate, saveAsTemplate, DEFAULT_PRINTS, fillEmptyReports, markPrinted, prepareNow, printSettings, savePrintSettings, upcomingPrints } from '../model/prints';
+import { getDoc, transact } from '../model/store';
+import { STUDENT_DOCS, studentDocText, type StudentDocKind } from '../model/studentDocs';
 import { prepareTutoria, prepText } from '../model/tutoriaPrep';
 import type { Doc, PrintItem } from '../model/types';
 import { today } from './Attendance';
@@ -17,10 +18,12 @@ const fail = (e: unknown) => notify('No se pudo hacer el PDF: ' + (e as Error).m
 export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (groupId: string) => void }) {
   const t = today();
   const items = live(doc.prints ?? {}).sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
-  const pending = items.filter((x) => !x.printed && x.date >= t);
-  const done = items.filter((x) => x.printed || x.date < t).reverse().slice(0, 15);
+  const isPending = (x: PrintItem) => !x.printed && (!x.eventId || x.date >= t);
+  const pending = items.filter(isPending);
+  const done = items.filter((x) => !isPending(x)).reverse().slice(0, 15);
   const next = upcomingPrints(doc, t);
   const [settings, setSettings] = useState(false);
+  const [newDoc, setNewDoc] = useState(false);
   const [open, setOpen] = useState<PrintItem | null>(null);
   const p = printSettings(doc);
   return (
@@ -28,12 +31,14 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
       <div className="toolbar">
         <h2 style={{ margin: 0 }}>🖨 Imprimir</h2>
         <span className="spacer" />
+        <button className="primary" onClick={() => setNewDoc(true)}>+ Preparar un documento</button>
         <button onClick={() => setSettings(true)}>⚙ Qué se prepara</button>
       </div>
       <p className="hint">
         {p.days} días antes de cada {[p.tutoria && 'tutoría con un alumno', p.junta && 'junta de evaluación'].filter(Boolean).join(' y de cada ')} del calendario,
         la app deja aquí lo que hay que llevar en papel y te pone la tarea «Revisar e imprimir» con aviso en el móvil la víspera a las {p.remindAt}.
-        Se prepara al abrir la app (el aviso llega aunque esté cerrada).
+        Se prepara al abrir la app (el aviso llega aunque esté cerrada). Para otros papeles (absentismo, lo que pasó un día, seguimiento),
+        pulsa «+ Preparar un documento» o pídeselo a Claude.
       </p>
       {pending.length === 0 && <p className="hint">Ahora no hay nada pendiente de imprimir.</p>}
       <ul className="plain">
@@ -54,7 +59,10 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
         <h3>Impresos o pasados</h3>
         <ul className="plain">{done.map((it) => <PrintRow key={it.id} doc={doc} it={it} onOpen={() => setOpen(it)} onOpenGroup={onOpenGroup} />)}</ul>
       </>}
-      {open && doc.prints[open.id] && <TutoriaPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />}
+      {open && doc.prints[open.id] && (doc.prints[open.id].kind === 'tutoria'
+        ? <TutoriaPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />
+        : <TextPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />)}
+      {newDoc && <NewDocModal doc={doc} onClose={() => setNewDoc(false)} onCreated={(id) => { setNewDoc(false); setOpen(getPrint(id)); }} />}
       {settings && <PrintSettingsModal doc={doc} onClose={() => setSettings(false)} />}
     </div>
   );
@@ -66,13 +74,13 @@ function PrintRow({ doc, it, onOpen, onOpenGroup }: { doc: Doc; it: PrintItem; o
   return (
     <li className="card">
       <div className="row wrap">
-        <b>{it.kind === 'tutoria' ? '👪' : '📋'} {it.title}</b>
-        <span className="hint">{when(it)}</span>
+        <b>{it.kind === 'tutoria' ? '👪' : it.kind === 'junta' ? '📋' : STUDENT_DOCS.find((d) => d.kind === it.kind)?.icon} {it.title}</b>
+        {it.eventId && <span className="hint">{when(it)}</span>}
         {it.printed && <span className="tag green">✓ Impreso</span>}
         <span className="spacer" />
-        {it.kind === 'tutoria'
-          ? <button className="primary" onClick={onOpen}>Ver e imprimir</button>
-          : <JuntaButtons doc={doc} it={it} onOpenGroup={onOpenGroup} />}
+        {it.kind === 'junta'
+          ? <JuntaButtons doc={doc} it={it} onOpenGroup={onOpenGroup} />
+          : <button className="primary" onClick={onOpen}>Ver e imprimir</button>}
         <button className="small" onClick={() => markPrinted(it.id, t, !it.printed)}>{it.printed ? 'Desmarcar' : '✓ Ya impreso'}</button>
         <button className="small" onClick={remove}>Quitar</button>
       </div>
@@ -153,6 +161,91 @@ function PrintSettingsModal({ doc, onClose }: { doc: Doc; onClose: () => void })
         <label className="field"><span>Aviso en el móvil la víspera a las</span><input type="time" value={p.remindAt} onChange={(e) => setP({ ...p, remindAt: e.target.value || '20:00' })} /></label>
       </div>
       <p className="hint">Para que una tutoría cuente, el evento del calendario tiene que ser de tipo «Tutoría» y llevar el alumno.</p>
+    </Modal>
+  );
+}
+
+const getPrint = (id: string) => getDoc().prints[id];
+
+/** Documento de texto (absentismo, un día, seguimiento): se revisa, se cambia y se imprime. */
+function TextPrint({ doc, it, onClose }: { doc: Doc; it: PrintItem; onClose: () => void }) {
+  const [text, setText] = useState(it.text ?? '');
+  const save = () => { if (text !== (it.text ?? '')) transact('Texto del documento', (tx) => tx.patch('prints', it.id, { text })); };
+  const regen = async () => {
+    if (!it.studentId || !it.from) return;
+    if (!(await ask('¿Volver a generarlo con los datos de ahora? Se pierde lo que hayas cambiado a mano.'))) return;
+    const t = studentDocText(getDoc(), it.kind as StudentDocKind, it.studentId, it.from, it.to ?? it.from);
+    setText(t); transact('Texto del documento', (tx) => tx.patch('prints', it.id, { text: t }));
+  };
+  const pdf = async () => { save(); (await import('../model/export')).exportTextPdf(text, it.title).catch(fail); };
+  const [tplName, setTplName] = useState<string | null>(null);
+  return (
+    <Modal wide title={`🖨 ${it.title}`} onClose={() => { save(); onClose(); }} actions={<>
+      {!it.tplId && <button onClick={regen}>Volver a generarlo</button>}
+      <button onClick={() => setTplName(it.title.split(' · ')[0])}>💾 Guardar como plantilla</button>
+      <span className="spacer" />
+      <button onClick={() => { save(); onClose(); }}>Cerrar</button>
+      <button className="primary" onClick={pdf}>PDF para imprimir</button>
+    </>}>
+      <p className="hint">Sale de lo apuntado en la app. Revísalo y completa lo que falta (donde pone «…»). Tus cambios se guardan.</p>
+      {tplName !== null && (
+        <div className="card">
+          <p className="hint">La próxima vez que te pidan esto, en «+ Preparar un documento» sale ya hecho con los datos del alumno que elijas. El nombre, el grupo y las fechas de este documento pasan a ser huecos que se rellenan solos.</p>
+          <div className="row wrap">
+            <label className="field"><span>Nombre de la plantilla</span><input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Informe para Servicios Sociales" /></label>
+            <button className="primary" disabled={!tplName.trim()} onClick={() => { saveAsTemplate(it, text, tplName); setTplName(null); notify(`Guardada la plantilla «${tplName.trim()}».`); }}>Guardar</button>
+            <button onClick={() => setTplName(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      <textarea rows={22} value={text} onChange={(e) => setText(e.target.value)} style={{ width: '100%', fontFamily: 'inherit' }} />
+      <p className="hint">Huecos que se rellenan solos en las plantillas: {'{alumno} {nombre} {grupo} {desde} {hasta} {hoy} {faltas} {faltas_justificadas} {retrasos} {porcentaje_ausencia} {dias_lectivos} {anotaciones} {positivas} {negativas} {notas} {castigos} {familia} {areas} {fuertes} {trabajar} {se_repite}'}.</p>
+    </Modal>
+  );
+}
+
+function NewDocModal({ doc, onClose, onCreated }: { doc: Doc; onClose: () => void; onCreated: (id: string) => void }) {
+  const t = today();
+  const groups = live(doc.groups).sort((a, b) => a.order - b.order);
+  const tpls = docTemplates(doc);
+  const [kind, setKind] = useState<StudentDocKind>('libre');
+  const [tplId, setTplId] = useState('');
+  const [title, setTitle] = useState('');
+  const [groupId, setGroupId] = useState(groups[0]?.id ?? '');
+  const [studentId, setStudentId] = useState('');
+  const term = (() => { const m = Number(t.slice(5, 7)), y = Number(t.slice(0, 4)); return m >= 9 ? `${y}-09-01` : m <= 3 ? `${y}-01-01` : `${y}-04-01`; })();
+  const [from, setFrom] = useState(term);
+  const [to, setTo] = useState(t);
+  const [day, setDay] = useState(t);
+  const info = tplId ? { range: true } : STUDENT_DOCS.find((d) => d.kind === kind)!;
+  const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
+  const ok = studentId && (info.range ? from && to && from <= to : !!day);
+  return (
+    <Modal title="+ Preparar un documento" onClose={onClose} actions={<>
+      <span className="spacer" />
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" disabled={!ok} onClick={() => onCreated(addStudentDoc(tplId ? 'libre' : kind, studentId, info.range ? from : day, info.range ? to : day, t, undefined, { title, tplId: tplId || undefined }))}>Preparar</button>
+    </>}>
+      <div className="seg wrap">{STUDENT_DOCS.map((d) => <button key={d.kind} className={!tplId && d.kind === kind ? 'on' : ''} onClick={() => { setKind(d.kind); setTplId(''); }}>{d.icon} {d.name}</button>)}</div>
+      {tpls.length > 0 && <div className="seg wrap">{tpls.map((x) => (
+        <span key={x.id}><button className={tplId === x.id ? 'on' : ''} onClick={() => setTplId(x.id)}>💾 {x.name}</button>
+          <button className="small" title="Quitar plantilla" onClick={async () => { if (await ask(`¿Quitar la plantilla «${x.name}»?`)) { removeTemplate(x.id); if (tplId === x.id) setTplId(''); } }}>×</button></span>))}</div>}
+      {!tplId && kind === 'libre' && <label className="field"><span>¿Qué te piden? (será el título)</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Informe para Servicios Sociales, para orientación, para inspección…" /></label>}
+      <div className="row wrap">
+        <label className="field"><span>Grupo</span><select value={groupId} onChange={(e) => { setGroupId(e.target.value); setStudentId(''); }}>
+          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        <label className="field"><span>Alumno/a</span><select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+          <option value="">Elige…</option>{students.map((s) => <option key={s.id} value={s.id}>{s.lastName}, {s.firstName}</option>)}</select></label>
+      </div>
+      {info.range
+        ? <div className="row wrap">
+            <label className="field"><span>Desde</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label className="field"><span>Hasta</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          </div>
+        : <label className="field"><span>Día</span><input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>}
+      <p className="hint">{tplId ? 'Tu plantilla, rellena con los datos de este alumno en esas fechas.' : kind === 'libre' ? 'Para cualquier cosa que te pidan: un borrador con todo lo apuntado del alumno en esas fechas (asistencia, áreas, anotaciones, notas, castigos, familia, lo que se repite). Dejas lo que te piden y borras el resto. Si lo vas a necesitar más veces, guárdalo como plantilla.' : kind === 'absentismo' ? 'Faltas y retrasos con sus fechas, días lectivos, porcentaje y contactos con la familia.'
+        : kind === 'dia' ? 'Asistencia, las clases de ese día y lo que se hizo, lo apuntado del alumno (anotaciones, notas, castigos), contacto con la familia y un hueco para describir lo que pasó.'
+        : 'Cómo va en cada área, puntos fuertes, lo que hay que trabajar, lo que se repite, asistencia y conducta.'}</p>
     </Modal>
   );
 }

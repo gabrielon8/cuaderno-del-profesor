@@ -1,9 +1,10 @@
 import { live } from './grading';
 import { compose, factsOf, patchReport, suggestProfiles } from './informe';
 import { addDays } from './planner';
-import { getDoc, transact } from './store';
+import { getDoc, transact, uid } from './store';
+import { fillDocTemplate, STUDENT_DOCS, studentData, studentDocText, toTemplate, type StudentDocKind } from './studentDocs';
 import { syncPhoneEvent } from './todos';
-import type { CalEvent, Doc, PrintItem, PrintSettings, Todo } from './types';
+import type { CalEvent, Doc, DocTpl, PrintItem, PrintSettings, Todo } from './types';
 
 /**
  * «🖨 Imprimir»: unos días antes de cada tutoría con un alumno y de cada junta de evaluación del calendario,
@@ -153,4 +154,41 @@ export function markPrinted(id: string, today: string, v = true) {
   const it = getDoc().prints[id];
   const td = it?.eventId ? getDoc().todos[printTodoId(it.eventId)] : undefined;
   if (td && !td._del && v && !td.done) transact('Tarea hecha', (tx) => { tx.patch('todos', td.id, { done: true, doneOn: today }); syncPhoneEvent(tx, { ...td, done: true }); }, { auto: true });
+}
+
+/** Prepara un documento de un alumno (absentismo, un día, seguimiento, libre o con plantilla propia) y lo deja en «🖨 Imprimir». */
+export function addStudentDoc(kind: StudentDocKind, studentId: string, from: string, to: string, today: string, fixedId?: string, opts: { title?: string; tplId?: string } = {}): string {
+  const doc = getDoc();
+  const s = doc.students[studentId];
+  const tpl = opts.tplId ? docTemplates(doc).find((t) => t.id === opts.tplId) : undefined;
+  const info = STUDENT_DOCS.find((d) => d.kind === kind)!;
+  const dmy = (d: string) => d.split('-').reverse().join('/');
+  const id = fixedId ?? uid('pr_');
+  const name = tpl?.name || (kind === 'libre' && opts.title?.trim()) || info.name;
+  const it: PrintItem = {
+    id, kind, studentId, groupId: s?.groupId, from, ...(kind === 'dia' ? {} : { to }), ...(tpl ? { tplId: tpl.id } : {}),
+    date: kind === 'dia' ? from : to, created: today,
+    title: `${name} · ${s ? `${s.firstName} ${s.lastName}` : ''} · ${kind === 'dia' ? dmy(from) : `${dmy(from)} – ${dmy(to)}`}`,
+    text: tpl ? fillDocTemplate(tpl.text, studentData(doc, studentId, from, to, today)) : studentDocText(doc, kind, studentId, from, to, opts.title),
+  } as PrintItem;
+  transact(`Preparar: ${name}`, (tx) => tx.put('prints', it));
+  return id;
+}
+
+export const docTemplates = (doc: Doc): DocTpl[] => doc.settings?.imprimir?.docTpls ?? [];
+
+/** Guarda el texto de un documento hecho como plantilla propia (el alumno, el grupo y las fechas pasan a ser huecos). */
+export function saveAsTemplate(it: PrintItem, text: string, name: string): string {
+  const doc = getDoc();
+  const data = it.studentId ? studentData(doc, it.studentId, it.from ?? it.date, it.to ?? it.from ?? it.date) : {};
+  const tpls = docTemplates(doc);
+  const same = tpls.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
+  const tpl: DocTpl = { id: same?.id ?? uid('dt_'), name: name.trim(), text: toTemplate(text, data) };
+  transact(`Plantilla «${tpl.name}»`, (tx) => tx.put('settings', { ...(getDoc().settings.imprimir ?? {}), id: 'imprimir', docTpls: [...tpls.filter((t) => t.id !== tpl.id), tpl] } as any));
+  return tpl.id;
+}
+
+export function removeTemplate(id: string) {
+  const doc = getDoc();
+  transact('Quitar plantilla', (tx) => tx.put('settings', { ...(doc.settings.imprimir ?? {}), id: 'imprimir', docTpls: docTemplates(doc).filter((t) => t.id !== id) } as any));
 }

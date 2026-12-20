@@ -764,3 +764,12 @@ export async function exportTutoriaPdf(doc: Doc, studentId: string, date: string
   const safe = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_');
   downloadBlob(pdf.output('blob'), `tutoria_${safe}_${date}.pdf`);
 }
+
+/** Documento de texto de «🖨 Imprimir» (absentismo, un día, seguimiento…): la primera línea, como título. */
+export async function exportTextPdf(text: string, fileName: string) {
+  const { pdf } = await newPdf('portrait');
+  const [first, ...rest] = noEmoji(text).split('\n');
+  pdf.setFontSize(14); pdf.text(first.trim(), 12, 18);
+  writeText(pdf, rest.join('\n').replace(/^\n+/, ''), 28, 10.5);
+  downloadBlob(pdf.output('blob'), fileName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_') + '.pdf');
+}

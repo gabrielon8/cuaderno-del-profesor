@@ -31,6 +31,10 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
   "contactos":[{"nombre":"…","parentesco":"Madre","telefono":"…","recoge":true,"tutorLegal":true}],"otrosDatos":{"Nivel de lectura":"Bueno"}}. Nunca DNI/NIE.
 - recurso: {"tipo":"recurso","titulo":"…","enlace":"https://…","carpeta":"…"}.
 - sesion del planificador: {"tipo":"sesion","grupo":"…","asignatura":"…","fecha":"…","titulo":"…","detalle":"…","deberes":"…"}.
+- documento para imprimir (queda en «🖨 Imprimir» para revisar): {"tipo":"documento","clase":"absentismo","grupo":"…","alumno":"…","desde":"…","hasta":"…"}
+  (clase: absentismo = faltas y retrasos con fechas; seguimiento = cómo va; dia = lo que pasó un día, con "fecha";
+  libre = cualquier otra cosa que le pidan, con "titulo": un borrador con todo lo apuntado en esas fechas; "plantilla":"nombre" usa una plantilla suya).
+  Con "texto" pones tú el documento entero (p. ej. un informe que te pida redactar; enséñaselo antes).
 - vacaciones: {"tipo":"vacaciones","nombre":"…","desde":"…","hasta":"…"}.
 - vigilancia: {"tipo":"vigilancia","nombre":"Absentismo","que":"faltas injustificadas","cuantas":5,"periodo":"mes","tarea":"Llamar a la familia"}.
 - rubrica: {"tipo":"rubrica","nombre":"…","criterios":[{"nombre":"…","descriptores":["nivel bajo","…","nivel alto"]}]} (enséñamela antes).`;
