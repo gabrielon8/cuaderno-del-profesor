@@ -600,6 +600,8 @@ export interface Setting extends Meta {
   prints?: PrintSettings;
   /** id «imprimir»: plantillas propias de documentos. */
   docTpls?: DocTpl[];
+  /** id «correo»: correos de EducaMadrid ya atendidos o descartados (📥 Correo). */
+  mail?: { seen: Record<string, { st: 'hecho' | 'ignorado'; at: string }>; auto?: boolean };
 }
 
 export interface PrintSettings { tutoria: boolean; junta: boolean; days: number; remindAt: string; }

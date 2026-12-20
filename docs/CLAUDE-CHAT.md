@@ -243,3 +243,17 @@ acción. La app dice qué ha hecho y qué no.
 Para los datos de familia hay un camino que no necesita que Claude vea el Drive: en Alumnos › «👪 Datos de familias»,
 el botón «Abrir Claude con la petición» abre un chat nuevo con las instrucciones; se adjunta la foto, Claude devuelve
 la tabla y se pega en la app, que enseña cómo queda antes de guardar.
+
+## Correos de EducaMadrid
+
+El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadrid»** de la Gmail del cuaderno.
+
+- **En la app («📥 Correo»)**: lee esa etiqueta y propone eventos, tutorías, juntas, documentos y tareas con fecha
+  límite; el maestro dice «Sí». Lo que no entiende tiene el botón «✦ Preguntar a Claude», que copia el correo con su
+  **Id del correo**.
+- **Desde el chat o la tarea programada de Claude**: lee los correos nuevos de esa etiqueta con el conector de Gmail
+  y deja las órdenes en la carpeta de Drive. **Cada orden que sale de un correo lleva `"correo": "<id del mensaje de
+  Gmail>"`**: los ids de lo que se crea salen de ese id, así que si la app ya lo había hecho (o Claude lo hace dos
+  veces) no se duplica, y el correo queda como atendido en «📥 Correo».
+- `tarea` admite `"fecha": "AAAA-MM-DD"` (fecha límite).
+- Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Baddy Vega", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.

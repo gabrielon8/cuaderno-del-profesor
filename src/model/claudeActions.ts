@@ -23,12 +23,15 @@ import { applyFamily, parseBirth, parseFamilyTable } from './family';
 import { live } from './grading';
 import { matchStudent } from './pasteGrades';
 import { getDoc, transact, uid } from './store';
+import { markMail } from './mail';
 import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
 
-export type Accion =
+/** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
+export type Accion = AccionBase & { correo?: string };
+type AccionBase =
   | { tipo: 'asistencia'; grupo: string; fecha: string; faltan?: string[]; justificadas?: string[]; retrasos?: string[]; restoPresentes?: boolean }
   | { tipo: 'familia'; grupo: string; tabla: string }
-  | { tipo: 'tarea'; texto: string }
+  | { tipo: 'tarea'; texto: string; fecha?: string }
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora'; texto: string; fecha?: string }
   | AccionAlumno
@@ -149,9 +152,16 @@ export interface Informe { hecho: string[]; problemas: string[] }
  */
 export function applyAcciones(acciones: Accion[], key = uid('c')): Informe {
   const out: Informe = { hecho: [], problemas: [] };
+  const perMail: Record<string, number> = {};
+  const mails = new Set<string>();
   acciones.forEach((a, i) => {
-    try { one(a, out, `${key.replace(/[^A-Za-z0-9_-]/g, '')}_${i}`); } catch (e: any) { out.problemas.push(`${a.tipo}: ${e?.message ?? e}`); }
+    // Lo que sale de un correo tiene ids fijos (del id del mensaje): si la app y Claude lo hacen los dos, no se duplica.
+    const m = a.correo ? String(a.correo).replace(/[^A-Za-z0-9]/g, '') : '';
+    let k = `${key.replace(/[^A-Za-z0-9_-]/g, '')}_${i}`;
+    if (m) { const n = `${m}_${a.tipo}`; perMail[n] = (perMail[n] ?? 0) + 1; k = `m${n}${perMail[n] > 1 ? perMail[n] : ''}`; mails.add(String(a.correo)); }
+    try { one(a, out, k); } catch (e: any) { out.problemas.push(`${a.tipo}: ${e?.message ?? e}`); }
   });
+  if (mails.size) markMail([...mails], 'hecho', today());
   return out;
 }
 
@@ -279,7 +289,10 @@ function one(a: Accion, out: Informe, key: string) {
     }
     case 'tarea': {
       if (getDoc().todos[`td_c_${key}`]) return; // ya aplicada en otro dispositivo
-      if (addTodo(a.texto, today(), { id: `td_c_${key}` })) out.hecho.push(`Tarea: «${a.texto}».`);
+      if (addTodo(a.texto, today(), { id: `td_c_${key}` })) {
+        if (a.fecha) transact('Fecha de la tarea', (tx) => tx.patch('todos', `td_c_${key}`, { due: fecha(a.fecha) }), { auto: true });
+        out.hecho.push(`Tarea: «${a.texto}»${a.fecha ? ` para el ${fecha(a.fecha).split('-').reverse().join('/')}` : ''}.`);
+      }
       return;
     }
     case 'evento': {

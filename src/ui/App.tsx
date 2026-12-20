@@ -3,6 +3,7 @@ import { AlertsCard, WatchRules } from './Alerts';
 import { alertsOverview } from '../model/alerts';
 import { useEffect, useRef, useState } from 'react';
 import { applyPrints } from '../model/prints';
+import { MailView, usePendingMail } from './Correo';
 import { PrintsView } from './Prints';
 import { syncDigest } from '../model/digest';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
@@ -63,6 +64,7 @@ type View =
   | { k: 'calendar'; eventId?: string }
   | { k: 'todos' }
   | { k: 'prints' }
+  | { k: 'mail' }
   | { k: 'notes' }
   | { k: 'resources' }
   | { k: 'curriculum' }
@@ -76,6 +78,7 @@ const loadView = (): View => {
 export function App() {
   const { doc, canUndo, canRedo, undoLabel, redoLabel } = useStore();
   const [view, setViewRaw] = useState<View>(loadView);
+  const mailCount = usePendingMail(doc);
   const [menu, setMenu] = useState(false);
   const [editNode, setEditNode] = useState<Node | null>(null);
   const [addInside, setAddInside] = useState<Node | null>(null);
@@ -197,6 +200,9 @@ export function App() {
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
     body = <PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} />;
+  } else if (v.k === 'mail') {
+    title = '📥 Correo';
+    body = <MailView doc={doc} onGo={(w) => setView({ k: w })} />;
   } else if (v.k === 'todos') {
     title = 'Tareas';
     body = <div className="panel"><TodoBoard doc={doc} /></div>;
@@ -268,6 +274,7 @@ export function App() {
           <hr />
           <button className={v.k === 'todos' ? 'on' : ''} onClick={() => setView({ k: 'todos' })}>✅ Tareas{(() => { const n = pendingTodos(doc).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
           <button className={v.k === 'prints' ? 'on' : ''} onClick={() => setView({ k: 'prints' })}>🖨 Imprimir{(() => { const n = live(doc.prints ?? {}).filter((x) => !x.printed && (!x.eventId || x.date >= today())).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
+          <button className={v.k === 'mail' ? 'on' : ''} onClick={() => setView({ k: 'mail' })}>📥 Correo{mailCount ? <span className="side-count">{mailCount}</span> : null}</button>
           <button className={v.k === 'notes' ? 'on' : ''} onClick={() => setView({ k: 'notes' })}>📒 Anotaciones</button>
           <button className={v.k === 'resources' ? 'on' : ''} onClick={() => setView({ k: 'resources' })}>📎 Recursos</button>
           <button className={v.k === 'calendar' ? 'on' : ''} onClick={() => setView({ k: 'calendar' })}>📅 Calendario</button>

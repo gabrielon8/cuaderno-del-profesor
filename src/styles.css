@@ -607,3 +607,4 @@ button.link.strong { font-weight: 600; }
 .digest-set { margin: 6px 0 10px; }
 .digest-box { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 6px; max-width: 560px; }
 .digest-box .row { display: flex; gap: 8px; margin-top: 8px; }
+p.error { color: #b71c1c; }

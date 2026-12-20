@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { loadFromDisk } from './model/store';
 import { App } from './ui/App';
 import { resumeDrive } from './sync/DrivePanel';
+import { startMail } from './ui/Correo';
 import './styles.css';
 
 loadFromDisk()
@@ -9,6 +10,7 @@ loadFromDisk()
   .finally(() => {
     createRoot(document.getElementById('root')!).render(<App />);
     resumeDrive();
+    startMail();
   });
 
 // Pedir almacenamiento persistente para que el navegador no borre los datos.

@@ -23,6 +23,8 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
 - informe de junta: {"tipo":"informe","grupo":"…","alumno":"…","trimestre":2,"plantillas":["suspende"],"junta":"texto para los maestros","familia":"texto para el boletín, en positivo","medidas":[{"texto":"…","responsable":"Tutor"}]}
   (plantillas: bien, suspende, justo, comp, nee, altas, absentismo, convivencia, nuevo). Enséñame los textos antes.
 - tarea: {"tipo":"tarea","texto":"Fotocopias mañana a las 8 !"} («!» = importante).
+  Con fecha límite: {"tipo":"tarea","texto":"Enviar informe","fecha":"2027-01-15"}.
+- Si la orden sale de un correo que te ha pegado el maestro (con su «Id del correo»), pon en cada orden "correo":"<ese id>": así no se duplica si la app ya lo había hecho.
 - evento del calendario: {"tipo":"evento","titulo":"…","fecha":"…","inicio":"16:00","fin":"16:30","clase":"tutoria|examen|reunion|salida|formacion|otro","grupo":"…","alumno":"…","nota":"…"}.
 - apunte (📒 Anotaciones del maestro): {"tipo":"apunte","carpeta":"Reuniones de ciclo","titulo":"…","texto":"…","fecha":"…","grupo":"…","alumnos":["…"]}.
 - castigo: {"tipo":"castigo","grupo":"…","alumnos":["…"],"que":"Sin recreo","motivo":"…","fecha":"…","dias":1}; cumplido: {"tipo":"castigo","grupo":"…","alumnos":["…"],"fecha":"hoy","cumplido":true}.

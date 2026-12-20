@@ -1,0 +1,206 @@
+import type { Accion } from './claudeActions';
+import { findDates, parseConvocatoria } from './convocatoria';
+import { live } from './grading';
+import { getDoc, transact } from './store';
+import type { Doc, Group, Student } from './types';
+
+/**
+ * «📥 Correo»: lee los correos de la etiqueta «EducaMadrid» de la Gmail del cuaderno (los copia ahí el móvil del
+ * maestro) y propone qué hacer con cada uno, con las mismas órdenes que usa Claude (src/model/claudeActions.ts).
+ * Todo se calcula en el propio dispositivo. Nada se hace sin que el maestro diga «Sí».
+ *
+ * Para que la app y la tarea programada de Claude no hagan dos veces lo mismo, las órdenes que salen de un correo
+ * llevan `correo: <id del mensaje de Gmail>`: los ids de lo que se crea salen de ese id, y lo segundo que llega ve que
+ * ya está hecho.
+ */
+
+export interface MailAttachment { name: string; mime: string; attId: string; size: number }
+export interface MailMsg {
+  id: string;
+  from: string;
+  subject: string;
+  /** Cuándo llegó (AAAA-MM-DD). */
+  date: string;
+  text: string;
+  attachments: MailAttachment[];
+}
+
+export interface MailPlan {
+  /** Qué ha entendido la app, en una línea. */
+  summary: string;
+  /** Lo que haría (órdenes de Claude con `correo`). Vacío = no sabe qué hacer con él. */
+  acciones: Accion[];
+  /** Avisos para el maestro: «no sé de qué alumno es», «la fecha ya ha pasado»… */
+  notes: string[];
+}
+
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const words = (t: string) => fold(t).split(/[^a-z0-9ñ]+/).filter(Boolean);
+const dmy = (d: string) => d.split('-').reverse().join('/');
+
+/** Alumnos que se nombran en el correo: su nombre y su primer apellido, o sus dos apellidos. */
+export function studentsIn(text: string, students: Student[]): Student[] {
+  const w = new Set(words(text));
+  const out = students.filter((s) => {
+    const first = words(s.firstName)[0], last = words(s.lastName).filter((x) => x.length >= 3 && !['del', 'las', 'los'].includes(x));
+    if (!first || !last.length) return false;
+    return (w.has(first) && w.has(last[0])) || (last.length >= 2 && w.has(last[0]) && w.has(last[1]));
+  });
+  return out;
+}
+
+/** «3.º A», «3ºA», «3 A», «3.ºA de Primaria»… */
+export function groupsIn(text: string, groups: Group[]): Group[] {
+  const t = ` ${fold(text).replace(/[ºª°.]/g, ' ')} `;
+  return groups.filter((g) => {
+    const k = fold(g.name).replace(/\(.*?\)/g, '').replace(/[^0-9a-z]/g, '');
+    const m = k.match(/^(\d)o?([a-z])$/);
+    if (!m) return k.length >= 3 && t.includes(` ${fold(g.name)} `);
+    return new RegExp(`[^0-9a-z]${m[1]}\\s*(?:o\\s*)?(?:de\\s+primaria\\s+|primaria\\s+|curso\\s+)?${m[2]}[^0-9a-z]`).test(t);
+  });
+}
+
+const DEADLINE = /(antes\s+del?|hasta\s+el|como\s+(muy\s+)?tarde|plazo|fecha\s+l[ií]mite|no\s+m[aá]s\s+tarde|a\s+m[aá]s\s+tardar|para\s+el\s+(d[ií]a\s+)?\d)/i;
+const ASKS = /\b(informe|cumplimentar|cumplimenten|rellenar|rellenad|rellenen|remitir|remitid|remitan|enviad|env[ií]en|enviar|entregar|entregad|entreguen|adjuntar|completar|completad|hacer\s+llegar|necesitamos|os\s+pido|les\s+pido|solicit)/i;
+const MEETING = /\b(claustro|consejo\s+escolar|ccp\b|comisi[oó]n\s+de\s+coordinaci|reuni[oó]n|convoca|sesi[oó]n\s+de\s+evaluaci|junta\s+de\s+evaluaci|formaci[oó]n|curso\b|taller|ponencia|seminario|jornada|excursi[oó]n|salida)/i;
+const JUNTA = /\b(sesi[oó]n|junta)\s+de\s+evaluaci|\bevaluaci[oó]n\s+(inicial|final|del?\s+\S+\s+trimestre)/i;
+
+/** Fecha límite del correo: la primera fecha que viene después de «antes del», «plazo»… */
+export function deadlineOf(text: string, today: string): string | undefined {
+  const t = fold(text);
+  const m = DEADLINE.exec(t);
+  if (!m) return undefined;
+  const hit = findDates(t.slice(m.index), today)[0];
+  return hit?.date;
+}
+
+/** Curso escolar en el que cae `today`: 1 de septiembre. */
+const courseStart = (today: string) => {
+  const y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7));
+  return `${mo >= 9 ? y : y - 1}-09-01`;
+};
+
+/** Qué propone la app para un correo. `doc` se pasa para poder probarlo. */
+export function planMail(msg: MailMsg, doc: Doc, today: string): MailPlan {
+  const full = `Asunto: ${msg.subject}\n${msg.text}`;
+  const students = studentsIn(full, live(doc.students));
+  const groupsLive = live(doc.groups);
+  const groups = groupsIn(full, groupsLive);
+  const groupOf = (s?: Student) => groupsLive.find((g) => g.id === s?.groupId)?.name;
+  const group = groups[0]?.name ?? (students.length ? groupOf(students[0]) : undefined);
+  const alumno = (s: Student) => `${s.firstName} ${s.lastName}`;
+  const correo = msg.id;
+  const notes: string[] = [];
+  const acciones: Accion[] = [];
+  const subj = msg.subject.replace(/^((re|rv|fw|fwd)\s*:\s*)+/i, '').trim() || 'Correo de EducaMadrid';
+  const deadline = deadlineOf(full, today);
+  const fullFold = fold(full);
+  const conv = parseConvocatoria(full, today);
+  const evDate = conv.found.date ? conv.event.date : undefined;
+  const dueTask = (texto: string) => {
+    acciones.push({ tipo: 'tarea', texto, ...(deadline ? { fecha: deadline } : {}), correo } as Accion);
+  };
+
+  // 1. Absentismo: un informe por alumno nombrado.
+  if (/absentismo/.test(fullFold)) {
+    if (students.length) {
+      for (const s of students) {
+        acciones.push({ tipo: 'documento', clase: 'absentismo', alumno: alumno(s), grupo: groupOf(s), desde: courseStart(today), hasta: today, correo } as Accion);
+      }
+      dueTask(`Enviar informe de absentismo de ${students.map((s) => s.firstName).join(', ')}`);
+      return { summary: `Piden un informe de absentismo de ${students.map(alumno).join(', ')}${deadline ? ` antes del ${dmy(deadline)}` : ''}.`, acciones, notes };
+    }
+    notes.push('No nombra a ningún alumno tuyo: prepara el informe desde «🖨 Imprimir › + Preparar un documento».');
+    dueTask(`Informe de absentismo: ${subj}`);
+    return { summary: `Habla de absentismo${deadline ? ` (plazo: ${dmy(deadline)})` : ''}.`, acciones, notes };
+  }
+
+  // 2. Tutoría con la familia de un alumno, con día.
+  if (/tutor[ií]a|entrevista\s+con\s+(la\s+)?familia|reuni[oó]n\s+con\s+(la\s+)?familia/.test(fullFold) && students.length === 1 && evDate) {
+    const s = students[0];
+    if (evDate < today) notes.push('La fecha de la tutoría ya ha pasado.');
+    else acciones.push({ tipo: 'evento', titulo: `Tutoría con la familia de ${s.firstName}`, fecha: evDate, ...(conv.event.start ? { inicio: conv.event.start, fin: conv.event.endTime } : {}), clase: 'tutoria', grupo: groupOf(s), alumno: alumno(s), ...(conv.event.place ? { lugar: conv.event.place } : {}), correo } as Accion);
+    return { summary: `Tutoría con la familia de ${alumno(s)} el ${dmy(evDate)}${conv.event.start ? ` a las ${conv.event.start}` : ''}. Se preparará su informe en 🖨 Imprimir.`, acciones, notes };
+  }
+
+  // 3. Junta / sesión de evaluación.
+  if (JUNTA.test(full) && evDate) {
+    const g = groups[0];
+    if (!g) notes.push('No dice de qué grupo: la app te lo preguntará en 🖨 Imprimir.');
+    if (evDate < today) notes.push('La fecha de la junta ya ha pasado.');
+    else acciones.push({ tipo: 'evento', titulo: `Junta de evaluación${g ? ` ${g.name}` : ''}`, fecha: evDate, ...(conv.event.start ? { inicio: conv.event.start, fin: conv.event.endTime } : {}), clase: 'reunion', ...(g ? { grupo: g.name } : {}), ...(conv.event.place ? { lugar: conv.event.place } : {}), nota: conv.event.notes, correo } as Accion);
+    return { summary: `Junta de evaluación${g ? ` de ${g.name}` : ''} el ${dmy(evDate)}${conv.event.start ? ` a las ${conv.event.start}` : ''}. Los informes se rellenarán solos y saldrán en 🖨 Imprimir.`, acciones, notes };
+  }
+
+  // 4. Piden un documento sobre un alumno.
+  if (ASKS.test(full) && students.length && !MEETING.test(msg.subject)) {
+    for (const s of students) {
+      acciones.push({ tipo: 'documento', clase: 'libre', titulo: subj, alumno: alumno(s), grupo: groupOf(s), desde: courseStart(today), hasta: today, correo } as Accion);
+    }
+    dueTask(`Entregar: ${subj} (${students.map((s) => s.firstName).join(', ')})`);
+    if (msg.attachments.length) notes.push('Trae adjuntos: si es una plantilla, ábrela y copia sus apartados en el documento.');
+    return { summary: `Piden un documento sobre ${students.map(alumno).join(', ')}${deadline ? ` antes del ${dmy(deadline)}` : ''}.`, acciones, notes };
+  }
+
+  // 5. Reunión, claustro, formación, salida… con día.
+  if (MEETING.test(full) && evDate) {
+    if (evDate < today) {
+      notes.push('La fecha ya ha pasado.');
+      return { summary: `${conv.event.title} el ${dmy(evDate)}.`, acciones, notes };
+    }
+    acciones.push({ tipo: 'evento', titulo: conv.event.title, fecha: evDate, ...(conv.event.start ? { inicio: conv.event.start, fin: conv.event.endTime } : {}), clase: conv.event.kind, ...(group && groups.length ? { grupo: group } : {}), ...(conv.event.place ? { lugar: conv.event.place } : {}), nota: conv.event.notes, correo } as Accion);
+    if (ASKS.test(full) && deadline && deadline !== evDate) dueTask(`Preparar para «${conv.event.title}»`);
+    return { summary: `${conv.event.title} el ${dmy(evDate)}${conv.event.start ? ` a las ${conv.event.start}` : ''}${conv.event.place ? ` (${conv.event.place})` : ''}.`, acciones, notes };
+  }
+
+  // 6. Piden algo con fecha límite, sin alumno: una tarea.
+  if (ASKS.test(full) && deadline) {
+    dueTask(subj);
+    return { summary: `Piden algo para el ${dmy(deadline)}: «${subj}».`, acciones, notes };
+  }
+
+  return { summary: 'No sé qué hacer con este correo.', acciones: [], notes };
+}
+
+// ---------- Qué correos se han atendido (se guarda con el cuaderno, para todos los dispositivos) ----------
+
+export type MailState = 'hecho' | 'ignorado';
+export interface MailSettings { seen: Record<string, { st: MailState; at: string }>; auto?: boolean }
+const SID = 'correo';
+
+export function mailSettings(doc: Doc = getDoc()): MailSettings {
+  const s = doc.settings?.[SID]?.mail;
+  return { seen: s?.seen ?? {}, auto: s?.auto ?? false };
+}
+
+/** Apunta que ese correo ya está atendido (o descartado). Se olvidan los de hace más de 90 días. */
+export function markMail(ids: string[], st: MailState, today: string) {
+  if (!ids.length) return;
+  const cur = mailSettings();
+  const limit = new Date(Date.parse(today + 'T12:00:00Z') - 90 * 864e5).toISOString().slice(0, 10);
+  const seen = Object.fromEntries(Object.entries(cur.seen).filter(([, v]) => v.at >= limit));
+  for (const id of ids) seen[id] = { st, at: today };
+  const exists = !!getDoc().settings?.[SID];
+  transact(st === 'hecho' ? 'Correo atendido' : 'Correo descartado', (tx) => {
+    if (exists) tx.patch('settings', SID, { mail: { ...cur, seen } });
+    else tx.put('settings', { id: SID, mail: { ...cur, seen } } as any);
+  }, { auto: true });
+}
+
+export function unmarkMail(id: string) {
+  const cur = mailSettings();
+  const seen = { ...cur.seen }; delete seen[id];
+  transact('Correo pendiente otra vez', (tx) => tx.patch('settings', SID, { mail: { ...cur, seen } }));
+}
+
+export function setMailAuto(auto: boolean) {
+  const cur = mailSettings();
+  const exists = !!getDoc().settings?.[SID];
+  transact('Correo: hacer solo lo seguro', (tx) => {
+    if (exists) tx.patch('settings', SID, { mail: { ...cur, auto } });
+    else tx.put('settings', { id: SID, mail: { ...cur, auto } } as any);
+  });
+}
+
+/** Acciones «seguras» que se pueden hacer sin preguntar: apuntar reuniones en el calendario. */
+export const safeAuto = (p: MailPlan) => p.acciones.length > 0 && p.notes.length === 0 && p.acciones.every((a) => a.tipo === 'evento' && (a as any).clase !== 'tutoria');

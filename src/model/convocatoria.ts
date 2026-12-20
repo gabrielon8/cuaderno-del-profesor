@@ -34,8 +34,8 @@ function withYear(m: number, d: number, today: string) {
   return a >= weekAgo ? a : iso(y + 1, m, d);
 }
 
-interface Hit { pos: number; date: string }
-function findDates(text: string, today: string): Hit[] {
+export interface Hit { pos: number; date: string }
+export function findDates(text: string, today: string): Hit[] {
   const t = fold(text);
   const out: Hit[] = [];
   const mon = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
