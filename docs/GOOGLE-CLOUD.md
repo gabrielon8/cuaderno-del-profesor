@@ -13,7 +13,6 @@ No es secreto: no da acceso a nada por sí solo.
 2. Busca **Google Drive API** › **Habilitar**.
 3. Vuelve a la Biblioteca, busca **Google Calendar API** › **Habilitar**.
 4. Y otra vez: busca **Google Tasks API** › **Habilitar** (para el widget de tareas del móvil).
-5. Y otra vez: busca **Gmail API** › **Habilitar** (para «📥 Correo»: leer la etiqueta «EducaMadrid»).
 
 ## 3. Pantalla de consentimiento
 1. Menú › **APIs y servicios › Pantalla de consentimiento de OAuth** (o «Google Auth Platform»).
@@ -24,7 +23,6 @@ No es secreto: no da acceso a nada por sí solo.
    - `.../auth/calendar.events` (ver y cambiar los eventos de tus calendarios)
    - `.../auth/calendar.calendarlist.readonly` (ver la lista de tus calendarios, para elegir cuál sincronizar)
    - `.../auth/tasks` (crear y leer la lista de tareas «Cuaderno» de Google Tasks)
-   - `.../auth/gmail.readonly` (leer el correo, solo para «📥 Correo»; se pide aparte al pulsar «Conectar Gmail»)
 4. **Público / Usuarios de prueba** › añade tu propio correo. Deja la app en modo **Prueba**.
 
 > Como la app no está «verificada» por Google, la primera vez verás «Google no ha verificado esta app».
@@ -60,7 +58,5 @@ el APK. Lo preparamos cuando hagamos el APK.
 - Puede **leer** el resto, pero solo busca la carpeta «Cuaderno del profesor – Claude».
 - No borra nada que no haya creado ella (solo las copias diarias de más de 30 días).
 
-## Qué ve la app en tu Gmail («📥 Correo»)
-- Solo si pulsas **Conectar Gmail** en «📥 Correo». Permiso de **solo lectura**: no envía, no borra, no marca nada.
-- Lee los correos de los últimos 30 días de la etiqueta **«EducaMadrid»** (los copia ahí el móvil con Termux), en el propio
-  dispositivo; no se mandan a ningún otro sitio. Lo que la app propone no se hace sin el «Sí» del maestro.
+> La app **no lee el correo**: los correos de EducaMadrid los lee Claude (ver docs/CLAUDE-CHAT.md). La Gmail API activada y el permiso
+> `gmail.readonly` de la pantalla de consentimiento ya no hacen falta (se pueden quitar o dejar; no se usan).

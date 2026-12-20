@@ -248,14 +248,14 @@ la tabla y se pega en la app, que enseña cómo queda antes de guardar.
 
 El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadrid»** de la Gmail del cuaderno.
 
-- **En la app («📥 Correo»)**: lee esa etiqueta y propone eventos, tutorías, juntas, documentos y tareas con fecha
-  límite; el maestro dice «Sí». Lo que no entiende tiene el botón «✦ Preguntar a Claude», que copia el correo con su
-  **Id del correo**.
-- **Desde el chat o la tarea programada de Claude**: lee los correos nuevos de esa etiqueta con el conector de Gmail
-  y deja las órdenes en la carpeta de Drive. **Cada orden que sale de un correo lleva `"correo": "<id del mensaje de
+- **Los lee Claude, no la app** (decisión del maestro, 20-12-2026: las reglas fijas de la app decidían mal). Desde el
+  chat o desde las tareas programadas (lunes a viernes, 7:28 y 17:58), Claude lee los correos nuevos de esa etiqueta con
+  el conector de Gmail, decide qué hace falta y deja las órdenes en la carpeta de Drive. Por cada correo de familia:
+  `tutoria` con `"via": "Correo"` (historial con la familia) y, si piden algo, una `tarea`.
+- Con Claude gratis (sin conector de Gmail): el maestro pega el correo en el chat y Claude le da el bloque para
+  «✦ Pegar lo que te dé Claude». **Cada orden que sale de un correo lleva `"correo": "<id del mensaje de
   Gmail>"`**: los ids de lo que se crea salen de ese id, así que si la app ya lo había hecho (o Claude lo hace dos
   veces) no se duplica, y el correo queda como atendido en «📥 Correo».
 - `tarea` admite `"fecha": "AAAA-MM-DD"` (fecha límite).
-- Si el maestro **descartó** el correo en «📥 Correo» («✕ No hace falta»), las órdenes con ese `correo` no se aplican.
 - En `documento`, el `texto` puede llevar huecos (`{alumno}`, `{grupo}`, `{faltas}`, `{anotaciones}`, `{familia}`…, los mismos de las plantillas propias): la app los rellena con los datos del alumno.
 - Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Baddy Vega", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.
