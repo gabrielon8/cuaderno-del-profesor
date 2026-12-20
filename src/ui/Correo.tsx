@@ -98,6 +98,7 @@ export function MailView({ doc, onGo }: { doc: Doc; onGo: (where: 'prints' | 'ca
           {m.msgs.length > 0 && (
             <p className="hint">
               {pending.length ? `${pending.length} sin atender` : 'Todo atendido ✓'} · {done.length} ya atendidos
+              {pending.length > 3 && <>{' · '}<button className="link" onClick={() => markMail(pending.filter((x) => !plans.get(x.id)!.acciones.length).map((x) => x.id), 'hecho', t)}>Marcar como vistos los que no piden nada</button></>}
               {' · '}<button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Ver solo los pendientes' : 'Ver también los atendidos'}</button>
             </p>
           )}
