@@ -14,5 +14,7 @@ export default defineConfig({
     }),
   ],
   base: './',
+  // Fecha de la versión, para saber en cada dispositivo cuál se está usando (💾 Copias y datos).
+  define: { __BUILD__: JSON.stringify(new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' })) },
   test: { environment: 'node' },
 } as any);
