@@ -512,12 +512,13 @@ export interface Collections {
   sanctions: Record<string, Sanction>;
   watchRules: Record<string, WatchRule>;
   settings: Record<string, Setting>;
+  prints: Record<string, PrintItem>;
 }
 
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings', 'prints',
 ];
 
 export interface Doc extends Collections {
@@ -528,7 +529,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {}, prints: {},
   };
 }
 
@@ -595,4 +596,31 @@ export interface Setting extends Meta {
   times?: string[];
   /** id «informes»: plantillas de informe por alumno del maestro (cambian o amplían las de serie). */
   reportTpls?: ReportTpl[];
+  /** id «imprimir»: qué se prepara solo para imprimir y con cuánta antelación. */
+  prints?: PrintSettings;
+}
+
+export interface PrintSettings { tutoria: boolean; junta: boolean; days: number; remindAt: string; }
+
+/**
+ * Documento preparado en «🖨 Imprimir» (tutoría con un alumno, junta de un grupo…). Sale solo unos días antes del
+ * evento del calendario; el contenido se genera al abrirlo con los datos de ese momento, salvo el texto que el
+ * maestro haya cambiado (`text`).
+ */
+export interface PrintItem extends Meta {
+  id: string;
+  kind: 'tutoria' | 'junta';
+  eventId?: string;
+  studentId?: string;
+  groupId?: string;
+  /** Junta: periodo de los informes (T1, T2, T3, F). */
+  period?: string;
+  date: string;
+  time?: string;
+  title: string;
+  /** Tutoría: guion cambiado a mano (si no, se genera al abrirlo). */
+  text?: string;
+  /** Cuándo se marcó como impreso (AAAA-MM-DD). */
+  printed?: string;
+  created: string;
 }

@@ -312,3 +312,9 @@ La app rechaza archivos con un `schema` que no conoce, sin tocar los datos que y
 `{ id, name, groupId?, studentId?, what: 'faltas'|'injustificadas'|'justificadas'|'retrasos'|'negativos', count, period: 'mes'|'seguidas'|'dias', days?, task?, important?, phone?, off? }`.
 Al saltar, la app crea la tarea `todos["td_w_<regla>_<alumno>_<clave>"]` (clave = mes, inicio de la racha o fecha en que se cruzó el umbral) solo si no existe ni existió.
 Avisos automáticos de «A vigilar» (no se guardan): umbrales por grupo en `groups[id].alertRules`; vistos en `students[id].alertsSeen`.
+
+## prints (🖨 Imprimir)
+
+`prints[id]` con id `pr_<eventId>`: `{ kind: 'tutoria' | 'junta', eventId, studentId?, groupId?, period? (T1/T2/T3/F), date, time?, title,
+text? (guion de la tutoría cambiado a mano), printed? (AAAA-MM-DD), created }`. Lo crea la app sola; uno quitado (`_del`) no vuelve.
+La tarea que lo acompaña es `todos['td_pr_<eventId>']`. Ajustes en `settings.imprimir.prints` = `{ tutoria, junta, days, remindAt }`.

@@ -121,6 +121,12 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 8. **Más adelante:** pantalla «Hoy» completa (Ayer · Hoy · Mañana, con color por grupo y botones a programación y cuaderno); asistencia, plano de clase, alumno aleatorio, LOMLOE y familias.
 
 ## Hecho fuera de la lista
+- **🖨 Imprimir** (20-12-2026): apartado en el menú. Unos días antes (2 por defecto) de cada **tutoría con un alumno** y de cada
+  **junta de evaluación** del calendario (título con «junta» o «evaluación»), la app deja preparado lo que hay que llevar en papel:
+  tutoría → guion (editable, sale de «Preparar tutoría») y hoja de acta para firmar con la familia; junta → rellena con las
+  plantillas los informes vacíos y da los PDF de la junta, las familias y el acta. Crea la tarea «🖨 Revisar e imprimir» con
+  aviso en el móvil la víspera (20:00 por defecto, vía Google Calendar). Se prepara al abrir la app (`src/model/prints.ts`).
+  Siguiente paso: que el correo de EducaMadrid (etiqueta de Gmail) cree esos eventos y otros documentos (absentismo…).
 - **Lista de tareas siempre a la vista** (17-12-2026): contador en la barra de arriba (rojo si hay atrasadas), tablero de colores en Inicio, alta escribiendo como se habla y aviso opcional en el móvil vía Google Calendar. En el planificador, botón «✅ Tareas» junto a Horario.
 - **Google Tasks conectado** (17-12-2026): las tareas van a la lista «Cuaderno» (widget de Tasks en el móvil), en los dos sentidos. Google Keep no se puede con una Gmail normal (su API es solo para Workspace).
 

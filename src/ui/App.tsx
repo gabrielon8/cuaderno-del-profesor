@@ -2,6 +2,8 @@ import { applyWatchRules } from '../model/watch';
 import { AlertsCard, WatchRules } from './Alerts';
 import { alertsOverview } from '../model/alerts';
 import { useEffect, useRef, useState } from 'react';
+import { applyPrints } from '../model/prints';
+import { PrintsView } from './Prints';
 import { syncDigest } from '../model/digest';
 import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
 import { applyTemplate, builtinTopic, copyNotebookStructure, templatesFor } from '../model/templates';
@@ -60,6 +62,7 @@ type View =
   | { k: 'planner' }
   | { k: 'calendar'; eventId?: string }
   | { k: 'todos' }
+  | { k: 'prints' }
   | { k: 'notes' }
   | { k: 'resources' }
   | { k: 'curriculum' }
@@ -81,6 +84,8 @@ export function App() {
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   // Reglas de vigilancia: si alguna salta, crea su tarea (una vez).
   useEffect(() => { const t = setTimeout(() => applyWatchRules(today()), 300); return () => clearTimeout(t); }, [doc]);
+  // 🖨 Imprimir: prepara lo de las tutorías y juntas que se acercan (y su aviso la víspera).
+  useEffect(() => { const t = setTimeout(() => applyPrints(today()), 500); return () => clearTimeout(t); }, [doc]);
   // Avisos de tareas a horas fijas (eventos de Google Calendar con aviso).
   useEffect(() => {
     const run = () => { const n = new Date(); syncDigest(today(), `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`); };
@@ -189,6 +194,9 @@ export function App() {
   } else if (v.k === 'notes') {
     title = 'Anotaciones';
     body = <NotesView />;
+  } else if (v.k === 'prints') {
+    title = '🖨 Imprimir';
+    body = <PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} />;
   } else if (v.k === 'todos') {
     title = 'Tareas';
     body = <div className="panel"><TodoBoard doc={doc} /></div>;
@@ -259,6 +267,7 @@ export function App() {
           ))}
           <hr />
           <button className={v.k === 'todos' ? 'on' : ''} onClick={() => setView({ k: 'todos' })}>✅ Tareas{(() => { const n = pendingTodos(doc).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
+          <button className={v.k === 'prints' ? 'on' : ''} onClick={() => setView({ k: 'prints' })}>🖨 Imprimir{(() => { const n = live(doc.prints ?? {}).filter((x) => !x.printed && x.date >= today()).length; return n ? <span className="side-count">{n}</span> : null; })()}</button>
           <button className={v.k === 'notes' ? 'on' : ''} onClick={() => setView({ k: 'notes' })}>📒 Anotaciones</button>
           <button className={v.k === 'resources' ? 'on' : ''} onClick={() => setView({ k: 'resources' })}>📎 Recursos</button>
           <button className={v.k === 'calendar' ? 'on' : ''} onClick={() => setView({ k: 'calendar' })}>📅 Calendario</button>

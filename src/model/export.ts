@@ -725,3 +725,42 @@ export async function exportStudentsPdf(doc: Doc, groupIds: string[], parts: Par
   });
   downloadBlob(pdf.output('blob'), `${safeName(groupsLabel(doc, groupIds))}_alumnos.pdf`);
 }
+
+// ---------- 🖨 Imprimir: tutoría ----------
+
+const dmyLong = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Guion de la tutoría (para el maestro) y, detrás, la hoja de acta para rellenar y firmar con la familia. */
+export async function exportTutoriaPdf(doc: Doc, studentId: string, date: string, time: string | undefined, guion: string, parts: { guion: boolean; acta: boolean }) {
+  const { pdf } = await newPdf('portrait');
+  const s = doc.students[studentId];
+  const g = s ? doc.groups[s.groupId]?.name ?? '' : '';
+  const name = s ? `${s.firstName} ${s.lastName}` : '';
+  const W = pdf.internal.pageSize.getWidth();
+  const when = `${dmyLong(date)}${time ? `, ${time}` : ''}`;
+  if (parts.guion) {
+    pdf.setFontSize(9); pdf.setTextColor(110); pdf.text(`${g} · ${when} · Guion para el tutor (no se entrega)`, 12, 12); pdf.setTextColor(0);
+    writeText(pdf, noEmoji(guion), 20, 10.5);
+  }
+  if (parts.acta) {
+    if (parts.guion) pdf.addPage();
+    let y = 18;
+    pdf.setFontSize(15); pdf.text('Acta de tutoría con la familia', 12, y); y += 10;
+    pdf.setFontSize(11);
+    pdf.text(`Alumno/a: ${name}`, 12, y); pdf.text(`Grupo: ${g}`, W - 60, y); y += 7;
+    pdf.text(`Fecha: ${dmyLong(date)}${time ? `   Hora: ${time}` : ''}`, 12, y); y += 7;
+    pdf.text('Asisten: ', 12, y); pdf.setDrawColor(160); pdf.line(30, y + 1, W - 12, y + 1); y += 10;
+    const block = (title: string, lines: number) => {
+      pdf.setFontSize(11.5); pdf.text(title, 12, y); y += 4;
+      for (let i = 0; i < lines; i++) { y += 8; pdf.line(12, y, W - 12, y); }
+      y += 9;
+    };
+    block('Temas tratados', 8);
+    block('Acuerdos', 6);
+    pdf.setFontSize(11);
+    pdf.text('Firma del tutor/a', 30, y + 22); pdf.text('Firma de la familia', W - 75, y + 22);
+    pdf.line(15, y + 17, 80, y + 17); pdf.line(W - 85, y + 17, W - 15, y + 17);
+  }
+  const safe = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_');
+  downloadBlob(pdf.output('blob'), `tutoria_${safe}_${date}.pdf`);
+}
