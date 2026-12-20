@@ -38,7 +38,7 @@ export type Accion =
   | AccionNotas
   | AccionEstructura
   | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
-  | { tipo: 'juego'; alumnos?: { codigo: string; apodo?: string; stats: Record<string, Record<string, [number, number]>> }[]; grupo?: string; codigos?: { alumno: string; codigo: string }[] }
+  | { tipo: 'juego'; alumnos?: { codigo: string; apodo?: string; stats: Record<string, Record<string, [number, number]>> }[]; grupo?: string; codigos?: { alumno: string; codigo: string }[]; renombrar?: boolean }
   | { tipo: 'informe'; grupo: string; alumno: string; trimestre?: string | number; plantillas?: string[]; junta?: string; familia?: string; medidas?: { texto: string; responsable?: string }[]; rellenar?: boolean }
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
@@ -482,8 +482,9 @@ function one(a: Accion, out: Informe, key: string) {
       if (a.codigos?.length) {
         const g = a.grupo ? findGroup(doc, a.grupo) : undefined;
         if (a.grupo && !g) { out.problemas.push(`No encuentro el grupo «${a.grupo}».`); return; }
-        const c = assignGameCodes(getDoc(), a.codigos.map((x) => ({ name: x.alumno, code: String(x.codigo).trim().toUpperCase() })), g?.id);
-        out.hecho.push(`Códigos del juego: ${c.set.length} puestos${c.same.length ? `, ${c.same.length} ya estaban` : ''}.`);
+        const c = assignGameCodes(getDoc(), a.codigos.map((x) => ({ name: x.alumno, code: String(x.codigo).trim().toUpperCase() })), g?.id, !!a.renombrar);
+        out.hecho.push(`Códigos del juego: ${c.set.length} puestos${a.renombrar ? `, ${c.renamed.length} nombres cambiados` : ''}${c.same.length ? `, ${c.same.length} ya estaban` : ''}.`);
+        if (c.renamed.length) out.hecho.push(`Nombres cambiados: ${c.renamed.join('; ')}.`);
         if (c.missing.length) out.problemas.push(`Códigos del juego: no encuentro a ${c.missing.join(', ')}.`);
         if (!a.alumnos?.length) return;
       }

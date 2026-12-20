@@ -286,6 +286,7 @@ export function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: strin
   const [msg, setMsg] = useState('');
   const [codes, setCodes] = useState('');
   const [codesMsg, setCodesMsg] = useState('');
+  const [rename, setRename] = useState(false);
   const parsed = parseCodeList(codes);
   const students = studentsOfGroup(doc, groupId);
   const noUser = students.filter((s) => !s.gameUser?.trim());
@@ -309,10 +310,11 @@ export function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: strin
         <h3>1. Códigos de los alumnos</h3>
         <p className="hint">Pega la lista de la hoja de códigos del juego (del PDF o del CSV): en cada línea, el alumno y su código. La app pone cada código en el «Usuario juego» de su ficha.</p>
         <textarea rows={4} value={codes} onChange={(e) => { setCodes(e.target.value); setCodesMsg(''); }} placeholder={'Alcina Ramirez, Diego  HADA-4529\nBelhimer El Idrissi, Mohamed Taha  MIEL-5662'} />
+        <label className="check"><input type="checkbox" checked={rename} onChange={(e) => setRename(e.target.checked)} /> Cambiar también los <b>nombres y apellidos</b> para que queden como en la lista (escribe «Apellidos, Nombre»)</label>
         <div className="row">
           <button disabled={!parsed.length} onClick={() => {
-            const r = assignGameCodes(doc, parsed, groupId);
-            setCodesMsg(`✓ ${r.set.length} códigos puestos${r.same.length ? `, ${r.same.length} ya estaban` : ''}.${r.missing.length ? ` No encuentro a: ${r.missing.join(', ')}.` : ''}`);
+            const r = assignGameCodes(doc, parsed, groupId, rename);
+            setCodesMsg(`✓ ${r.set.length} códigos puestos${rename ? `, ${r.renamed.length} nombres cambiados` : ''}${r.same.length ? `, ${r.same.length} ya estaban bien` : ''}.${r.renamed.length ? ` Cambiados: ${r.renamed.join('; ')}.` : ''}${r.missing.length ? ` No encuentro a: ${r.missing.join(', ')}.` : ''}`);
             if (!r.missing.length) setCodes('');
           }}>Poner {parsed.length || ''} códigos</button>
         </div>

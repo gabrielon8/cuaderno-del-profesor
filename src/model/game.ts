@@ -103,28 +103,59 @@ export function parseCodeList(text: string): { name: string; code: string }[] {
 }
 
 const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const wordsOf = (t: string) => fold(t).split(/[\s,.-]+/).filter((w) => w.length >= 2);
+/** Cuántas palabras del nombre de la lista coinciden con las del alumno (una empieza por la otra). */
+function overlap(name: string, s: Student) {
+  const p = wordsOf(`${s.firstName} ${s.lastName}`);
+  return wordsOf(name).filter((w) => w.length >= 3 && p.some((x) => x.length >= 3 && (x.startsWith(w) || w.startsWith(x)))).length;
+}
 function findByName(list: Student[], name: string): Student | undefined {
   const hit = matchStudent(name, list);
   if (hit) return hit;
-  const words = fold(name).split(/[\s,]+/).filter((w) => w.length >= 3);
-  if (!words.length) return undefined;
-  const c = list.filter((s) => { const p = fold(`${s.firstName} ${s.lastName}`).split(/\s+/); return words.every((w) => p.some((x) => x.startsWith(w))); });
-  return c.length === 1 ? c[0] : undefined;
+  const scored = list.map((s) => ({ s, n: overlap(name, s) })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n);
+  if (!scored.length || (scored[1] && scored[1].n === scored[0].n)) return undefined;
+  return scored[0].s;
 }
 
-/** Pone el «Usuario juego» a los alumnos de la lista (buscando primero en `groupId`, si se da). */
-export function assignGameCodes(doc: Doc, list: { name: string; code: string }[], groupId?: string) {
+/** «Apellidos, Nombre» → partes; sin coma, la primera palabra es el nombre. */
+export function splitListName(name: string): { firstName: string; lastName: string } {
+  const t = name.replace(/\s+/g, ' ').trim();
+  const i = t.indexOf(',');
+  if (i >= 0) return { lastName: t.slice(0, i).trim(), firstName: t.slice(i + 1).trim() };
+  const [f, ...r] = t.split(' ');
+  return { firstName: f, lastName: r.join(' ') };
+}
+
+/**
+ * Pone el «Usuario juego» a los alumnos de la lista (buscando primero en `groupId`, si se da).
+ * Con `rename`, además les deja el nombre y los apellidos exactamente como en la lista.
+ * Primero busca por el código (si ya lo tenían puesto) y luego por el nombre.
+ */
+export function assignGameCodes(doc: Doc, list: { name: string; code: string }[], groupId?: string, rename = false) {
   const all = live(doc.students);
   const inGroup = groupId ? all.filter((s) => s.groupId === groupId) : all;
-  const set: string[] = [], same: string[] = [], missing: string[] = [];
-  transact('Códigos del juego', (tx) => {
+  const set: string[] = [], same: string[] = [], missing: string[] = [], renamed: string[] = [];
+  const used = new Set<string>();
+  transact(rename ? 'Nombres y códigos del juego' : 'Códigos del juego', (tx) => {
     for (const { name, code } of list) {
-      const s = findByName(inGroup, name) ?? (groupId ? findByName(all, name) : undefined);
+      const free = (l: Student[]) => l.filter((x) => !used.has(x.id));
+      const s = free(inGroup).find((x) => normCode(x.gameUser) === code)
+        ?? findByName(free(inGroup), name) ?? (groupId ? findByName(free(all), name) : undefined);
       if (!s) { missing.push(`${name} (${code})`); continue; }
-      if (normCode(s.gameUser) === code) { same.push(s.firstName); continue; }
-      tx.patch('students', s.id, { gameUser: code });
-      set.push(`${s.firstName} ${s.lastName}`);
+      used.add(s.id);
+      const patch: Partial<Student> = {};
+      if (normCode(s.gameUser) !== code) patch.gameUser = code;
+      if (rename) {
+        const n = splitListName(name);
+        if (n.firstName && (n.firstName !== s.firstName || n.lastName !== s.lastName)) {
+          patch.firstName = n.firstName; patch.lastName = n.lastName;
+          renamed.push(`${s.lastName}, ${s.firstName} → ${n.lastName}, ${n.firstName}`);
+        }
+      }
+      if (!Object.keys(patch).length) { same.push(s.firstName); continue; }
+      tx.patch('students', s.id, patch);
+      if (patch.gameUser) set.push(`${patch.firstName ?? s.firstName} ${patch.lastName ?? s.lastName}`);
     }
   });
-  return { set, same, missing };
+  return { set, same, missing, renamed };
 }

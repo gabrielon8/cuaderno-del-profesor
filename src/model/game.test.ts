@@ -76,4 +76,21 @@ describe('códigos del juego en las fichas', () => {
     const r2 = applyAcciones([{ tipo: 'juego', grupo: '3.º A', codigos: [{ alumno: 'Anuar Haroun', codigo: 'pino-4902' }] }], 'c1');
     expect(r2.hecho[0]).toMatch(/0 puestos, 1 ya estaban/);
   });
+  it('cambia los nombres para que queden como en la lista (por código o por nombre parecido)', async () => {
+    const { parseCodeList, assignGameCodes } = await import('./game');
+    const g = createGroup('3.º B');
+    addStudents(g, [
+      { firstName: 'Angel', lastName: 'Silvas' },
+      { firstName: 'Keyla', lastName: 'Evangelista' },
+      { firstName: 'Mireya', lastName: 'Casero Luque' },
+    ]);
+    const angel = live(getDoc().students).find((s) => s.firstName === 'Angel')!;
+    transact('t', (tx) => tx.patch('students', angel.id, { gameUser: 'UVA-8071', lastName: 'Otro' }));
+    const l = parseCodeList('Silvas Miranda, Angel Noé\tUVA-8071\nEvangelista Loylo, Keyla Sara\tDUENDE-7038\nCasero Luque, Mireya\tBRUJULA-8679\nRegui , Zahrae\tHADA-2796');
+    const r = assignGameCodes(getDoc(), l, g, true);
+    expect(r.renamed).toHaveLength(2);
+    expect(r.missing).toEqual(['Regui, Zahrae (HADA-2796)']);
+    const st = live(getDoc().students).filter((s) => s.groupId === g);
+    expect(st.map((s) => `${s.lastName}, ${s.firstName}`).sort()).toEqual(['Casero Luque, Mireya', 'Evangelista Loylo, Keyla Sara', 'Silvas Miranda, Angel Noé']);
+  });
 });
