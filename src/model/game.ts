@@ -55,10 +55,14 @@ export function applyGameRows(doc: Doc, rows: GameRow[], at = new Date().toISOSt
 // ---------- Conexión directa (en este dispositivo) ----------
 
 const LS = 'cuaderno.juego';
-export const DEFAULT_GAME_URL = 'https://calm-wind-ff4a.galvarezmarquez.workers.dev';
+export const DEFAULT_GAME_URL = 'https://calm-wind-ff4a.profe20.workers.dev';
 export interface GameConn { url: string; key: string; last?: number }
 export function gameConn(): GameConn | null {
-  try { const c = JSON.parse(localStorage.getItem(LS) ?? 'null'); return c?.url && c?.key ? c : null; } catch { return null; }
+  try {
+    const c = JSON.parse(localStorage.getItem(LS) ?? 'null');
+    if (c?.url) c.url = String(c.url).replace('.galvarezmarquez.workers.dev', '.profe20.workers.dev'); // dirección antigua, que no existe
+    return c?.url && c?.key ? c : null;
+  } catch { return null; }
 }
 export function setGameConn(c: GameConn | null) {
   try { if (c) localStorage.setItem(LS, JSON.stringify(c)); else localStorage.removeItem(LS); } catch { /* sin almacenamiento */ }
