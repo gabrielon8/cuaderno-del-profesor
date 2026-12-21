@@ -8,6 +8,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",

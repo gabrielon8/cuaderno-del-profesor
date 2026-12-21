@@ -366,7 +366,7 @@ export function actaOf(doc: Doc, groupId: string, period: string) {
   const n = doc.juntas[actaId(groupId, period)];
   return n && !n._del ? n : undefined;
 }
-export function setActa(groupId: string, period: string, partial: { date?: string; who?: string; agreements?: string; text?: string }) {
+export function setActa(groupId: string, period: string, partial: { date?: string; who?: string; agreements?: string; text?: string; group?: string; caract?: Record<string, number>; areas?: Record<string, (number | null)[]> }) {
   const id = actaId(groupId, period);
   transact('Acta de la junta', (tx) => {
     const cur = tx.get('juntas', id);

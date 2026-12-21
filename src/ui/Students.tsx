@@ -71,7 +71,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
       </label>
 
       <table className="list">
-        <thead><tr><th>#</th><th>Foto</th><th>Apellidos</th><th>Nombre</th><th>DEA</th><th>Compensatoria</th><th>Usuario juego</th><th>Familia</th><th>👍 / 👎</th><th /></tr></thead>
+        <thead><tr><th>#</th><th>Foto</th><th>Apellidos</th><th>Nombre</th><th>DEA</th><th>Apoyos</th><th>Usuario juego</th><th>Familia</th><th>👍 / 👎</th><th /></tr></thead>
         <tbody>
           {students.map((s, i) => (
             <tr key={s.id}>
@@ -80,7 +80,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
               <td><a className="link" onClick={() => openStudent(s.id)}>{s.lastName}</a></td>
               <td><a className="link" onClick={() => openStudent(s.id)}>{s.firstName}</a></td>
               <td>{s.dea ? 'Sí' : ''}</td>
-              <td>{notebooks.filter((n) => s.compensatoria?.includes(n.id)).map((n) => n.subject).join(', ')}</td>
+              <td>{[s.apoyos?.acnee && 'ACNEE', (s.apoyos?.comp || s.compensatoria?.length) && 'Compensatoria', s.apoyos?.refLengua && 'Ref. Lengua', s.apoyos?.refMate && 'Ref. Mates', s.apoyos?.absentismo && 'Absentismo'].filter(Boolean).join(', ')}</td>
               <td>{s.gameUser ?? ''}</td>
               <td>{s.contacts?.length ? `📞 ${s.contacts.length}` : ''}{s.health ? <span className="tag health" title={s.health}> ⚠</span> : ''}</td>
               <td>{counts[s.id] ? `${counts[s.id].pos} / ${counts[s.id].neg}` : ''}</td>
@@ -117,6 +117,7 @@ function StudentEditor({ s, notebooks, onClose }: { s: Student; notebooks: Doc['
     transact('Editar alumno', (tx) => tx.patch('students', s.id, {
       firstName: f.firstName.trim(), lastName: f.lastName.trim(), dea: f.dea || undefined, num: Number(f.num) > 0 ? Number(f.num) : undefined,
       compensatoria: f.compensatoria?.length ? f.compensatoria : undefined,
+      apoyos: f.apoyos && Object.values(f.apoyos).some(Boolean) ? Object.fromEntries(Object.entries(f.apoyos).filter(([, v]) => v)) : undefined,
       gameUser: f.gameUser?.trim() || undefined, photo: f.photo, notes: f.notes?.trim() || undefined,
     }));
     onClose();
@@ -136,7 +137,12 @@ function StudentEditor({ s, notebooks, onClose }: { s: Student; notebooks: Doc['
       <label className="field"><span>Nombre</span><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></label>
       <label className="field"><span>Apellidos</span><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={!!f.dea} onChange={(e) => setF({ ...f, dea: e.target.checked })} /> DEA</label>
-      <fieldset className="field"><legend>Compensatoria (por asignatura)</legend>
+      <fieldset className="field"><legend>Apoyos (salen en el acta de la junta y en los informes)</legend>
+        {([['acnee', 'ACNEE'], ['comp', 'Va a compensatoria'], ['refLengua', 'Refuerzo de Lengua'], ['refMate', 'Refuerzo de Matemáticas'], ['absentismo', 'Absentismo (protocolo abierto)']] as const).map(([k, label]) => (
+          <label key={k} className="check"><input type="checkbox" checked={!!f.apoyos?.[k]} onChange={(e) => setF({ ...f, apoyos: { ...(f.apoyos ?? {}), [k]: e.target.checked || undefined } })} /> {label}</label>
+        ))}
+      </fieldset>
+      <fieldset className="field"><legend>Nota de compensatoria en la junta (un {4} en estas asignaturas)</legend>
         {notebooks.map((n) => (
           <label key={n.id} className="check"><input type="checkbox" checked={!!f.compensatoria?.includes(n.id)} onChange={() => toggleComp(n.id)} /> {n.subject}</label>
         ))}

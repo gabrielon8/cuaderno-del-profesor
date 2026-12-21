@@ -35,6 +35,7 @@ type AccionBase =
   | { tipo: 'familia'; grupo: string; tabla: string }
   | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string }
   | { tipo: 'restaurar'; tareas: string[] }
+  | { tipo: 'apoyos'; grupo: string; alumnos: string[]; acnee?: boolean; dea?: boolean; refLengua?: boolean; refMate?: boolean; comp?: boolean; absentismo?: boolean }
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora'; texto: string; fecha?: string }
   | AccionAlumno
@@ -298,6 +299,25 @@ function one(a: Accion, out: Informe, key: string) {
       rows.filter((r) => !r.studentId).forEach((r) => out.problemas.push(`Familias ${gs.g.name}: no sé quién es «${r.name}».`));
       const n = applyFamily(rows, doc.students);
       out.hecho.push(`Datos de familia de ${gs.g.name}: ${n} ficha${n === 1 ? '' : 's'} al día.`);
+      return;
+    }
+    case 'apoyos': {
+      // Apoyos del alumno (para actas e informes): solo cambia lo que viene (true/false).
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const flags = (['acnee', 'refLengua', 'refMate', 'comp', 'absentismo'] as const).filter((k) => typeof a[k] === 'boolean');
+      const names: string[] = [];
+      transact('Apoyos (Claude)', (tx) => {
+        for (const n of a.alumnos ?? []) {
+          const st = findStudent(gs.list, n);
+          if (!st) { out.problemas.push(`Apoyos: no sé quién es «${n}» en ${gs.g.name}.`); continue; }
+          const ap: Record<string, boolean | undefined> = { ...(st.apoyos ?? {}) };
+          for (const k of flags) ap[k] = a[k] ? true : undefined;
+          const clean = Object.fromEntries(Object.entries(ap).filter(([, v]) => v));
+          tx.patch('students', st.id, { apoyos: Object.keys(clean).length ? clean : undefined, ...(typeof a.dea === 'boolean' ? { dea: a.dea || undefined } : {}) });
+          names.push(st.firstName);
+        }
+      });
+      if (names.length) out.hecho.push(`Apoyos en ${gs.g.name} (${[...flags, ...(typeof a.dea === 'boolean' ? ['dea'] : [])].join(', ')}): ${names.join(', ')}.`);
       return;
     }
     case 'restaurar': {

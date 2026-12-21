@@ -176,3 +176,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 
 - 21-12-2026: «🖨 Imprimir» › «📎 Subir documento»: subir PDF, Word o fotos propios para imprimirlos (se guardan aparte y se suben a la carpeta del cuaderno en Drive).
 - 21-12-2026: «🖨 Imprimir» abre directamente la ventana de imprimir. «📝 Informe de clases del día» (lo pidieron en el centro): contenidos de la planificación + «cómo ha ido», con recordatorio a las 14:00 cada día lectivo con clases.
+
+- 21-12-2026: **Apoyos del alumno** (ACNEE, compensatoria, refuerzo de Lengua/Matemáticas, absentismo) en Alumnos › Editar y con la orden `apoyos`. **Acta del centro**: Grupo › 📋 Junta › 📄 Acta › «Rellenar el Word del centro…» rellena el Word que manda el centro (grupo, fecha, n.º de alumnos, características del alumnado y resultados IN/SU/BI/NT/SB por área, del cuaderno o pegando la tabla de Raíces) y lo guarda en Recursos. No se guarda ningún modelo del centro en el repositorio.

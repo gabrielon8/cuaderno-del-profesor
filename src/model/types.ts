@@ -45,6 +45,8 @@ export interface Student extends Meta {
   num?: number;
   photo?: string; // data URL (pequeña)
   dea?: boolean;
+  /** Apoyos que recibe (para las actas y los informes): ACNEE, refuerzos, compensatoria, protocolo de absentismo. */
+  apoyos?: { acnee?: boolean; refLengua?: boolean; refMate?: boolean; comp?: boolean; absentismo?: boolean };
   /** Ids de cuaderno (asignatura) en los que el alumno es de compensatoria. */
   compensatoria?: string[];
   /** Avisos de «alumnos a vigilar» marcados como vistos (claves). */
@@ -387,7 +389,7 @@ export interface JuntaNote extends Meta {
   family?: string;
   measures?: Measure[];
   /** Acta de la junta (solo `group|groupId|period`, sin alumno). */
-  acta?: { date?: string; who?: string; agreements?: string };
+  acta?: { date?: string; who?: string; agreements?: string; group?: string; caract?: Record<string, number>; areas?: Record<string, (number | null)[]> };
 }
 
 /** Medida acordada en la junta para un alumno; en la junta siguiente se revisa si ha funcionado. */

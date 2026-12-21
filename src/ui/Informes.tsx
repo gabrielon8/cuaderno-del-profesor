@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { assignGameCodes, DEFAULT_GAME_URL, fetchGame, gameConn, parseCodeList, setGameConn } from '../model/game';
 import { todayISO } from '../model/familyLog';
 import {
@@ -6,7 +6,10 @@ import {
   suggestProfiles, templatesOf, type Facts,
 } from '../model/informe';
 import { groupPeriods, groupSheet, studentsOfGroup } from '../model/junta';
-import { exportActaPdf, exportReportsPdf } from '../model/export';
+import { downloadBlob, exportActaPdf, exportReportsPdf } from '../model/export';
+import { AREAS, CARACT, COUNT_LABELS, caractOf, countsFromCuaderno, fillActaDocx, parseRaices, type Counts } from '../model/actaCentro';
+import { saveFile } from '../model/files';
+import { newResourceId, saveResource } from '../model/resources';
 import type { Doc, Measure, ReportTpl } from '../model/types';
 import { ask, notify } from './dialogs';
 import { fullName } from './Grid';
@@ -269,9 +272,108 @@ function Acta({ doc, groupId }: { doc: Doc; groupId: string }) {
       <label className="field"><span>Acuerdos de la junta</span>
         <textarea key={`g${a?.acta?.agreements}`} rows={4} defaultValue={a?.acta?.agreements ?? ''} onBlur={(e) => field('agreements', e.target.value)} />
       </label>
+      <ActaCentro doc={doc} groupId={groupId} period={key} label={label} />
       <div className="card">
         <h3>Lo que llevará el acta</h3>
         <p className="hint">Resultados del grupo ({sh.byFails[0]} aprueban todo, {sh.byFails[1]} suspenden 1, {sh.byFails[2]} suspenden 2, {sh.byFails[3]} suspenden 3 o más), la valoración, los acuerdos y, de cada alumno con informe, lo que pusiste para la junta y sus medidas ({reports.length} alumnos).</p>
+      </div>
+    </div>
+  );
+}
+
+/** Acta en el Word del centro: recuentos por área y características del alumnado, y rellenar el Word que manda el centro. */
+function ActaCentro({ doc, groupId, period, label }: { doc: Doc; groupId: string; period: string; label: string }) {
+  const a = actaOf(doc, groupId, period);
+  const group = doc.groups[groupId];
+  const auto = countsFromCuaderno(doc, groupId, period);
+  const saved = a?.acta?.areas ?? {};
+  const areas: Record<string, Counts> = { ...auto, ...saved };
+  const caract = { ...caractOf(doc, groupId), ...(a?.acta?.caract ?? {}) };
+  const students = studentsOfGroup(doc, groupId).length;
+  const [paste, setPaste] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [keep, setKeep] = useState(true);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // En el orden del acta de Primaria.
+  const ORDER = ['cn', 'cs', 'art', 'mus', 'plas', 'ef', 'lc', 'in', 'ma', 'rel', 'val'];
+  const shown = ORDER.map((k) => AREAS.find((x) => x.k === k)!).filter((x) => areas[x.k] || ['cn', 'cs', 'mus', 'plas', 'ef', 'lc', 'in', 'ma'].includes(x.k));
+  const setArea = (k: string, i: number, v: string) => {
+    const cur = [...(areas[k] ?? [0, 0, 0, 0, 0, 0])];
+    cur[i] = v === '' ? null : Math.max(0, Math.round(Number(v)) || 0);
+    setActa(groupId, period, { areas: { ...saved, [k]: cur } });
+  };
+  const fromRaices = () => {
+    const r = parseRaices(paste);
+    if (!r.students) { notify('No he encontrado la tabla de notas. Copia en Raíces la tabla entera, con la fila de las áreas (CNA, CSO, LC, MA…), y pégala aquí.'); return; }
+    setActa(groupId, period, { areas: { ...saved, ...r.counts } });
+    setPaste('');
+    notify(`Leídas las notas de ${r.students} alumnos en ${Object.keys(r.counts).length} áreas.`);
+  };
+  const fill = async (file: File) => {
+    setBusy(true);
+    try {
+      const date = a?.acta?.date ? a.acta.date.split('-').reverse().join('/') : '';
+      const r = fillActaDocx(new Uint8Array(await file.arrayBuffer()), { group: a?.acta?.group ?? group?.name, date, students, caract, areas });
+      const blob = new Blob([r.bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      const name = `Acta ${label} ${group?.name ?? ''}.docx`.replace(/\s+/g, ' ');
+      downloadBlob(blob, name);
+      if (keep) {
+        const fileId = await saveFile(blob, 'docx');
+        saveResource({ id: newResourceId(), folder: 'Juntas de evaluación', title: `Acta ${label} ${group?.name ?? ''}`.trim(), fileId, fileName: name, size: blob.size, tags: ['acta'] });
+      }
+      notify(`Hecho: ${r.areas.length} áreas y ${r.caract.length} datos del alumnado rellenados${keep ? '. También está guardada en 📎 Recursos › Juntas de evaluación' : ''}.${r.areas.length ? '' : ' No he encontrado la tabla de resultados: ¿es el Word del acta?'}`);
+    } catch (e) { notify('No se pudo rellenar: ' + (e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <div className="card">
+      <h3>📄 Acta del centro (Word)</h3>
+      <p className="hint">Sube el Word del acta que os manda el centro y la app lo rellena: grupo, fecha, n.º de alumnos, características del alumnado y resultados por área. Lo demás (asistentes, acuerdos, firmas) se queda como venga en el Word.</p>
+      <div className="row wrap">
+        <label className="field"><span>Grupo (como sale en el acta)</span><input key={`gr${a?.acta?.group}`} defaultValue={a?.acta?.group ?? group?.name ?? ''} onBlur={(e) => e.target.value !== (a?.acta?.group ?? group?.name) && setActa(groupId, period, { group: e.target.value })} /></label>
+      </div>
+      <h4>Características del alumnado</h4>
+      <p className="hint">Salen solas de los apoyos de cada alumno (Alumnos › Editar). Puedes cambiar el número aquí.</p>
+      <div className="row wrap">
+        {CARACT.filter((c) => c.k !== 'dea').map((c) => (
+          <label key={c.k} className="field"><span>{c.label}</span>
+            <input type="number" min={0} style={{ width: 70 }} key={`${c.k}${caract[c.k]}`} defaultValue={caract[c.k] ?? 0}
+              onBlur={(e) => Number(e.target.value) !== caract[c.k] && setActa(groupId, period, { caract: { ...(a?.acta?.caract ?? {}), [c.k]: Number(e.target.value) || 0 } })} /></label>
+        ))}
+      </div>
+      <h4>Resultados por área</h4>
+      <p className="hint">Tus asignaturas salen del cuaderno. Las de otros maestros: pega abajo la tabla de notas de Raíces, o escribe los números.</p>
+      <table className="grid compact">
+        <thead><tr><th>Área</th>{COUNT_LABELS.map((l) => <th key={l}>{l}</th>)}<th>Total</th><th /></tr></thead>
+        <tbody>
+          {shown.map((x) => {
+            const c = areas[x.k];
+            const src = saved[x.k] ? 'a mano / Raíces' : auto[x.k] ? 'cuaderno' : '';
+            return (
+              <tr key={x.k}>
+                <td>{x.label}</td>
+                {COUNT_LABELS.map((_, i) => (
+                  <td key={i}><input type="number" min={0} style={{ width: 52 }} key={`${x.k}${i}${c?.[i]}`} defaultValue={c?.[i] ?? ''}
+                    onBlur={(e) => e.target.value !== String(c?.[i] ?? '') && setArea(x.k, i, e.target.value)} /></td>
+                ))}
+                <td>{c ? c.reduce<number>((s, v) => s + (v ?? 0), 0) : ''}</td>
+                <td><small>{src}</small></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <label className="field" style={{ marginTop: 12 }}><span>Pegar la tabla de notas de Raíces (opcional)</span>
+        <textarea rows={3} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="En Raíces, selecciona la tabla de calificaciones del grupo (con la fila CNA, CSO, LC, MA…), cópiala y pégala aquí." />
+      </label>
+      <div className="row wrap">
+        <button disabled={!paste.trim()} onClick={fromRaices}>Contar las notas de Raíces</button>
+        {Object.keys(saved).length > 0 && <button onClick={() => ask('¿Quitar los números puestos a mano o de Raíces y volver a los del cuaderno?').then((ok) => ok && setActa(groupId, period, { areas: {} }))}>Volver a los del cuaderno</button>}
+        <span className="spacer" />
+        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Guardarla también en Recursos</label>
+        <button className="primary" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? 'Rellenando…' : '📄 Rellenar el Word del centro…'}</button>
+        <input ref={fileRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void fill(f); }} />
       </div>
     </div>
   );
