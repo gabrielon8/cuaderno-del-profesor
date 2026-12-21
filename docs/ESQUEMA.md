@@ -315,7 +315,7 @@ Avisos automáticos de «A vigilar» (no se guardan): umbrales por grupo en `gro
 
 ## prints (🖨 Imprimir)
 
-`prints[id]` con id `pr_<eventId>` (los pedidos: `pr_…` o `pr_c_<orden>`): `{ kind: 'tutoria' | 'junta' | 'absentismo' | 'dia' | 'seguimiento' | 'libre', eventId?, tplId?, from?, to?, studentId?, groupId?, period? (T1/T2/T3/F), date, time?, title,
+`prints[id]` con id `pr_<eventId>` (los pedidos: `pr_…` o `pr_c_<orden>`): `{ kind: 'tutoria' | 'junta' | 'absentismo' | 'dia' | 'seguimiento' | 'libre' | 'archivo', fileId?, fileName? (documento subido: el archivo va aparte, como las fotos de las tutorías), eventId?, tplId?, from?, to?, studentId?, groupId?, period? (T1/T2/T3/F), date, time?, title,
 text? (guion de la tutoría cambiado a mano), printed? (AAAA-MM-DD), created }`. Lo crea la app sola; uno quitado (`_del`) no vuelve.
 La tarea que lo acompaña es `todos['td_pr_<eventId>']`. Ajustes en `settings.imprimir.prints` = `{ tutoria, junta, days, remindAt }`; plantillas propias en `settings.imprimir.docTpls` = `[{ id, name, text }]`.
 

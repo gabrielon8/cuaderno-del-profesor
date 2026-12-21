@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { live } from '../model/grading';
 import { groupPeriods } from '../model/junta';
-import { addStudentDoc, docTemplates, removeTemplate, saveAsTemplate, DEFAULT_PRINTS, fillEmptyReports, markPrinted, prepareNow, printSettings, savePrintSettings, upcomingPrints } from '../model/prints';
+import { addStudentDoc, addUploadedDoc, docTemplates, removeTemplate, saveAsTemplate, DEFAULT_PRINTS, fillEmptyReports, markPrinted, prepareNow, printSettings, savePrintSettings, upcomingPrints } from '../model/prints';
 import { getDoc, transact } from '../model/store';
 import { STUDENT_DOCS, studentDocText, type StudentDocKind } from '../model/studentDocs';
 import { prepareTutoria, prepText } from '../model/tutoriaPrep';
@@ -9,6 +9,7 @@ import type { Doc, PrintItem } from '../model/types';
 import { today } from './Attendance';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
+import { fileUrl } from '../model/files';
 
 const when = (it: { date: string; time?: string }) =>
   `${new Date(it.date + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}${it.time ? ` · ${it.time}` : ''}`;
@@ -25,6 +26,7 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
   const [settings, setSettings] = useState(false);
   const [newDoc, setNewDoc] = useState(false);
   const [open, setOpen] = useState<PrintItem | null>(null);
+  const [upload, setUpload] = useState(false);
   const p = printSettings(doc);
   return (
     <div className="panel">
@@ -32,13 +34,14 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
         <h2 style={{ margin: 0 }}>🖨 Imprimir</h2>
         <span className="spacer" />
         <button className="primary" onClick={() => setNewDoc(true)}>+ Preparar un documento</button>
+        <button className="primary" onClick={() => setUpload(true)}>📎 Subir documento</button>
         <button onClick={() => setSettings(true)}>⚙ Qué se prepara</button>
       </div>
       <p className="hint">
         {p.days} días antes de cada {[p.tutoria && 'tutoría con un alumno', p.junta && 'junta de evaluación'].filter(Boolean).join(' y de cada ')} del calendario,
         la app deja aquí lo que hay que llevar en papel y te pone la tarea «Revisar e imprimir» con aviso en el móvil la víspera a las {p.remindAt}.
         Se prepara al abrir la app (el aviso llega aunque esté cerrada). Para otros papeles (absentismo, lo que pasó un día, seguimiento),
-        pulsa «+ Preparar un documento» o pídeselo a Claude.
+        pulsa «+ Preparar un documento» o pídeselo a Claude. Si ya lo tienes hecho (un PDF, un Word o una foto), pulsa «📎 Subir documento».
       </p>
       {pending.length === 0 && <p className="hint">Ahora no hay nada pendiente de imprimir.</p>}
       <ul className="plain">
@@ -64,6 +67,7 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
         : <TextPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />)}
       {newDoc && <NewDocModal doc={doc} onClose={() => setNewDoc(false)} onCreated={(id) => { setNewDoc(false); setOpen(getPrint(id)); }} />}
       {settings && <PrintSettingsModal doc={doc} onClose={() => setSettings(false)} />}
+      {upload && <UploadModal doc={doc} onClose={() => setUpload(false)} />}
     </div>
   );
 }
@@ -74,12 +78,16 @@ function PrintRow({ doc, it, onOpen, onOpenGroup }: { doc: Doc; it: PrintItem; o
   return (
     <li className="card">
       <div className="row wrap">
-        <b>{it.kind === 'tutoria' ? '👪' : it.kind === 'junta' ? '📋' : STUDENT_DOCS.find((d) => d.kind === it.kind)?.icon} {it.title}</b>
-        {it.eventId && <span className="hint">{when(it)}</span>}
+        <b>{it.kind === 'tutoria' ? '👪' : it.kind === 'junta' ? '📋' : it.kind === 'archivo' ? '📎' : STUDENT_DOCS.find((d) => d.kind === it.kind)?.icon} {it.title}</b>
+        {(it.eventId || it.kind === 'archivo') && <span className="hint">{it.kind === 'archivo' ? `para el ${when(it)}` : when(it)}</span>}
+        {it.kind === 'archivo' && (it.studentId && doc.students[it.studentId]
+          ? <span className="tag">{doc.students[it.studentId].firstName} {doc.students[it.studentId].lastName}</span>
+          : it.groupId && doc.groups[it.groupId] && <span className="tag">{doc.groups[it.groupId].name}</span>)}
         {it.printed && <span className="tag green">✓ Impreso</span>}
         <span className="spacer" />
         {it.kind === 'junta'
           ? <JuntaButtons doc={doc} it={it} onOpenGroup={onOpenGroup} />
+          : it.kind === 'archivo' ? <button className="primary" onClick={() => openFile(it)}>Abrir e imprimir</button>
           : <button className="primary" onClick={onOpen}>Ver e imprimir</button>}
         <button className="small" onClick={() => markPrinted(it.id, t, !it.printed)}>{it.printed ? 'Desmarcar' : '✓ Ya impreso'}</button>
         <button className="small" onClick={remove}>Quitar</button>
@@ -246,6 +254,70 @@ function NewDocModal({ doc, onClose, onCreated }: { doc: Doc; onClose: () => voi
       <p className="hint">{tplId ? 'Tu plantilla, rellena con los datos de este alumno en esas fechas.' : kind === 'libre' ? 'Para cualquier cosa que te pidan: un borrador con todo lo apuntado del alumno en esas fechas (asistencia, áreas, anotaciones, notas, castigos, familia, lo que se repite). Dejas lo que te piden y borras el resto. Si lo vas a necesitar más veces, guárdalo como plantilla.' : kind === 'absentismo' ? 'Faltas y retrasos con sus fechas, días lectivos, porcentaje y contactos con la familia.'
         : kind === 'dia' ? 'Asistencia, las clases de ese día y lo que se hizo, lo apuntado del alumno (anotaciones, notas, castigos), contacto con la familia y un hueco para describir lo que pasó.'
         : 'Cómo va en cada área, puntos fuertes, lo que hay que trabajar, lo que se repite, asistencia y conducta.'}</p>
+    </Modal>
+  );
+}
+
+/** Abre el documento subido en otra pestaña (desde ahí se imprime). Si es un Word, el navegador lo descarga y se abre con Word. */
+async function openFile(it: PrintItem) {
+  if (!it.fileId) return;
+  const w = window.open('', '_blank'); // se abre ya, antes de esperar, para que el navegador no lo bloquee
+  const url = await fileUrl(it.fileId);
+  if (!url) {
+    w?.close();
+    notify('Este documento se subió en otro dispositivo y aún no está en Drive. Abre la app en ese dispositivo para que se sincronice y vuelve a probar.');
+    return;
+  }
+  const isWord = /\.(docx?|odt|rtf)$/i.test(it.fileName ?? it.fileId);
+  if (w && !isWord) { w.location.href = url; return; }
+  w?.close();
+  const a = document.createElement('a');
+  a.href = url; a.download = it.fileName ?? it.fileId;
+  a.click();
+  if (isWord) notify('Se ha descargado. Ábrelo con Word (o con Google Docs) e imprímelo desde ahí.');
+}
+
+function UploadModal({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const t = today();
+  const groups = live(doc.groups).sort((a, b) => a.order - b.order);
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(t);
+  const [groupId, setGroupId] = useState('');
+  const [studentId, setStudentId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
+  const tooBig = !!file && file.size > 25 * 1024 * 1024;
+  const save = async () => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      await addUploadedDoc(file, t, { title, date, studentId: studentId || undefined, groupId: groupId || undefined });
+      onClose();
+    } catch (e) { notify('No se pudo guardar el documento: ' + (e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title="📎 Subir documento" onClose={onClose} actions={<>
+      <span className="spacer" />
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" disabled={!file || tooBig || busy} onClick={save}>{busy ? 'Guardando…' : 'Guardar en Imprimir'}</button>
+    </>}>
+      <label className="field"><span>Documento (PDF, Word o foto)</span>
+        <input type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,image/*,application/pdf" onChange={(e) => {
+          const f = e.target.files?.[0] ?? null; setFile(f);
+          if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, ''));
+        }} /></label>
+      {tooBig && <p className="error">Es demasiado grande (más de 25 MB).</p>}
+      <label className="field"><span>Título</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Autorización de la excursión, circular para las familias…" /></label>
+      <label className="field"><span>¿Para cuándo lo necesitas?</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <div className="row wrap">
+        <label className="field"><span>Grupo (opcional)</span><select value={groupId} onChange={(e) => { setGroupId(e.target.value); setStudentId(''); }}>
+          <option value="">—</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        {groupId && <label className="field"><span>Alumno/a (opcional)</span><select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+          <option value="">— Todo el grupo —</option>{students.map((s) => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}</select></label>}
+      </div>
+      <p className="hint">Se queda en «🖨 Imprimir» hasta que pulses «✓ Ya impreso». Con Drive conectado se sube a tu carpeta del cuaderno, así que también lo puedes abrir desde el móvil o el ordenador del cole.</p>
     </Modal>
   );
 }

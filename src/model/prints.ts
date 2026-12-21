@@ -4,6 +4,7 @@ import { addDays } from './planner';
 import { getDoc, transact, uid } from './store';
 import { fillDocTemplate, STUDENT_DOCS, studentData, studentDocText, toTemplate, type StudentDocKind } from './studentDocs';
 import { syncPhoneEvent } from './todos';
+import { saveFile, shrinkImage } from './files';
 import type { CalEvent, Doc, DocTpl, PrintItem, PrintSettings, Todo } from './types';
 
 /**
@@ -173,6 +174,22 @@ export function addStudentDoc(kind: StudentDocKind, studentId: string, from: str
   } as PrintItem;
   transact(`Preparar: ${name}`, (tx) => tx.put('prints', it));
   return id;
+}
+
+/** Deja en «🖨 Imprimir» un documento subido (PDF, Word, foto…). El archivo se guarda aparte y se sube a Drive al sincronizar. */
+export async function addUploadedDoc(file: Blob & { name?: string }, today: string, opts: { title?: string; date?: string; studentId?: string; groupId?: string } = {}): Promise<string> {
+  const name = file.name ?? 'documento';
+  const ext = name.includes('.') ? name.split('.').pop()! : '';
+  const isPhoto = /^image\//.test(file.type) && !/gif|svg/.test(file.type);
+  const fileId = isPhoto ? await saveFile(await shrinkImage(file, 2400, 0.85)) : await saveFile(file, ext || 'bin');
+  const s = opts.studentId ? getDoc().students[opts.studentId] : undefined;
+  const it: PrintItem = {
+    id: uid('pr_'), kind: 'archivo', fileId, fileName: name, date: opts.date || today, created: today,
+    ...(s ? { studentId: s.id, groupId: s.groupId } : opts.groupId ? { groupId: opts.groupId } : {}),
+    title: opts.title?.trim() || name.replace(/\.[^.]+$/, ''),
+  } as PrintItem;
+  transact('Subir documento', (tx) => tx.put('prints', it));
+  return it.id;
 }
 
 export const docTemplates = (doc: Doc): DocTpl[] => doc.settings?.imprimir?.docTpls ?? [];

@@ -173,3 +173,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
   `cuaderno-apk`) y un `.nojekyll`.
 - **Servidor propio del maestro (anunciado 19-12-2026):** desbloquea el correo de EducaMadrid (está en España) y
   permite avisos push de verdad y un puente de chat con la API de Claude para la versión gratis.
+
+- 21-12-2026: «🖨 Imprimir» › «📎 Subir documento»: subir PDF, Word o fotos propios para imprimirlos (se guardan aparte y se suben a la carpeta del cuaderno en Drive).

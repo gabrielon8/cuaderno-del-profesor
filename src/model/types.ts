@@ -617,7 +617,10 @@ export interface DocTpl { id: string; name: string; text: string }
 export interface PrintItem extends Meta {
   id: string;
   /** tutoria y junta salen solas del calendario; los demás se piden (botón, chat o correo). */
-  kind: 'tutoria' | 'junta' | 'absentismo' | 'dia' | 'seguimiento' | 'libre';
+  kind: 'tutoria' | 'junta' | 'absentismo' | 'dia' | 'seguimiento' | 'libre' | 'archivo';
+  /** «archivo»: documento subido (PDF, Word, foto…). Va aparte, como las fotos (ver files.ts). */
+  fileId?: string;
+  fileName?: string;
   /** Documento hecho con una plantilla propia. */
   tplId?: string;
   eventId?: string;

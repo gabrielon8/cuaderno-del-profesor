@@ -4,7 +4,8 @@ import { addStudents, createGroup } from './actions';
 import { removeEvent, saveEvent } from './calendar';
 import { live } from './grading';
 import { patchReport } from './informe';
-import { applyPrints, printId, printTodoId } from './prints';
+import { addUploadedDoc, applyPrints, printId, printTodoId } from './prints';
+import { localFileIds } from './files';
 import { __reset, getDoc, transact } from './store';
 
 describe('🖨 Imprimir', () => {
@@ -93,5 +94,20 @@ describe('documentos que se piden', () => {
     const doc2 = live(getDoc().prints).find((x) => x.studentId === rosa.id)!;
     expect(doc2.text).toBe('Informe de 3.º A\nAlumno: Rosa Vega, del 08/01/2027 al 28/02/2027.\nFaltas: 0\nLo positivo:\n• 01/02 · 👍 Positivo: Ayuda en el comedor');
     expect(doc2.title).toMatch(/^Servicios Sociales · Rosa Vega/);
+  });
+
+  it('📎 documento subido: queda en Imprimir con su archivo guardado aparte', async () => {
+    const g = createGroup('3.º A');
+    addStudents(g, [{ firstName: 'Baddy', lastName: 'Vega' }]);
+    const s = live(getDoc().students)[0];
+    const f = Object.assign(new Blob(['%PDF-1.4 prueba'], { type: 'application/pdf' }), { name: 'Autorización excursión.pdf' });
+    const id = await addUploadedDoc(f, '2026-12-21', { date: '2027-01-12', studentId: s.id });
+    const it = getDoc().prints[id];
+    expect(it).toMatchObject({ kind: 'archivo', title: 'Autorización excursión', fileName: 'Autorización excursión.pdf', date: '2027-01-12', studentId: s.id, groupId: g });
+    expect(it.fileId).toMatch(/^f_.+\.pdf$/);
+    expect(await localFileIds()).toContain(it.fileId);
+    // Preparar lo del calendario no lo toca.
+    applyPrints('2027-01-10');
+    expect(getDoc().prints[id]).toBeTruthy();
   });
 });
