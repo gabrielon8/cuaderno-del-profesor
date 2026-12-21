@@ -111,3 +111,18 @@ describe('documentos que se piden', () => {
     expect(getDoc().prints[id]).toBeTruthy();
   });
 });
+
+describe('Avisos de pendientes', () => {
+  beforeEach(() => __reset());
+  it('no los toma por juntas y quita lo que salió de ellos', () => {
+    transact('t', (tx) => {
+      tx.put('events', { id: 'ev_dg_2026-12-22_0830', date: '2026-12-22', start: '08:30', kind: 'otro', title: '📋 11 pendientes: Raíces: publicar notas de la 1.ª evaluación' } as any);
+      tx.put('todos', { id: 'td_pr_ev_dg_2026-12-21_1400', text: '🖨 Revisar e imprimir: 📋', done: true, order: 0 } as any);
+      tx.put('prints', { id: 'pr_ev_dg_2026-12-21_1400', kind: 'junta', eventId: 'ev_dg_2026-12-21_1400', date: '2026-12-21', title: 'x', created: '2026-12-21' } as any);
+    });
+    expect(applyPrints('2026-12-21')).toBe(0);
+    const d = getDoc();
+    expect(live(d.todos).some((t) => t.id.startsWith('td_pr_ev_dg'))).toBe(false);
+    expect(live(d.prints ?? {}).some((p) => p.eventId?.startsWith('ev_dg_'))).toBe(false);
+  });
+});

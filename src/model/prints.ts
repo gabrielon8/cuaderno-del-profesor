@@ -24,7 +24,9 @@ export function savePrintSettings(p: PrintSettings) {
 /** Días antes en que se crea la tarea con el aviso (aunque el documento se prepare más tarde). */
 const TODO_AHEAD = 14;
 
-export const isJunta = (e: CalEvent) => (e.kind === 'reunion' || e.kind === 'otro') && !e.title.startsWith('✅')
+// Los avisos de tareas pendientes (ev_dg_…, «📋 N pendientes…») no son juntas aunque citen una evaluación.
+const isDigest = (id: string) => id.startsWith('ev_dg_');
+export const isJunta = (e: CalEvent) => (e.kind === 'reunion' || e.kind === 'otro') && !isDigest(e.id) && !e.title.startsWith('✅') && !e.title.startsWith('📋')
   && /\bjunta\b|sesi[oó]n de evaluaci[oó]n|\bevaluaci[oó]n\b/i.test(e.title);
 const wants = (e: CalEvent, p: PrintSettings) => (p.tutoria && e.kind === 'tutoria' && !!e.studentId) || (p.junta && isJunta(e));
 
@@ -107,11 +109,14 @@ export function applyPrints(today: string, doc: Doc = getDoc()): number {
   for (const it of live(doc.prints ?? {})) {
     if (!it.eventId || it.printed) continue;
     const e = doc.events[it.eventId];
-    if (!e || e._del) gone.push(it.id);
+    if (!e || e._del || isDigest(it.eventId)) gone.push(it.id);
   }
   // Tareas «Revisar e imprimir» de eventos que se han borrado (sin hacer): se quitan.
   for (const t of live(doc.todos)) {
-    if (!t.id.startsWith('td_pr_') || t.done) continue;
+    if (!t.id.startsWith('td_pr_')) continue;
+    // Las que salieron por error de un aviso de pendientes se quitan aunque estén hechas.
+    if (isDigest(t.id.slice(6))) { gone.push('todo:' + t.id); continue; }
+    if (t.done) continue;
     const e = doc.events[t.id.slice(6)];
     if (!e || e._del) gone.push('todo:' + t.id);
   }
