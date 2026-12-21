@@ -55,6 +55,8 @@ import { CalendarView } from './Calendar';
 import { ReminderBar, startReminders } from './reminders';
 import { eventsBetween, eventTime, kindInfo } from '../model/calendar';
 import { addDays, longDate } from '../model/planner';
+import { widgetData } from '../model/widget';
+import { isNativeApp, nativeTakeLaunch, nativeWidget, onNativeLaunch } from '../native';
 
 type View =
   | { k: 'home' }
@@ -96,6 +98,28 @@ export function App() {
     const run = () => { const n = new Date(); syncDigest(today(), `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`); };
     const t = setTimeout(run, 800); return () => clearTimeout(t);
   }, [doc]);
+  // Widget «Hoy» del escritorio (app nativa): se le mandan las clases, las tareas y el grupo de pasar lista.
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const t = setTimeout(() => nativeWidget(widgetData(doc, today())), 1500); return () => clearTimeout(t);
+  }, [doc]);
+  // Al tocar el widget, la app se abre donde toca.
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const go = async () => {
+      const o = await nativeTakeLaunch();
+      if (!o) return;
+      if (o.startsWith('lista:')) setView({ k: 'group', groupId: o.slice(6), tab: 'attendance', date: today() });
+      else if (o.startsWith('nb:')) setView({ k: 'notebook', notebookId: o.slice(3) });
+      else if (o === 'tareas') setView({ k: 'todos' });
+      else if (o === 'planificador') setView({ k: 'planner' });
+    };
+    go();
+    const off = onNativeLaunch(go);
+    const vis = () => { if (document.visibilityState === 'visible') go(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { off(); document.removeEventListener('visibilitychange', vis); };
+  }, []);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   // Órdenes de Claude aplicadas al sincronizar: se enseña qué ha hecho.

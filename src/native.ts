@@ -31,3 +31,20 @@ export async function nativePrint(blob: Blob, name: string) {
 
 /** Para avisar al usuario si Android falla. */
 export const nativeError = (e: unknown) => alert(`No se ha podido: ${String((e as any)?.message ?? e)}`);
+
+/** Manda al widget «Hoy» del escritorio lo que tiene que enseñar (las apps nativas antiguas no lo tienen: no pasa nada). */
+export async function nativeWidget(data: unknown) {
+  try { await plugin().setWidget({ json: JSON.stringify(data) }); } catch { /* app sin widget */ }
+}
+
+/** Lo que se ha pulsado en el widget para abrir la app («lista:<grupo>», «nb:<cuaderno>», «tareas»…). */
+export async function nativeTakeLaunch(): Promise<string | null> {
+  try { return ((await plugin().takeLaunch()) as { open?: string })?.open || null; } catch { return null; }
+}
+
+export function onNativeLaunch(cb: () => void): () => void {
+  try {
+    const h = plugin().addListener('abrir', cb);
+    return () => { Promise.resolve(h).then((x: any) => x?.remove?.()); };
+  } catch { return () => {}; }
+}
