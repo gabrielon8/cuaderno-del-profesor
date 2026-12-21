@@ -1,6 +1,7 @@
 import { colMax, columnsInOrder, courseValue, fmt, gradeId, live, numericValue, roundGrade, termValue } from './grading';
 import type { Doc, Node, Notebook } from './types';
 import { profileOf } from './profile';
+import { isNativeApp, nativeError, nativePrint, nativeSave } from '../native';
 import {
   achievementShort, areaById, competenciaGrades, competenciaOf, criteriaFor, criteriaGrades, curriculumOf, linkedColumns,
   type Curriculum,
@@ -28,6 +29,7 @@ const canShowPdf = () => typeof navigator !== 'undefined' && (navigator as Navig
  * Si el navegador no sabe enseñar PDF (móvil), lo abre en otra pestaña, donde se imprime desde el menú.
  */
 export function printBlob(blob: Blob, name = 'documento.pdf') {
+  if (isNativeApp()) { void nativePrint(blob, name).catch(nativeError); return; }
   const url = URL.createObjectURL(blob);
   const isImg = blob.type.startsWith('image/');
   if (!isImg && !canShowPdf()) {
@@ -52,6 +54,11 @@ export function printBlob(blob: Blob, name = 'documento.pdf') {
 }
 
 export function downloadBlob(blob: Blob, name: string) {
+  if (isNativeApp()) {
+    const pdf = blob.type === 'application/pdf' || name.endsWith('.pdf');
+    void (printMode && pdf ? nativePrint(blob, name) : nativeSave(blob, name)).catch(nativeError);
+    return;
+  }
   if (printMode && (blob.type === 'application/pdf' || name.endsWith('.pdf'))) return printBlob(blob, name);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

@@ -5,9 +5,11 @@ import { ask } from './dialogs';
 import { DrivePanel } from '../sync/DrivePanel';
 import { ClaudeGuideButton, PasteOrdersButton } from './PasteOrders';
 import { ProfileModal } from './Welcome';
+import { isNativeApp, nativeError, nativeSave } from '../native';
 
 export function downloadJson(doc: Doc, name: string) {
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+  if (isNativeApp()) { void nativeSave(blob, name, false).then(() => alert(`Guardado en Descargas: ${name}`), nativeError); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;

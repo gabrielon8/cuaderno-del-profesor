@@ -207,3 +207,56 @@ export function webTokenProvider(clientId: string) {
     },
   };
 }
+
+// ---------- App nativa de Android (Capacitor) ----------
+
+/** ¿Está la página dentro de la app nativa? (la app inyecta window.Capacitor con su plugin «Cuaderno») */
+export const isNativeApp = (): boolean => {
+  const c = (window as any).Capacitor;
+  return !!c?.isNativePlatform?.() && !!c?.Plugins?.Cuaderno;
+};
+
+/**
+ * Tokens de Google en la app nativa: Google no deja iniciar sesión con la ventana de la web dentro de una app,
+ * así que se piden a Android (Google Play Services, AuthorizationClient). La primera vez Android pregunta la
+ * cuenta y los permisos; después los da sin preguntar.
+ */
+export function nativeTokenProvider() {
+  const plugin = () => (window as any).Capacitor.Plugins.Cuaderno;
+  let token = '';
+  let expires = 0;
+  let pending: Promise<string> | null = null;
+  const learnEmail = async (t: string) => {
+    try {
+      const r = await fetch(`${API}/about?fields=user(emailAddress)`, { headers: { Authorization: `Bearer ${t}` } });
+      const email = (await r.json())?.user?.emailAddress;
+      if (email) ss(() => localStorage.setItem(EMAIL_KEY, email));
+    } catch { /* sin conexión */ }
+  };
+  return {
+    async get(interactive = false): Promise<string> {
+      if (!interactive && token && Date.now() < expires) return token;
+      if (pending) return pending;
+      pending = (async () => {
+        try {
+          const r = await plugin().getToken({ scopes: SCOPES.split(' '), interactive });
+          if (!r?.token) throw new Error('Hay que volver a conectar con Google (login).');
+          token = r.token;
+          expires = Date.now() + 50 * 60 * 1000;
+          if (interactive || !connectedEmail()) await learnEmail(token);
+          return token;
+        } catch (e: any) {
+          const m = String(e?.message ?? e);
+          throw new Error(/login|interaction|cancel/i.test(m) ? m : `Google: ${m} (login)`);
+        } finally { pending = null; }
+      })();
+      return pending;
+    },
+    signOut() {
+      if (token) void fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST' }).catch(() => {});
+      token = ''; expires = 0;
+      void plugin().signOut?.().catch?.(() => {});
+      ss(() => localStorage.removeItem(EMAIL_KEY));
+    },
+  };
+}

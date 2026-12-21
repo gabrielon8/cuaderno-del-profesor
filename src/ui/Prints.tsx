@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isNativeApp, nativeError, nativeSave } from '../native';
 import { live } from '../model/grading';
 import { groupPeriods } from '../model/junta';
 import { addStudentDoc, addUploadedDoc, docTemplates, removeTemplate, saveAsTemplate, DEFAULT_PRINTS, fillEmptyReports, markPrinted, prepareNow, printSettings, savePrintSettings, upcomingPrints } from '../model/prints';
@@ -287,6 +288,7 @@ async function openFile(it: PrintItem) {
   const name = it.fileName ?? it.fileId;
   const blob = await (await fetch(url)).blob();
   if (/\.(docx?|odt|rtf)$/i.test(name)) {
+    if (isNativeApp()) { void nativeSave(blob, name).catch(nativeError); return; }
     const a = document.createElement('a'); a.href = url; a.download = name; a.click();
     notify('Los Word no se pueden imprimir desde el navegador: se ha descargado. Ábrelo con Word (o Google Docs) e imprímelo desde ahí.');
     return;

@@ -1,7 +1,7 @@
 import { ask, notify } from '../ui/dialogs';
 import { PasteOrdersButton } from '../ui/PasteOrders';
 import { useEffect, useState } from 'react';
-import { connectedEmail, loadGis, restDrive, webTokenProvider } from './drive';
+import { connectedEmail, isNativeApp, loadGis, nativeTokenProvider, restDrive, webTokenProvider } from './drive';
 import { claudeLog, startSync, stopSync, syncNow, useSync, setExtraStep } from './sync';
 import { loadTasksSettings, resetTasksList, restTasks, type TasksApi, saveTasksSettings, saveTasksMeta, tasksOff, tasksStep, useTasksSync, LIST_NAME } from './gtasks';
 import { calendarOff, calendarStep, loadCalSettings, restCalendar, saveCalSettings, useCalSync, type CalendarApi, type CalendarInfo } from './gcal';
@@ -11,13 +11,13 @@ const ON_KEY = 'cuaderno-drive-on';
 const get = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 const put = (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* nada */ } };
 
-let provider: ReturnType<typeof webTokenProvider> | null = null;
+let provider: { get(interactive?: boolean): Promise<string>; signOut(): void } | null = null;
 let interactiveNext = false;
 let calApi: CalendarApi | null = null;
 let tasksApi: TasksApi | null = null;
 
 function connect(clientId: string, interactive: boolean) {
-  provider = webTokenProvider(clientId);
+  provider = isNativeApp() ? nativeTokenProvider() : webTokenProvider(clientId);
   interactiveNext = interactive;
   const token = () => {
     const i = interactiveNext; interactiveNext = false;

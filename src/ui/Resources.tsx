@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { isNativeApp, nativeError, nativeSave } from '../native';
 import { fileUrl, saveFile } from '../model/files';
 import { parseTags } from '../model/notes';
 import { linkLabel, normalizeUrl } from '../model/planner';
@@ -21,6 +22,12 @@ const icon = (r: Pick<Resource, 'fileName' | 'url'>) => {
 export async function openResource(r: Resource) {
   if (r.url) { window.open(r.url, '_blank', 'noopener'); return; }
   if (!r.fileId) return;
+  if (isNativeApp()) {
+    const u = await fileUrl(r.fileId);
+    if (!u) { notify('Este archivo aún no está en este dispositivo ni en Drive. Ábrelo en el dispositivo donde lo subiste y sincroniza.'); return; }
+    void nativeSave(await (await fetch(u)).blob(), r.fileName ?? r.title ?? 'archivo').catch(nativeError);
+    return;
+  }
   const w = window.open('', '_blank');
   const u = await fileUrl(r.fileId);
   if (!u) { w?.close(); notify('Este archivo aún no está en este dispositivo ni en Drive. Ábrelo en el dispositivo donde lo subiste y sincroniza.'); return; }
