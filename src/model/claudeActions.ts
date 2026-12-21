@@ -33,7 +33,7 @@ export type Accion = AccionBase & { correo?: string };
 type AccionBase =
   | { tipo: 'asistencia'; grupo: string; fecha: string; faltan?: string[]; justificadas?: string[]; retrasos?: string[]; restoPresentes?: boolean }
   | { tipo: 'familia'; grupo: string; tabla: string }
-  | { tipo: 'tarea'; texto: string; fecha?: string }
+  | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string }
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora'; texto: string; fecha?: string }
   | AccionAlumno
@@ -300,6 +300,14 @@ function one(a: Accion, out: Informe, key: string) {
       return;
     }
     case 'tarea': {
+      // `cambiar`: id de una tarea que ya existe (sale de leer cuaderno.json) → se cambian su texto y su fecha.
+      if (a.cambiar) {
+        const t = getDoc().todos[a.cambiar];
+        if (!t || t._del) { out.problemas.push(`No encuentro la tarea «${a.texto}».`); return; }
+        transact('Cambiar tarea (Claude)', (tx) => tx.patch('todos', t.id, { ...(a.texto ? { text: a.texto } : {}), ...(a.fecha ? { due: fecha(a.fecha) } : {}) }));
+        out.hecho.push(`Tarea cambiada: «${a.texto || t.text}»${a.fecha ? ` para el ${fecha(a.fecha).split('-').reverse().join('/')}` : ''}.`);
+        return;
+      }
       if (getDoc().todos[`td_c_${key}`]) return; // ya aplicada en otro dispositivo
       if (addTodo(a.texto, today(), { id: `td_c_${key}` })) {
         if (a.fecha) transact('Fecha de la tarea', (tx) => tx.patch('todos', `td_c_${key}`, { due: fecha(a.fecha) }), { auto: true });

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { live } from '../model/grading';
 import { addTodo, removeTodo, toggleTodo, updateTodo } from '../model/todos';
 import { __reset, getDoc } from '../model/store';
-import { syncTasksOnce, type GTask, type TasksApi, type TasksMeta } from './gtasks';
+import { resetTasksList, saveTasksMeta, syncTasksOnce, type GTask, type TasksApi, type TasksMeta } from './gtasks';
 
 const HOY = '2026-12-17';
 
@@ -98,5 +98,43 @@ describe('Google Tasks', () => {
     expect(g.tasks.size).toBe(1);
     expect(getDoc().todos[id].gtaskId).toBe(gtaskId);
     expect(first.meta.listId).toBe(r.meta.listId);
+  });
+
+  it('un dispositivo nuevo (ya enlazada la tarea) no la vuelve a subir', async () => {
+    const g = fakeTasks();
+    addTodo('Contestar a la familia', HOY);
+    await syncTasksOnce(g.api, { synced: {} }, g.now());
+    const r = await syncTasksOnce(g.api, { synced: {} }, g.now()); // sin listId: pasada completa
+    expect([...g.tasks.values()].filter((t) => !t.deleted).length).toBe(1);
+    expect(r.meta.listId).toBeTruthy();
+  });
+
+  it('quita de Google las copias repetidas', async () => {
+    const g = fakeTasks();
+    addTodo('Hacer el cuestionario', HOY);
+    const m = (await syncTasksOnce(g.api, { synced: {} }, g.now())).meta;
+    g.phone.add('Hacer el cuestionario', '2026-12-21');
+    const r = await syncTasksOnce(g.api, m, g.now());
+    expect([...g.tasks.values()].filter((t) => !t.deleted).length).toBe(1);
+    expect(live(getDoc().todos).length).toBe(1);
+    expect(r.removed).toBe(1);
+  });
+
+  it('«Rehacer la lista» deja solo lo de la app sin borrar nada de la app', async () => {
+    const g = fakeTasks();
+    addTodo('Una', HOY); addTodo('Dos', HOY);
+    const m = (await syncTasksOnce(g.api, { synced: {} }, g.now())).meta;
+    saveTasksMeta(m);
+    g.phone.add('Huérfana');
+    await syncTasksOnce(g.api, m, g.now());
+    removeTodo(live(getDoc().todos).find((t) => t.text === 'Huérfana')!.id);
+    // simula una huérfana que la app ya no conoce
+    g.phone.add('Fantasma');
+    const n = await resetTasksList(g.api);
+    expect(n).toBeGreaterThan(0);
+    await syncTasksOnce(g.api, { synced: {} }, g.now());
+    const vivas = [...g.tasks.values()].filter((t) => !t.deleted).map((t) => t.title).sort();
+    expect(vivas).toEqual(['Dos', 'Una']);
+    expect(live(getDoc().todos).map((t) => t.text).sort()).toEqual(['Dos', 'Una']);
   });
 });

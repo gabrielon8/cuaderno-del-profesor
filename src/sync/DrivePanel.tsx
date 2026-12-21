@@ -1,8 +1,9 @@
+import { ask, notify } from '../ui/dialogs';
 import { PasteOrdersButton } from '../ui/PasteOrders';
 import { useEffect, useState } from 'react';
 import { connectedEmail, loadGis, restDrive, webTokenProvider } from './drive';
 import { claudeLog, startSync, stopSync, syncNow, useSync, setExtraStep } from './sync';
-import { loadTasksSettings, restTasks, saveTasksSettings, saveTasksMeta, tasksOff, tasksStep, useTasksSync, LIST_NAME } from './gtasks';
+import { loadTasksSettings, resetTasksList, restTasks, type TasksApi, saveTasksSettings, saveTasksMeta, tasksOff, tasksStep, useTasksSync, LIST_NAME } from './gtasks';
 import { calendarOff, calendarStep, loadCalSettings, restCalendar, saveCalSettings, useCalSync, type CalendarApi, type CalendarInfo } from './gcal';
 
 const CID_KEY = 'cuaderno-gclient';
@@ -13,6 +14,7 @@ const put = (k: string, v: string | null) => { try { v === null ? localStorage.r
 let provider: ReturnType<typeof webTokenProvider> | null = null;
 let interactiveNext = false;
 let calApi: CalendarApi | null = null;
+let tasksApi: TasksApi | null = null;
 
 function connect(clientId: string, interactive: boolean) {
   provider = webTokenProvider(clientId);
@@ -22,7 +24,8 @@ function connect(clientId: string, interactive: boolean) {
     return provider!.get(i);
   };
   calApi = restCalendar(token);
-  const cal = calendarStep(calApi), tasks = tasksStep(restTasks(token));
+  tasksApi = restTasks(token);
+  const cal = calendarStep(calApi), tasks = tasksStep(tasksApi);
   setExtraStep(async () => { await cal(); await tasks(); });
   startSync(restDrive(token));
 }
@@ -148,6 +151,7 @@ function CalendarPanel() {
 function TasksPanel() {
   const t = useTasksSync();
   const [on, setOn] = useState(() => loadTasksSettings().on);
+  const [busy, setBusy] = useState(false);
   const toggle = (v: boolean) => {
     setOn(v);
     saveTasksSettings({ ...loadTasksSettings(), on: v });
@@ -166,6 +170,13 @@ function TasksPanel() {
           {t.phase === 'needs-consent' && <>Falta tu permiso para usar Google Tasks. <button onClick={() => reconnect()}>Dar permiso</button></>}
           {t.phase === 'error' && <span className="err">No se pudieron sincronizar las tareas: {t.error}</span>}
         </p>
+        <p><button disabled={busy || !tasksApi} onClick={async () => {
+          if (!tasksApi || !(await ask(`Se vaciará la lista «${LIST_NAME}» de Google Tasks y se volverá a llenar con las tareas de la app. Sirve si en el widget salen tareas repetidas o que no están en la app. Las tareas de la app no cambian. ¿Seguimos?`))) return;
+          setBusy(true);
+          try { const n = await resetTasksList(tasksApi); await syncNow(); notify(`Hecho: quitadas ${n} tareas del widget y vueltas a poner las de la app.`); }
+          catch (e: any) { notify(`No se pudo: ${e?.message ?? e}`); }
+          finally { setBusy(false); }
+        }}>🧹 Rehacer la lista del widget</button></p>
         <p className="hint">En el móvil, instala <b>Google Tasks</b>, mantén pulsada la pantalla de inicio › Widgets › Tasks y elige la lista «{LIST_NAME}».
           Lo que taches o apuntes ahí llega a la app en la siguiente sincronización (cada 5 minutos con la app abierta, o al volver a ella).
           Las importantes salen con ⭐ delante, y las que tienen fecha aparecen también en Google Calendar.</p>

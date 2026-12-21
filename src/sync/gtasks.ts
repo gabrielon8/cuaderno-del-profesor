@@ -168,13 +168,17 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
     if (e?.status === 404) { saveTasksMeta({ synced: {} }); throw new TasksError('La lista «Cuaderno» ya no existe en Google Tasks; se creará otra en la siguiente sincronización.', 404); }
     throw e;
   }
+  // En una pasada completa (lista nueva, otro dispositivo o «Rehacer») lo borrado en Google no cuenta:
+  // si no, al rehacer la lista se borrarían también las tareas de la app.
+  if (fresh) items = items.filter((g) => !g.deleted);
+  const inGoogle = new Set(items.filter((g) => !g.deleted).map((g) => g.id));
   const doc = getDoc();
   const todos = live(doc.todos);
   const byG = new Map(Object.values(doc.todos).filter((t) => t.gtaskId).map((t) => [t.gtaskId!, t]));
   const incoming = emptyDoc();
   let ts = Math.max(now, ...Object.values(doc.todos).map((r) => r._ts + 1));
   let order = Math.max(0, ...todos.map((t) => t.order + 1));
-  let pulled = 0;
+  let pulled = 0, removed = 0;
   for (const g of items) {
     let local = byG.get(g.id);
     // Sin enlazar: ¿la subió otro dispositivo mientras aquí también estaba sin subir?
@@ -184,6 +188,13 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
       if (twin) {
         incoming.todos[twin.id] = { ...twin, gtaskId: g.id, _ts: ts, _dev: 'gtasks' };
         synced[twin.id] = ts++; pulled++;
+        continue;
+      }
+      // Copia repetida en Google de una tarea que ya está enlazada con otra: se quita de Google.
+      const dup = p ? todos.find((t) => t.gtaskId && t.gtaskId !== g.id && t.text === p.text && inGoogle.has(t.gtaskId)) : undefined;
+      if (dup) {
+        try { await api.remove(listId, g.id); removed++; } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
+        inGoogle.delete(g.id);
         continue;
       }
     }
@@ -203,7 +214,7 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
   if (pulled) mergeIn({ ...incoming, schema: emptyDoc().schema });
 
   // 2. Subir.
-  let pushed = 0, removed = 0;
+  let pushed = 0;
   const links = emptyDoc();
   for (const t of Object.values(getDoc().todos)) {
     if (synced[t.id] === t._ts) continue;
@@ -217,7 +228,8 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
     }
     const body = todoToGoogle(t);
     let gid = t.gtaskId;
-    if (gid && !fresh) {
+    // En una pasada completa se reutiliza la tarea de Google si sigue ahí (si no, saldría repetida).
+    if (gid && (!fresh || inGoogle.has(gid))) {
       try { await api.patch(listId, gid, body); } catch (e: any) { if (e?.status !== 404) throw e; gid = undefined; }
     } else gid = undefined;
     if (!gid) {
@@ -232,6 +244,18 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
   const all = getDoc().todos;
   for (const id of Object.keys(synced)) if (!all[id]) delete synced[id];
   return { pulled, pushed, removed, meta: { listId, lastPull: startedAt, synced } };
+}
+
+/** Vacía la lista «Cuaderno» de Google Tasks; la siguiente sincronización la vuelve a llenar desde la app. */
+export async function resetTasksList(api: TasksApi): Promise<number> {
+  const listId = await ensureList(api, loadTasksMeta().listId ?? loadTasksSettings().listId);
+  let n = 0;
+  for (const g of await api.list(listId)) {
+    if (g.deleted) continue;
+    try { await api.remove(listId, g.id); n++; } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
+  }
+  saveTasksMeta({ synced: {} }); // sin listId: pasada completa
+  return n;
 }
 
 // ---------- Estado para la interfaz ----------
