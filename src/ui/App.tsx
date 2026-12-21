@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { applyPrints } from '../model/prints';
 import { PrintsView } from './Prints';
 import { syncDigest } from '../model/digest';
-import { createGroup, createNotebook, DEFAULT_CATEGORIES } from '../model/actions';
+import { createGroup, createNotebook, DEFAULT_CATEGORIES, ensureListNumbers } from '../model/actions';
 import { applyTemplate, builtinTopic, copyNotebookStructure, templatesFor } from '../model/templates';
 import { TemplatesModal, WeightWarnings } from './Templates';
 import { live } from '../model/grading';
@@ -84,6 +84,8 @@ export function App() {
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   // Reglas de vigilancia: si alguna salta, crea su tarea (una vez).
   useEffect(() => { const t = setTimeout(() => applyWatchRules(today()), 300); return () => clearTimeout(t); }, [doc]);
+  // Número de lista para los alumnos que aún no lo tienen.
+  useEffect(() => { const t = setTimeout(() => ensureListNumbers(), 500); return () => clearTimeout(t); }, [doc]);
   // 🖨 Imprimir: prepara lo de las tutorías y juntas que se acercan (y su aviso la víspera).
   useEffect(() => { const t = setTimeout(() => applyPrints(today()), 500); return () => clearTimeout(t); }, [doc]);
   // Avisos de tareas a horas fijas (eventos de Google Calendar con aviso).

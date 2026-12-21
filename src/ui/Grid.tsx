@@ -75,6 +75,8 @@ function subLabel(doc: Doc, n: Node): string {
 }
 
 export const fullName = (s: Student) => `${s.lastName}, ${s.firstName}`;
+/** Con número de lista delante: «5. García, Pepe». */
+export const listName = (s: Student) => `${s.num ? `${s.num}. ` : ''}${fullName(s)}`;
 type SortMode = 'list' | 'name' | 'grade';
 const SORT_LABEL: Record<SortMode, string> = { list: 'Orden de lista', name: 'Apellidos A-Z', grade: 'Nota (de mayor a menor)' };
 
@@ -89,7 +91,7 @@ function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
   return (
     <th className="sticky-col name-cell clickable" title="Ver ficha del alumno" onClick={() => openStudent(s.id, notebook.id)}>
       {s.photo && <img src={s.photo} alt="" className="avatar" />}
-      <span>{fullName(s)}</span>
+      <span>{listName(s)}</span>
       {s.dea && <span className="tag" title="DEA">DEA</span>}
       {s.compensatoria?.includes(notebook.id) && <span className="tag comp" title="Compensatoria">C</span>}
     </th>

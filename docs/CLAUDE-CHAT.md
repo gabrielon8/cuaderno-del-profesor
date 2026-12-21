@@ -259,3 +259,6 @@ El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadr
 - `tarea` admite `"fecha": "AAAA-MM-DD"` (fecha límite).
 - En `documento`, el `texto` puede llevar huecos (`{alumno}`, `{grupo}`, `{faltas}`, `{anotaciones}`, `{familia}`…, los mismos de las plantillas propias): la app los rellena con los datos del alumno.
 - Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Baddy Vega", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.
+
+## Número de lista
+Cada alumno tiene número de lista (`num` en `students`). En cualquier orden se puede nombrar a un alumno por su número dentro del grupo: `"5"`, `"el 5"` o `"nº 5"` (p. ej. `"faltan": ["5", "12"]`). Si el maestro dice un número, úsalo tal cual; si dice un nombre, usa el nombre.

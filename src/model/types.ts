@@ -41,6 +41,8 @@ export interface Student extends Meta {
   firstName: string;
   lastName: string;
   order: number;
+  /** Número de lista (fijo aunque cambie el orden; se puede editar). */
+  num?: number;
   photo?: string; // data URL (pequeña)
   dea?: boolean;
   /** Ids de cuaderno (asignatura) en los que el alumno es de compensatoria. */

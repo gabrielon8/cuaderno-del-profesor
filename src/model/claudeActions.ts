@@ -133,6 +133,9 @@ export function findGroup(doc: Doc, name: string): Group | undefined {
 
 /** Alumno por nombre; también por el principio del nombre («Javi» → Javier) si solo hay uno. */
 export function findStudent(list: Student[], name: string): Student | undefined {
+  // «5», «nº 5», «el 5», «número 5»: por número de lista.
+  const n = name.trim().toLowerCase().match(/^(?:el\s+)?(?:n(?:º|o|úm(?:ero)?|um(?:ero)?)?\.?\s*)?(\d{1,2})$/);
+  if (n) return list.find((s) => s.num === Number(n[1]));
   const hit = matchStudent(name, list);
   if (hit) return hit;
   const words = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[\s,]+/).filter((w) => w.length >= 3);
