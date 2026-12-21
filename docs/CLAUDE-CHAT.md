@@ -267,5 +267,7 @@ Cada día lectivo con clases, «🖨 Imprimir» tiene el «📝 Informe de clase
 ## Número de lista
 Cada alumno tiene número de lista (`num` en `students`). En cualquier orden se puede nombrar a un alumno por su número dentro del grupo: `"5"`, `"el 5"` o `"nº 5"` (p. ej. `"faltan": ["5", "12"]`). Si el maestro dice un número, úsalo tal cual; si dice un nombre, usa el nombre.
 
+- Ordenar la lista por apellidos (como Raíces) y numerarla 1, 2, 3…: `{ "tipo": "ordenar", "grupo": "3.º A" }`.
+
 ## Limpiar alumnos duplicados
 `{ "tipo": "limpiar", "alumnos": ["<id>"], "renombrar": [{ "id": "<id>", "nombre": "…", "apellidos": "…" }] }`: quita esos alumnos con todo lo suyo (notas, asistencia, casillas…) y corrige nombres. Usa ids leídos de `cuaderno.json` y pide antes el visto bueno del maestro.

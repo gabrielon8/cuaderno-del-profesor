@@ -51,11 +51,10 @@ function Counts({ c }: { c: { F: number; FJ: number; R: number } }) {
 export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: string; initialDate?: string }) {
   const [date, setDate] = useState(initialDate ?? today());
   const [view, setView] = useState<'day' | 'week'>(() => (localStorage.getItem('asistencia-vista') === 'week' ? 'week' : 'day'));
-  const [extra, setExtra] = useState<{ term: boolean; year: boolean }>({ term: false, year: false });
   const students = live(doc.students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
   const all = live(doc.attendance).filter((a) => a.groupId === groupId);
   const R = ranges(date);
-  const cols: Range[] = [R.week, R.month, ...(extra.term ? [R.term] : []), ...(extra.year ? [R.year] : [])];
+  const cols: Range[] = [R.week, R.month, R.term, R.year];
   const count = (sid: string, r: Range) => {
     const c = { F: 0, FJ: 0, R: 0 };
     for (const a of all) if (a.studentId === sid && a.date >= r.from && a.date <= r.to && a.status !== 'P') c[a.status as 'F' | 'FJ' | 'R']++;
@@ -78,14 +77,6 @@ export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: s
         <button title={view === 'week' ? 'Semana siguiente' : 'Día siguiente'} onClick={() => step(1)}>▶</button>
         {!isToday && <button onClick={() => setDate(today())}>Hoy</button>}
         {view === 'day' && <button onClick={() => allPresent(groupId, date)}>Todos presentes</button>}
-        <span className="spacer" />
-        {view === 'day' && <>
-          <span className="hint">Ver también:</span>
-          <div className="seg">
-            <button className={extra.term ? 'on' : ''} onClick={() => setExtra({ ...extra, term: !extra.term })}>Trimestre</button>
-            <button className={extra.year ? 'on' : ''} onClick={() => setExtra({ ...extra, year: !extra.year })}>Curso</button>
-          </div>
-        </>}
       </div>
       {view === 'week' ? <WeekView doc={doc} groupId={groupId} date={date} onDay={(d) => { setDate(d); setV('day'); }} /> : <>
         <p className="hint" style={{ margin: '4px 0' }}>{longDate(date)}{off ? ` · ${weekday(date) > 5 ? 'fin de semana' : dayOffNote(doc, date) || 'no lectivo'}` : ''}</p>
@@ -111,7 +102,7 @@ export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: s
             })}
           </tbody>
         </table>
-        <p className="hint">Semana: {R.week.title.toLowerCase()} · Mes: {R.month.title}{extra.term ? ` · ${R.term.title}` : ''}{extra.year ? ` · ${R.year.title}` : ''}. F = sin justificar, FJ = justificada, R = retraso.</p>
+        <p className="hint">Semana: {R.week.title.toLowerCase()} · Mes: {R.month.title} · {R.term.title} · {R.year.title}. F = sin justificar, FJ = justificada, R = retraso.</p>
       </>}
     </div>
   );

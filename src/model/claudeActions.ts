@@ -12,7 +12,7 @@ import { describeRule, removeWatchRule, saveWatchRule } from './watch';
 import { addTodo, removeTodo } from './todos';
 import { addSanction, nextSchoolDays, sanctionsOn, setSanctionDone } from './sanctions';
 import { NP, childrenOf, colMax, parseGradeInput } from './grading';
-import { addNode, createGroup, createNotebook, removeNotebook, fitSiblingsTo100, removeGroup, renameGroup, setGrade, suggestedPercent } from './actions';
+import { addNode, createGroup, createNotebook, removeNotebook, fitSiblingsTo100, removeGroup, renameGroup, setGrade, sortGroupAlpha, suggestedPercent } from './actions';
 import { periodsOf as termPeriods, setGroupObs, setJuntaObs } from './junta';
 import { notebookAt, periodsOf as dayPeriods, replaceTimetable, saveHoliday, saveSession, termRanges } from './planner';
 import { addActa, syncEventTutoria } from './familyLog';
@@ -54,6 +54,7 @@ type AccionBase =
   | { tipo: 'horario'; franjas: { inicio: string; fin: string; nombre?: string }[]; clases: { dia: string | number; inicio: string; grupo?: string; asignatura?: string; texto?: string }[] }
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
+  | { tipo: 'ordenar'; grupo: string }
   | { tipo: 'limpiar'; tareas?: string[]; anotaciones?: string[]; apuntes?: string[]; alumnos?: string[]; renombrar?: { id: string; nombre?: string; apellidos?: string }[] }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
@@ -700,6 +701,12 @@ function one(a: Accion, out: Informe, key: string) {
         ...(tags.length ? { tags } : {}), ...(a.notas ? { notes: a.notas } : {}), ...(a.asignatura ? { subject: a.asignatura } : {}),
       } as any));
       out.hecho.push(`Recurso «${a.titulo}» en «${a.carpeta || 'Otros'}».`);
+      return;
+    }
+    case 'ordenar': {
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const n = sortGroupAlpha(gs.g.id);
+      out.hecho.push(`Lista de ${gs.g.name} ordenada por apellidos y numerada del 1 al ${n}.`);
       return;
     }
     case 'limpiar': {

@@ -408,6 +408,15 @@ export function ensureListNumbers(doc = getDoc()): number {
   return todo.length;
 }
 
+/** Ordena la lista por apellidos y nombre (como Raíces) y la numera 1, 2, 3… */
+export function sortGroupAlpha(groupId: string): number {
+  const coll = new Intl.Collator('es', { sensitivity: 'base' });
+  const list = live(getDoc().students).filter((s) => s.groupId === groupId)
+    .sort((a, b) => coll.compare(a.lastName.trim(), b.lastName.trim()) || coll.compare(a.firstName.trim(), b.firstName.trim()));
+  transact('Ordenar la lista por apellidos', (tx) => list.forEach((s, i) => tx.patch('students', s.id, { order: i, num: i + 1 })));
+  return list.length;
+}
+
 /** Vuelve a numerar 1, 2, 3… siguiendo el orden actual de la lista. */
 export function renumberGroup(groupId: string) {
   const list = live(getDoc().students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
