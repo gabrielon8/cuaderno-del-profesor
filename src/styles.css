@@ -99,6 +99,14 @@ table.list { border-collapse: collapse; width: 100%; background: #fff; }
 .att.on.att-F { background: var(--red); color: #fff; }
 .att.on.att-FJ { background: #ef6c00; color: #fff; }
 .att.on.att-R { background: #6a1b9a; color: #fff; }
+.att-counts { display: inline-flex; gap: 6px; white-space: nowrap; font-size: .9em; }
+.att-counts .c-F { color: var(--red); font-weight: 600; }
+.att-counts .c-FJ { color: #ef6c00; }
+.att-counts .c-R { color: #6a1b9a; }
+.attendance.week td, .attendance.week th { text-align: center; }
+.attendance.week td:first-child, .attendance.week th:first-child { text-align: left; }
+.attendance.week .att { min-width: 34px; }
+.attendance.week th.today { background: #e3f2fd; }
 .backups li { margin: 4px 0; display: flex; gap: 8px; align-items: center; }
 
 /* Diálogos */
