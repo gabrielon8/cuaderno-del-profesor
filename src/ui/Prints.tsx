@@ -87,8 +87,8 @@ function PrintRow({ doc, it, onOpen, onOpenGroup }: { doc: Doc; it: PrintItem; o
         <span className="spacer" />
         {it.kind === 'junta'
           ? <JuntaButtons doc={doc} it={it} onOpenGroup={onOpenGroup} />
-          : it.kind === 'archivo' ? <button className="primary" onClick={() => openFile(it)}>Abrir e imprimir</button>
-          : <button className="primary" onClick={onOpen}>Ver e imprimir</button>}
+          : it.kind === 'archivo' ? <button className="primary" onClick={() => openFile(it)}>🖨 Imprimir</button>
+          : <button className="primary" onClick={onOpen}>Revisar e imprimir</button>}
         <button className="small" onClick={() => markPrinted(it.id, t, !it.printed)}>{it.printed ? 'Desmarcar' : '✓ Ya impreso'}</button>
         <button className="small" onClick={remove}>Quitar</button>
       </div>
@@ -114,15 +114,18 @@ function JuntaButtons({ doc, it, onOpenGroup }: { doc: Doc; it: PrintItem; onOpe
   const periods = groupPeriods(doc, it.groupId);
   const period = it.period ?? 'T1';
   const label = periods.find((x) => x.key === period)?.label ?? period;
-  const pdf = (f: () => Promise<void>) => f().catch(fail);
+  const pdf = async (f: (ex: typeof import('../model/export')) => Promise<void>) => {
+    const ex = await import('../model/export');
+    await ex.printing(() => f(ex)).catch(fail);
+  };
   return <>
     <select value={period} onChange={(e) => transact('Periodo de la junta', (tx) => tx.patch('prints', it.id, { period: e.target.value }))}>
       {periods.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
     </select>
     <button onClick={() => onOpenGroup(it.groupId!)}>Revisar informes</button>
-    <button onClick={() => pdf(async () => (await import('../model/export')).exportReportsPdf(doc, it.groupId!, period, label, 'junta'))}>PDF junta</button>
-    <button onClick={() => pdf(async () => (await import('../model/export')).exportReportsPdf(doc, it.groupId!, period, label, 'family'))}>PDF familias</button>
-    <button onClick={() => pdf(async () => (await import('../model/export')).exportActaPdf(doc, it.groupId!, period, label))}>PDF acta</button>
+    <button onClick={() => pdf((ex) => ex.exportReportsPdf(doc, it.groupId!, period, label, 'junta'))}>🖨 Junta</button>
+    <button onClick={() => pdf((ex) => ex.exportReportsPdf(doc, it.groupId!, period, label, 'family'))}>🖨 Familias</button>
+    <button onClick={() => pdf((ex) => ex.exportActaPdf(doc, it.groupId!, period, label))}>🖨 Acta</button>
   </>;
 }
 
@@ -133,17 +136,20 @@ function TutoriaPrint({ doc, it, onClose }: { doc: Doc; it: PrintItem; onClose: 
   const [guion, setGuion] = useState(true);
   const [acta, setActa] = useState(true);
   const save = () => { if (text !== (it.text ?? auto)) transact('Guion de la tutoría', (tx) => tx.patch('prints', it.id, { text: text === auto ? undefined : text })); };
-  const pdf = async () => {
+  const pdf = async (toPrinter = true) => {
     save();
     if (!it.studentId) return;
-    (await import('../model/export')).exportTutoriaPdf(doc, it.studentId, it.date, it.time, text, { guion, acta }).catch(fail);
+    const ex = await import('../model/export');
+    await (toPrinter ? ex.printing(run) : run()).catch(fail);
+    function run() { return ex.exportTutoriaPdf(doc, it.studentId!, it.date, it.time, text, { guion, acta }); }
   };
   return (
     <Modal wide title={`🖨 ${it.title}`} onClose={() => { save(); onClose(); }} actions={<>
       {it.text && <button onClick={() => { setText(auto); transact('Guion de la tutoría', (tx) => tx.patch('prints', it.id, { text: undefined })); }}>Volver a generarlo</button>}
       <span className="spacer" />
       <button onClick={() => { save(); onClose(); }}>Cerrar</button>
-      <button className="primary" disabled={!guion && !acta} onClick={pdf}>PDF para imprimir</button>
+      <button disabled={!guion && !acta} onClick={() => pdf(false)}>⬇ PDF</button>
+      <button className="primary" disabled={!guion && !acta} onClick={() => pdf()}>🖨 Imprimir</button>
     </>}>
       <p className="hint">{when(it)}. El guion sale de la ficha del alumno (lo que va bien, cómo va en cada área, lo que se repite, el juego, acuerdos anteriores…). Puedes cambiarlo aquí; tus cambios se guardan.</p>
       <textarea rows={16} value={text} onChange={(e) => setText(e.target.value)} style={{ width: '100%' }} />
@@ -185,7 +191,12 @@ function TextPrint({ doc, it, onClose }: { doc: Doc; it: PrintItem; onClose: () 
     const t = studentDocText(getDoc(), it.kind as StudentDocKind, it.studentId, it.from, it.to ?? it.from);
     setText(t); transact('Texto del documento', (tx) => tx.patch('prints', it.id, { text: t }));
   };
-  const pdf = async () => { save(); (await import('../model/export')).exportTextPdf(text, it.title).catch(fail); };
+  const pdf = async (toPrinter = true) => {
+    save();
+    const ex = await import('../model/export');
+    const run = () => ex.exportTextPdf(text, it.title);
+    await (toPrinter ? ex.printing(run) : run()).catch(fail);
+  };
   const [tplName, setTplName] = useState<string | null>(null);
   return (
     <Modal wide title={`🖨 ${it.title}`} onClose={() => { save(); onClose(); }} actions={<>
@@ -193,7 +204,8 @@ function TextPrint({ doc, it, onClose }: { doc: Doc; it: PrintItem; onClose: () 
       <button onClick={() => setTplName(it.title.split(' · ')[0])}>💾 Guardar como plantilla</button>
       <span className="spacer" />
       <button onClick={() => { save(); onClose(); }}>Cerrar</button>
-      <button className="primary" onClick={pdf}>PDF para imprimir</button>
+      <button onClick={() => pdf(false)}>⬇ PDF</button>
+      <button className="primary" onClick={() => pdf()}>🖨 Imprimir</button>
     </>}>
       <p className="hint">Sale de lo apuntado en la app. Revísalo y completa lo que falta (donde pone «…»). Tus cambios se guardan.</p>
       {tplName !== null && (
@@ -258,23 +270,23 @@ function NewDocModal({ doc, onClose, onCreated }: { doc: Doc; onClose: () => voi
   );
 }
 
-/** Abre el documento subido en otra pestaña (desde ahí se imprime). Si es un Word, el navegador lo descarga y se abre con Word. */
+/** Documento subido: abre directamente la ventana de imprimir. Un Word se descarga (el navegador no sabe imprimirlo). */
 async function openFile(it: PrintItem) {
   if (!it.fileId) return;
-  const w = window.open('', '_blank'); // se abre ya, antes de esperar, para que el navegador no lo bloquee
   const url = await fileUrl(it.fileId);
   if (!url) {
-    w?.close();
     notify('Este documento se subió en otro dispositivo y aún no está en Drive. Abre la app en ese dispositivo para que se sincronice y vuelve a probar.');
     return;
   }
-  const isWord = /\.(docx?|odt|rtf)$/i.test(it.fileName ?? it.fileId);
-  if (w && !isWord) { w.location.href = url; return; }
-  w?.close();
-  const a = document.createElement('a');
-  a.href = url; a.download = it.fileName ?? it.fileId;
-  a.click();
-  if (isWord) notify('Se ha descargado. Ábrelo con Word (o con Google Docs) e imprímelo desde ahí.');
+  const name = it.fileName ?? it.fileId;
+  const blob = await (await fetch(url)).blob();
+  if (/\.(docx?|odt|rtf)$/i.test(name)) {
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+    notify('Los Word no se pueden imprimir desde el navegador: se ha descargado. Ábrelo con Word (o Google Docs) e imprímelo desde ahí.');
+    return;
+  }
+  const type = blob.type || (/\.pdf$/i.test(name) ? 'application/pdf' : /\.png$/i.test(name) ? 'image/png' : 'image/jpeg');
+  (await import('../model/export')).printBlob(blob.type ? blob : new Blob([blob], { type }), name);
 }
 
 function UploadModal({ doc, onClose }: { doc: Doc; onClose: () => void }) {

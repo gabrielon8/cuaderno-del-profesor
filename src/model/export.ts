@@ -11,7 +11,47 @@ import {
   blockMeans, calInfo, CALS, groupSheet, juntaId, juntaRow, pct, statsOf, type Period as JPeriod,
 } from './junta';
 
+/** Mientras está activo, los PDF no se descargan: se abre directamente la ventana de imprimir (🖨 Imprimir). */
+let printMode = false;
+/** Hace `f` (que crea un PDF) y, en vez de descargarlo, abre la ventana de imprimir. */
+export async function printing(f: () => Promise<void>) {
+  printMode = true;
+  try { await f(); } finally { printMode = false; }
+}
+
+/** ¿Puede este navegador enseñar un PDF dentro de la página? (ordenador sí; móvil Android no). */
+const canShowPdf = () => typeof navigator !== 'undefined' && (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false;
+
+/**
+ * Abre la ventana de imprimir del navegador con un PDF o una foto, sin descargarlo.
+ * Si el navegador no sabe enseñar PDF (móvil), lo abre en otra pestaña, donde se imprime desde el menú.
+ */
+export function printBlob(blob: Blob, name = 'documento.pdf') {
+  const url = URL.createObjectURL(blob);
+  const isImg = blob.type.startsWith('image/');
+  if (!isImg && !canShowPdf()) {
+    const w = window.open(url, '_blank');
+    if (!w) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;';
+  const go = () => setTimeout(() => {
+    try { f.contentWindow?.focus(); f.contentWindow?.print(); }
+    catch { window.open(url, '_blank'); }
+  }, 300);
+  f.onload = go;
+  if (isImg) f.srcdoc = `<!doctype html><html><head><style>@page{margin:10mm}html,body{margin:0;height:100%}img{max-width:100%;max-height:100%;display:block;margin:auto}</style></head><body><img src="${url}"></body></html>`;
+  else f.src = url;
+  document.body.appendChild(f);
+  // Se quita al rato (cerrar la ventana de imprimir no avisa en todos los navegadores).
+  setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 10 * 60_000);
+}
+
 export function downloadBlob(blob: Blob, name: string) {
+  if (printMode && (blob.type === 'application/pdf' || name.endsWith('.pdf'))) return printBlob(blob, name);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
