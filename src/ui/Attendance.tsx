@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { allPresent, setAttendance } from '../model/actions';
 import { live } from '../model/grading';
 import type { AttendanceStatus, Doc } from '../model/types';
-import { fullName } from './Grid';
+import { listName } from './Grid';
 
 const STATUSES: { s: AttendanceStatus; label: string }[] = [
   { s: 'P', label: 'Presente' }, { s: 'F', label: 'Falta' }, { s: 'FJ', label: 'Justificada' }, { s: 'R', label: 'Retraso' },
@@ -35,7 +35,7 @@ export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: s
             const st = cur && !cur._del ? cur.status : null;
             return (
               <tr key={s.id}>
-                <td>{fullName(s)}{sanctionsOn(doc, date, groupId).some((x) => x.studentId === s.id && !isDone(doc, x)) && <span className="tag red" title="Castigado hoy"> ⛔</span>}</td>
+                <td>{listName(s)}{sanctionsOn(doc, date, groupId).some((x) => x.studentId === s.id && !isDone(doc, x)) && <span className="tag red" title="Castigado hoy"> ⛔</span>}</td>
                 <td className="att-btns">
                   {STATUSES.map(({ s: code, label }) => (
                     <button key={code} title={label} className={`att att-${code}${st === code ? ' on' : ''}`}

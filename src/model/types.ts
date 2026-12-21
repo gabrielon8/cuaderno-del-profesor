@@ -41,6 +41,8 @@ export interface Student extends Meta {
   firstName: string;
   lastName: string;
   order: number;
+  /** Número de lista (fijo aunque cambie el orden; se puede editar). */
+  num?: number;
   photo?: string; // data URL (pequeña)
   dea?: boolean;
   /** Ids de cuaderno (asignatura) en los que el alumno es de compensatoria. */
@@ -594,6 +596,8 @@ export interface WatchRule extends Meta {
 export interface Setting extends Meta {
   id: string;
   times?: string[];
+  /** id «nombres»: cómo se ven los alumnos en las listas (completo, corto, nombre, inicial). */
+  style?: string;
   /** id «informes»: plantillas de informe por alumno del maestro (cambian o amplían las de serie). */
   reportTpls?: ReportTpl[];
   /** id «imprimir»: qué se prepara solo para imprimir y con cuánta antelación. */

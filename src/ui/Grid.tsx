@@ -75,6 +75,23 @@ function subLabel(doc: Doc, n: Node): string {
 }
 
 export const fullName = (s: Student) => `${s.lastName}, ${s.firstName}`;
+export type NameStyle = 'completo' | 'corto' | 'nombre' | 'inicial';
+export const NAME_STYLES: [NameStyle, string][] = [
+  ['completo', 'García López, Pepe'], ['corto', 'Pepe G.'], ['nombre', 'Pepe'], ['inicial', 'P.'],
+];
+/** Lo pone App al cambiar el ajuste «nombres» (Alumnos › Nombres en las listas). */
+let nameStyle: NameStyle = 'completo';
+export const setNameStyle = (s: string | undefined) => { nameStyle = (NAME_STYLES.some(([k]) => k === s) ? s : 'completo') as NameStyle; };
+const shownName = (s: Student) => {
+  const first = s.firstName.trim().split(/\s+/)[0] ?? '';
+  const sur = s.lastName.trim()[0] ?? '';
+  if (nameStyle === 'corto') return `${first}${sur ? ` ${sur}.` : ''}`;
+  if (nameStyle === 'nombre') return first;
+  if (nameStyle === 'inicial') return `${first[0] ?? ''}.`;
+  return fullName(s);
+};
+/** Con número de lista delante: «5. García, Pepe» (o en corto, según el ajuste). */
+export const listName = (s: Student) => `${s.num ? `${s.num}. ` : ''}${shownName(s)}`;
 type SortMode = 'list' | 'name' | 'grade';
 const SORT_LABEL: Record<SortMode, string> = { list: 'Orden de lista', name: 'Apellidos A-Z', grade: 'Nota (de mayor a menor)' };
 
@@ -89,7 +106,7 @@ function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
   return (
     <th className="sticky-col name-cell clickable" title="Ver ficha del alumno" onClick={() => openStudent(s.id, notebook.id)}>
       {s.photo && <img src={s.photo} alt="" className="avatar" />}
-      <span>{fullName(s)}</span>
+      <span>{listName(s)}</span>
       {s.dea && <span className="tag" title="DEA">DEA</span>}
       {s.compensatoria?.includes(notebook.id) && <span className="tag comp" title="Compensatoria">C</span>}
     </th>

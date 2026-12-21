@@ -1,10 +1,11 @@
 import { ClaudeGuideButton, PasteOrdersButton } from './PasteOrders';
 import { FichaInicial } from './FichaInicial';
 import { useRef, useState } from 'react';
-import { addStudents } from '../model/actions';
+import { addStudents, renumberGroup } from '../model/actions';
 import { live } from '../model/grading';
 import { parseStudentFile, splitFull, type ParsedStudent } from '../model/importStudents';
 import { transact } from '../model/store';
+import { NAME_STYLES } from './Grid';
 import type { Doc, Student } from '../model/types';
 import { Modal } from './Modal';
 import { ask } from './dialogs';
@@ -44,6 +45,12 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
           e.target.value = '';
         }} />
         <button onClick={sortAlpha}>Ordenar A-Z</button>
+        <label title="Cómo salen los alumnos en el cuaderno, la asistencia y las listas (aquí y en la ficha siempre se ve el nombre completo)">Nombres en las listas{' '}
+          <select value={doc.settings?.nombres && !doc.settings.nombres._del ? doc.settings.nombres.style ?? 'completo' : 'completo'}
+            onChange={(e) => transact('Nombres en las listas', (tx) => tx.put('settings', { id: 'nombres', style: e.target.value }))}>
+            {NAME_STYLES.map(([k, ex]) => <option key={k} value={k}>{ex}</option>)}
+          </select></label>
+        <button title="Pone 1, 2, 3… siguiendo el orden de la lista" onClick={() => ask('¿Volver a numerar la lista 1, 2, 3… en el orden en que se ve ahora?').then((ok) => ok && renumberGroup(groupId))}>Renumerar</button>
         <button onClick={() => setFamilyOpen(true)}>👪 Datos de familias…</button>
         <button onClick={() => setFichaOpen(true)}>📋 Ficha inicial de la clase…</button>
         <button onClick={() => setExportOpen(true)}>⬇ Exportar datos…</button>
@@ -67,7 +74,7 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
         <tbody>
           {students.map((s, i) => (
             <tr key={s.id}>
-              <td>{i + 1}</td>
+              <td>{s.num ?? i + 1}</td>
               <td>{s.photo ? <img className="avatar" src={s.photo} alt="" /> : ''}</td>
               <td><a className="link" onClick={() => openStudent(s.id)}>{s.lastName}</a></td>
               <td><a className="link" onClick={() => openStudent(s.id)}>{s.firstName}</a></td>
@@ -107,7 +114,7 @@ function StudentEditor({ s, notebooks, onClose }: { s: Student; notebooks: Doc['
   });
   const save = () => {
     transact('Editar alumno', (tx) => tx.patch('students', s.id, {
-      firstName: f.firstName.trim(), lastName: f.lastName.trim(), dea: f.dea || undefined,
+      firstName: f.firstName.trim(), lastName: f.lastName.trim(), dea: f.dea || undefined, num: Number(f.num) > 0 ? Number(f.num) : undefined,
       compensatoria: f.compensatoria?.length ? f.compensatoria : undefined,
       gameUser: f.gameUser?.trim() || undefined, photo: f.photo, notes: f.notes?.trim() || undefined,
     }));
@@ -124,6 +131,7 @@ function StudentEditor({ s, notebooks, onClose }: { s: Student; notebooks: Doc['
       <button onClick={onClose}>Cancelar</button>
       <button className="primary" onClick={save}>Guardar</button>
     </>}>
+      <label className="field"><span>Número de lista</span><input type="number" min={1} style={{ width: 80 }} value={f.num ?? ''} onChange={(e) => setF({ ...f, num: e.target.value ? Number(e.target.value) : undefined })} /></label>
       <label className="field"><span>Nombre</span><input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></label>
       <label className="field"><span>Apellidos</span><input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={!!f.dea} onChange={(e) => setF({ ...f, dea: e.target.checked })} /> DEA</label>

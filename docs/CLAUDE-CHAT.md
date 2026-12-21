@@ -263,3 +263,9 @@ El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadr
 ## Informe de clases del día
 
 Cada día lectivo con clases, «🖨 Imprimir» tiene el «📝 Informe de clases»: por clase, los contenidos (el `plan` de la sesión en la planificación) y «cómo ha ido» (el `diary`). Si el maestro cuenta en el chat qué ha trabajado o cómo ha ido una clase, va a la sesión de ese día (`sesion` con `detalle` = contenidos o `diario` = cómo ha ido).
+
+## Número de lista
+Cada alumno tiene número de lista (`num` en `students`). En cualquier orden se puede nombrar a un alumno por su número dentro del grupo: `"5"`, `"el 5"` o `"nº 5"` (p. ej. `"faltan": ["5", "12"]`). Si el maestro dice un número, úsalo tal cual; si dice un nombre, usa el nombre.
+
+## Limpiar alumnos duplicados
+`{ "tipo": "limpiar", "alumnos": ["<id>"], "renombrar": [{ "id": "<id>", "nombre": "…", "apellidos": "…" }] }`: quita esos alumnos con todo lo suyo (notas, asistencia, casillas…) y corrige nombres. Usa ids leídos de `cuaderno.json` y pide antes el visto bueno del maestro.

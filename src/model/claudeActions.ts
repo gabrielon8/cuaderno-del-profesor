@@ -26,6 +26,7 @@ import { getDoc, transact, uid } from './store';
 import { mailSettings, markMail } from './mail';
 import { fillDocTemplate, studentData } from './studentDocs';
 import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
+import { COLLECTIONS } from './types';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
 export type Accion = AccionBase & { correo?: string };
@@ -53,7 +54,7 @@ type AccionBase =
   | { tipo: 'horario'; franjas: { inicio: string; fin: string; nombre?: string }[]; clases: { dia: string | number; inicio: string; grupo?: string; asignatura?: string; texto?: string }[] }
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
-  | { tipo: 'limpiar'; tareas?: string[]; anotaciones?: string[]; apuntes?: string[] }
+  | { tipo: 'limpiar'; tareas?: string[]; anotaciones?: string[]; apuntes?: string[]; alumnos?: string[]; renombrar?: { id: string; nombre?: string; apellidos?: string }[] }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
 /**
@@ -133,6 +134,9 @@ export function findGroup(doc: Doc, name: string): Group | undefined {
 
 /** Alumno por nombre; también por el principio del nombre («Javi» → Javier) si solo hay uno. */
 export function findStudent(list: Student[], name: string): Student | undefined {
+  // «5», «nº 5», «el 5», «número 5»: por número de lista.
+  const n = name.trim().toLowerCase().match(/^(?:el\s+)?(?:n(?:º|o|úm(?:ero)?|um(?:ero)?)?\.?\s*)?(\d{1,2})$/);
+  if (n) return list.find((s) => s.num === Number(n[1]));
   const hit = matchStudent(name, list);
   if (hit) return hit;
   const words = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[\s,]+/).filter((w) => w.length >= 3);
@@ -707,6 +711,25 @@ function one(a: Accion, out: Informe, key: string) {
       if (aps.length) transact('Quitar anotaciones (Claude)', (tx) => aps.forEach((id) => tx.remove('notes', id)));
       if (ans.length) transact('Quitar anotaciones (Claude)', (tx) => ans.forEach((id) => tx.remove('annotations', id)));
       if (tds.length || ans.length || aps.length) out.hecho.push(`Quitadas ${tds.length} tareas y ${ans.length + aps.length} anotaciones.`);
+      // Alumnos duplicados o creados por error: se quitan con todo lo suyo (notas, asistencia, casillas…).
+      const als = (a.alumnos ?? []).filter((id) => doc.students[id] && !doc.students[id]._del);
+      if (als.length) {
+        const ids = new Set(als);
+        transact('Quitar alumnos duplicados (Claude)', (tx) => {
+          for (const c of COLLECTIONS) {
+            if (c === 'students') continue;
+            for (const rec of Object.values(getDoc()[c] as Record<string, any>)) if (!rec._del && ids.has(rec.studentId)) tx.remove(c, rec.id);
+          }
+          als.forEach((id) => tx.remove('students', id));
+        });
+        out.hecho.push(`Quitados ${als.length} alumnos duplicados: ${als.map((id) => `${doc.students[id].firstName} ${doc.students[id].lastName}`).join(', ')}.`);
+      }
+      const ren = (a.renombrar ?? []).filter((x) => doc.students[x.id] && !doc.students[x.id]._del);
+      if (ren.length) {
+        transact('Corregir nombres (Claude)', (tx) => ren.forEach((x) => tx.patch('students', x.id, {
+          ...(x.nombre?.trim() ? { firstName: x.nombre.trim() } : {}), ...(x.apellidos?.trim() ? { lastName: x.apellidos.trim() } : {}) })));
+        out.hecho.push(`Nombres corregidos: ${ren.map((x) => `${x.nombre ?? doc.students[x.id].firstName} ${x.apellidos ?? doc.students[x.id].lastName}`).join(', ')}.`);
+      }
       return;
     }
     case 'apunte': {

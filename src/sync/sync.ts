@@ -174,7 +174,9 @@ export function syncNow(): Promise<void> {
   if (!navigator.onLine) { set({ pending: getLocalVersion() !== syncedVersion }); return Promise.resolve(); }
   const version = getLocalVersion();
   set({ phase: 'syncing', error: undefined });
-  running = syncOnce(api, undefined, undefined, extraStep)
+  // Si algo se queda colgado (Google no contesta, red rota a medias), no dejar «Sincronizando…» para siempre.
+  const stuck = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('La sincronización se ha quedado parada más de 3 minutos. Pulsa «Sincronizar ahora» para reintentar; si vuelve a pasar, «Volver a conectar».')), 180_000));
+  running = Promise.race([syncOnce(api, undefined, undefined, extraStep), stuck])
     .then(({ claudeApplied }) => {
       syncedVersion = version;
       set({ phase: 'idle', lastSync: Date.now(), pending: getLocalVersion() !== version, claudeApplied });

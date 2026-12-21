@@ -6,7 +6,7 @@ import {
 import { live } from '../model/grading';
 import type { CheckItem, CheckState, Checklist, Doc, Student } from '../model/types';
 import { ask } from './dialogs';
-import { fullName } from './Grid';
+import { listName } from './Grid';
 import { Modal, PromptModal } from './Modal';
 
 const KEY = 'cuaderno-lista-abierta';
@@ -81,7 +81,7 @@ export function ChecklistsView({ doc, groupId }: { doc: Doc; groupId: string }) 
               <tbody>
                 {students.map((s) => (
                   <tr key={s.id}>
-                    <td className="name">{fullName(s)}</td>
+                    <td className="name">{listName(s)}</td>
                     {list.items.flatMap((it) => columnsOf(it).map((c) => {
                       const m = markOf(doc, c.key, s.id);
                       const st = stateOf(list, m?.value);

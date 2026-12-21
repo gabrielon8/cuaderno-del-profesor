@@ -36,8 +36,10 @@ export function createGroup(name: string, course?: string, fixedId?: string): st
 
 export function addStudents(groupId: string, list: { firstName: string; lastName: string }[]) {
   transact(`Añadir ${list.length} alumno(s)`, (tx) => {
-    let order = nextOrder(live(getDoc().students).filter((s) => s.groupId === groupId));
-    for (const s of list) tx.put('students', { id: uid('s_'), groupId, ...s, order: order++ });
+    const mine = live(getDoc().students).filter((s) => s.groupId === groupId);
+    let order = nextOrder(mine);
+    let num = Math.max(0, ...mine.map((s) => s.num ?? 0)) + 1;
+    for (const s of list) tx.put('students', { id: uid('s_'), groupId, ...s, order: order++, num: num++ });
   });
 }
 
@@ -390,4 +392,24 @@ export function fitSiblingsTo100(newId: string): string | null {
   const w = distribute(others.map((x) => x.weight), 100 - n.weight);
   transact('Ajustar porcentajes a 100', (tx) => others.forEach((x, i) => tx.patch('nodes', x.id, { weight: w[i] })));
   return [...others.map((x, i) => `${x.name} ${w[i]} %`), `${n.name} ${n.weight} %`].join(', ');
+}
+
+/** Da número de lista a los alumnos que no lo tienen (por el orden de la lista, a continuación del último). No entra en «deshacer». */
+export function ensureListNumbers(doc = getDoc()): number {
+  const byGroup = new Map<string, typeof doc.students[string][]>();
+  for (const s of live(doc.students)) byGroup.set(s.groupId, [...(byGroup.get(s.groupId) ?? []), s]);
+  const todo: [string, number][] = [];
+  for (const list of byGroup.values()) {
+    if (list.every((s) => s.num)) continue;
+    let next = Math.max(0, ...list.map((s) => s.num ?? 0)) + 1;
+    for (const s of [...list].sort((a, b) => a.order - b.order)) if (!s.num) todo.push([s.id, next++]);
+  }
+  if (todo.length) transact('Números de lista', (tx) => { for (const [id, num] of todo) tx.patch('students', id, { num }); }, { auto: true });
+  return todo.length;
+}
+
+/** Vuelve a numerar 1, 2, 3… siguiendo el orden actual de la lista. */
+export function renumberGroup(groupId: string) {
+  const list = live(getDoc().students).filter((s) => s.groupId === groupId).sort((a, b) => a.order - b.order);
+  transact('Renumerar la lista', (tx) => list.forEach((s, i) => tx.patch('students', s.id, { num: i + 1 })));
 }

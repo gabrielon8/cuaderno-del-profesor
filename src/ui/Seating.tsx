@@ -74,7 +74,7 @@ export function ClassroomPlan({ doc, groupId }: { doc: Doc; groupId: string }) {
                 onClick={() => clickSeat(k)}>
                 {s ? <>
                   {s.photo ? <img src={s.photo} alt="" className="seat-photo" /> : <span className="seat-ini">{initials(s)}</span>}
-                  <span className="seat-name">{s.firstName}<small> {s.lastName.split(' ')[0]?.[0]}.</small></span>
+                  <span className="seat-name">{s.num ? <small>{s.num}. </small> : null}{s.firstName}<small> {s.lastName.split(' ')[0]?.[0]}.</small></span>
                   {cnt && (cnt.pos || cnt.neg) ? <span className="seat-cnt"><b className="p">{cnt.pos || ''}</b><b className="n">{cnt.neg || ''}</b></span> : null}
                 </> : mode === 'edit' ? <span className="hint">+</span> : null}
               </button>

@@ -172,6 +172,8 @@ export function webTokenProvider(clientId: string) {
       resolve(token);
     };
     client.error_callback = (e: any) => reject(new Error(e?.message || e?.type || 'Inicio de sesión cancelado'));
+    // A veces Google no contesta nunca (ventana bloqueada, cookies…): no dejar la app esperando.
+    setTimeout(() => reject(new Error('Google no ha contestado al pedir permiso (login). Pulsa «Volver a conectar».')), prompt ? 180_000 : 30_000);
     client.requestAccessToken({ prompt });
   });
   /** Apunta qué cuenta se eligió (con el propio permiso de Drive). */

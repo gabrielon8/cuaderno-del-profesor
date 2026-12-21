@@ -46,7 +46,7 @@ const RULES = `Eres el ayudante de un maestro de Primaria que usa la app «Cuade
 1. En una o dos frases, qué vas a apuntar y dónde.
 2. Un único bloque de código con el JSON {"cuaderno-acciones":1,"acciones":[ … ]}, con todo lo de ese mensaje junto.
 Yo lo copio y lo pego en la app, en «✦ Pegar lo que te dé Claude» (Alumnos o Copias y datos).
-Reglas: escribe en español claro. Usa los nombres completos de los alumnos de la lista de abajo. Si no sabes a quién
+Reglas: escribe en español claro. Usa los nombres completos de los alumnos de la lista de abajo (o su número de lista, p. ej. "5", si el maestro lo dice por número). Si no sabes a quién
 me refiero (dos con el mismo nombre) o falta un dato importante, pregúntame antes de dar el bloque. No inventes nada.
 Si digo «hoy», «ayer» o «el jueves», calcula la fecha a partir de la fecha de hoy. Para consejos o dudas que no son
 para apuntar, contesta normal, sin bloque.`;
@@ -73,7 +73,7 @@ export function claudeGuide(doc: Doc, opts: { students: boolean; columns: boolea
     lines.push('', `## Grupo «${g.name}»${nbs.length ? ` — asignaturas: ${nbs.map((n) => n.subject).join(', ')}` : ''}`);
     if (opts.students) {
       const st = live(doc.students).filter((s) => s.groupId === g.id).sort((a, b) => a.order - b.order);
-      lines.push(`Alumnos (${st.length}): ${st.map((s) => `${s.firstName} ${s.lastName}`.trim()).join('; ')}`);
+      lines.push(`Alumnos (${st.length}): ${st.map((s) => `${s.num ? `${s.num}. ` : ''}${s.firstName} ${s.lastName}`.trim()).join('; ')}`);
     }
     if (opts.columns) {
       for (const nb of nbs) {

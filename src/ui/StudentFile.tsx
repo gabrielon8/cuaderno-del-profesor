@@ -61,7 +61,7 @@ function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebook
   };
 
   return (
-    <Modal wide title={`${s.firstName} ${s.lastName}`} onClose={close} actions={<>
+    <Modal wide title={`${s.num ? `${s.num}. ` : ''}${s.firstName} ${s.lastName}`} onClose={close} actions={<>
       <button onClick={() => go(-1)} disabled={idx <= 0}>◀ Anterior</button>
       <button onClick={() => go(1)} disabled={idx >= siblings.length - 1}>Siguiente ▶</button>
       <span className="spacer" />
