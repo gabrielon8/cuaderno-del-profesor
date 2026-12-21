@@ -56,7 +56,8 @@ import { ReminderBar, startReminders } from './reminders';
 import { eventsBetween, eventTime, kindInfo } from '../model/calendar';
 import { addDays, longDate } from '../model/planner';
 import { widgetData } from '../model/widget';
-import { isNativeApp, nativeTakeLaunch, nativeWidget, onNativeLaunch } from '../native';
+import { isNativeApp, nativeCanNotify, nativeNotifySetup, nativeSchedule, nativeTakeLaunch, nativeUnscheduleAll, nativeWidget, onNativeLaunch } from '../native';
+import { alertsVia, localAlerts } from '../model/phoneAlerts';
 
 type View =
   | { k: 'home' }
@@ -103,24 +104,32 @@ export function App() {
     if (!isNativeApp()) return;
     const t = setTimeout(() => nativeWidget(widgetData(doc, today())), 1500); return () => clearTimeout(t);
   }, [doc]);
+  // Avisos propios del móvil (app nativa 2.3+): si se ha elegido, la app programa los avisos de los próximos días.
+  const via = alertsVia(doc);
+  useEffect(() => {
+    if (!nativeCanNotify()) return;
+    const t = setTimeout(() => { if (via === 'app') nativeSchedule(localAlerts(doc, Date.now())); else nativeUnscheduleAll(); }, 2000);
+    return () => clearTimeout(t);
+  }, [doc, via]);
   // Al tocar el widget, la app se abre donde toca.
   useEffect(() => {
     if (!isNativeApp()) return;
-    const go = async () => {
-      const o = await nativeTakeLaunch();
-      if (!o) return;
+    const openTo = (o: string) => {
       if (o.startsWith('lista:')) setView({ k: 'group', groupId: o.slice(6), tab: 'attendance', date: today() });
       else if (o.startsWith('nb:')) setView({ k: 'notebook', notebookId: o.slice(3) });
       else if (o === 'tareas') setView({ k: 'todos' });
       else if (o === 'planificador') setView({ k: 'planner' });
       else if (o === 'imprimir') setView({ k: 'prints' });
       else if (o.startsWith('vigilar:')) setView({ k: 'group', groupId: o.slice(8), tab: 'vigilar' });
+      else if (o.startsWith('evento:')) setView({ k: 'calendar', eventId: o.slice(7) });
     };
+    const go = async () => { const o = await nativeTakeLaunch(); if (o) openTo(o); };
+    const offN = nativeNotifySetup(openTo);
     go();
     const off = onNativeLaunch(go);
     const vis = () => { if (document.visibilityState === 'visible') go(); };
     document.addEventListener('visibilitychange', vis);
-    return () => { off(); document.removeEventListener('visibilitychange', vis); };
+    return () => { off(); offN(); document.removeEventListener('visibilitychange', vis); };
   }, []);
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 

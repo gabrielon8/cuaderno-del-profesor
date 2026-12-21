@@ -1,3 +1,4 @@
+import { alertsVia } from '../model/phoneAlerts';
 // Sincronización en los dos sentidos con Google Calendar.
 //
 //  1. Baja los eventos del calendario elegido que cambiaron desde la última vez
@@ -78,6 +79,8 @@ export interface CalMeta {
   lastPull?: string;
   /** Por evento: el _ts que tenía cuando se subió o se bajó en este dispositivo. */
   synced: Record<string, number>;
+  /** Si se subieron sin aviso (avisos en la app del móvil). Al cambiarlo se vuelven a subir los que tienen aviso. */
+  silent?: boolean;
 }
 
 const KEY = 'cuaderno-gcal';
@@ -108,6 +111,8 @@ const iso = (ms: number) => new Date(ms).toISOString();
 export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCalMeta(), now = Date.now()): Promise<CalResult> {
   const calId = meta.calendarId || 'primary';
   const synced = { ...meta.synced };
+  const silent = alertsVia(getDoc()) === 'app';
+  const force = new Set<string>(); // eventos que hay que volver a subir aunque vengan de Google
   const window = { timeMin: iso(now - 60 * 864e5), timeMax: iso(now + 400 * 864e5) };
   const startedAt = iso(now - 2 * 60e3); // margen por relojes desajustados
 
@@ -129,7 +134,8 @@ export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCal
     const gUpdated = g.updated ? Date.parse(g.updated) : now;
     // Si en la app se cambió después que en Google, gana la app (se sube en el paso 2).
     if (local && local._ts > gUpdated && synced[id] !== local._ts) continue;
-    const data = fromGoogle(g, local && !local._del ? local : undefined);
+    // Mientras Google tenga los eventos sin aviso (o al volver a Google Calendar), el aviso que vale es el del cuaderno.
+    const data = fromGoogle(g, local && !local._del ? local : undefined, undefined, silent || !!meta.silent);
     if (!data) {
       if (local && !local._del) {
         incoming.events[id] = { ...local, _del: true, _ts: ts, _dev: 'gcal' };
@@ -138,23 +144,27 @@ export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCal
       continue;
     }
     if (local && !local._del && sameEvent(local, data)) { synced[id] = local._ts; continue; }
+    if (silent && !local && data.remind?.length) force.add(id); // nuevo en Google con aviso: se le quita allí (avisa la app)
     incoming.events[id] = { ...data, _ts: ts, _dev: 'gcal' };
     synced[id] = ts++; pulled++;
   }
   if (pulled) mergeIn({ ...incoming, schema: emptyDoc().schema });
 
   // 2. Subir lo que cambió en la app.
+  // Si se ha cambiado por dónde llegan los avisos, se vuelven a subir los eventos con aviso (con él o sin él). 
+  if (!!meta.silent !== silent) for (const e of Object.values(getDoc().events)) if (e.remind?.length && !e._del) { delete synced[e.id]; force.add(e.id); }
+  for (const id of force) delete synced[id];
   let pushed = 0, removed = 0;
   for (const r of Object.values(getDoc().events)) {
     if (synced[r.id] === r._ts) continue;
-    if (r._dev === 'gcal') { synced[r.id] = r._ts; continue; } // lo bajó otro dispositivo: ya está en Google
+    if (r._dev === 'gcal' && !force.has(r.id)) { synced[r.id] = r._ts; continue; } // lo bajó otro dispositivo: ya está en Google
     const gid = gcalIdFor(r);
     if (r._del) {
       try { await api.remove(calId, gid); removed++; } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
       synced[r.id] = r._ts;
       continue;
     }
-    const body = toGoogle(r);
+    const body = toGoogle(r, undefined, silent);
     try {
       await api.update(calId, gid, body);
     } catch (e: any) {
@@ -173,7 +183,7 @@ export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCal
   const events = getDoc().events;
   for (const id of Object.keys(synced)) if (!events[id]) delete synced[id];
 
-  const next: CalMeta = { calendarId: calId, lastPull: startedAt, synced };
+  const next: CalMeta = { calendarId: calId, lastPull: startedAt, synced, ...(silent ? { silent } : {}) };
   return { pulled, pushed, removed, meta: next };
 }
 

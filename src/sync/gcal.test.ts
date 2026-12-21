@@ -112,3 +112,33 @@ describe('sincronización con Google Calendar', () => {
     expect(g.events.get(gcalIdFor({ id: 'ev_claude' }))!.summary).toBe('Reunión con orientación');
   });
 });
+
+describe('avisos desde la app del móvil', () => {
+  beforeEach(() => __reset());
+  it('al elegirlos, Google Calendar se queda sin aviso; el cuaderno lo conserva y la app lo programa; al volver, vuelve', async () => {
+    const { setAlertsVia, localAlerts } = await import('../model/phoneAlerts');
+    const g = fakeCalendar();
+    let meta: CalMeta = { calendarId: 'primary', synced: {} };
+    const run = async () => { const r = await syncCalendarOnce(g.api, meta, g.now()); meta = r.meta; return r; };
+    const id = saveEvent({ title: 'Tutoría', date: '2026-12-17', start: '16:00', endTime: '17:00', kind: 'tutoria', remind: [1440] });
+    g.byHand({ id: 'claustro', summary: 'Claustro', start: { dateTime: '2026-12-18T14:00:00+01:00' }, end: { dateTime: '2026-12-18T15:00:00+01:00' }, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] } });
+    await run();
+    const gid = gcalIdFor({ id });
+    expect(g.events.get(gid)!.reminders!.overrides).toHaveLength(1);
+
+    setAlertsVia('app');
+    await run();
+    expect(g.events.get(gid)!.reminders!.overrides).toEqual([]);
+    expect(g.events.get('claustro')!.reminders!.overrides).toEqual([]);
+    expect(getDoc().events[id].remind).toEqual([1440]);
+    expect(getDoc().events['gc_claustro'].remind).toEqual([30]);
+    await run(); // y no se estropea en la siguiente pasada
+    expect(getDoc().events[id].remind).toEqual([1440]);
+    const plan = localAlerts(getDoc(), Date.parse('2026-12-16T08:00:00Z'));
+    expect(plan.map((a) => a.title)).toEqual(['Tutoría', 'Claustro']);
+
+    setAlertsVia('calendar');
+    await run();
+    expect(g.events.get(gid)!.reminders!.overrides).toEqual([{ method: 'popup', minutes: 1440 }]);
+  });
+});

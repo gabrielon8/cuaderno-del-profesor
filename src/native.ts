@@ -48,3 +48,63 @@ export function onNativeLaunch(cb: () => void): () => void {
     return () => { Promise.resolve(h).then((x: any) => x?.remove?.()); };
   } catch { return () => {}; }
 }
+
+// ---------- Avisos propios del móvil (plugin LocalNotifications de la app nativa 2.3 o posterior) ----------
+
+const LN = () => (window as any).Capacitor?.Plugins?.LocalNotifications;
+
+/** Si esta app nativa puede dar avisos propios (las anteriores a la 2.3 no). */
+export const nativeCanNotify = () => isNativeApp() && !!LN();
+
+/** Pide permiso para avisar (Android 13 o más lo pregunta una vez). Devuelve si lo hay. */
+export async function nativeNotifyPermission(ask = false): Promise<boolean> {
+  const ln = LN();
+  if (!ln) return false;
+  try {
+    let p = await ln.checkPermissions();
+    if (p.display !== 'granted' && ask) p = await ln.requestPermissions();
+    return p.display === 'granted';
+  } catch { return false; }
+}
+
+/** Deja programados justo estos avisos: quita los que sobran y pone los nuevos. */
+export async function nativeSchedule(list: { id: number; at: number; title: string; body: string; open: string }[]) {
+  const ln = LN();
+  if (!ln || !(await nativeNotifyPermission())) return;
+  try {
+    const want = new Map(list.map((a) => [a.id, a]));
+    const pend: { id: number }[] = (await ln.getPending())?.notifications ?? [];
+    const drop = pend.filter((n) => !want.has(Number(n.id)));
+    if (drop.length) await ln.cancel({ notifications: drop.map((n) => ({ id: Number(n.id) })) });
+    const have = new Set(pend.map((n) => Number(n.id)));
+    const add = list.filter((a) => !have.has(a.id));
+    if (add.length) await ln.schedule({
+      notifications: add.map((a) => ({
+        id: a.id, title: a.title, body: a.body, largeBody: a.body,
+        schedule: { at: new Date(a.at), allowWhileIdle: true },
+        extra: { open: a.open }, channelId: 'avisos',
+      })),
+    });
+  } catch (e) { console.warn('Avisos del móvil', e); }
+}
+
+/** Quita todos los avisos propios (al volver a Google Calendar). */
+export async function nativeUnscheduleAll() {
+  const ln = LN();
+  if (!ln) return;
+  try {
+    const pend: { id: number }[] = (await ln.getPending())?.notifications ?? [];
+    if (pend.length) await ln.cancel({ notifications: pend.map((n) => ({ id: Number(n.id) })) });
+  } catch { /* nada */ }
+}
+
+/** Canal «Avisos del cuaderno» y qué hacer al tocar un aviso. */
+export function nativeNotifySetup(onOpen: (open: string) => void): () => void {
+  const ln = LN();
+  if (!ln) return () => {};
+  try { ln.createChannel({ id: 'avisos', name: 'Avisos del cuaderno', description: 'Tareas, tutorías, reuniones y recordatorios', importance: 4, vibration: true }); } catch { /* Android antiguo */ }
+  try {
+    const h = ln.addListener('localNotificationActionPerformed', (ev: any) => { const o = ev?.notification?.extra?.open; if (o) onOpen(String(o)); });
+    return () => { Promise.resolve(h).then((x: any) => x?.remove?.()); };
+  } catch { return () => {}; }
+}

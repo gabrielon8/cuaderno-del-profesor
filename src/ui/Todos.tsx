@@ -3,6 +3,8 @@
 // como se habla («fotocopias mañana a las 8 !»).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { digestTimes, parseTimes, setDigestTimes } from '../model/digest';
+import { alertsVia, setAlertsVia } from '../model/phoneAlerts';
+import { isNativeApp, nativeCanNotify, nativeNotifyPermission } from '../native';
 import { live } from '../model/grading';
 import { addDays } from '../model/planner';
 import type { Doc, Todo } from '../model/types';
@@ -205,18 +207,44 @@ function DigestSettings({ doc }: { doc: Doc }) {
   return (
     <div className="digest-set">
       <button className="small" onClick={() => setOpen(!open)}>
-        🔔 Avisos en el móvil: {cur.length ? cur.join(' · ') : 'desactivados'}
+        🔔 Avisos en el móvil: {cur.length ? cur.join(' · ') : 'desactivados'}{alertsVia(doc) === 'app' ? ' (desde la app)' : ''}
       </button>
       {open && <div className="digest-box">
         <p className="muted">De lunes a viernes lectivos, a estas horas te llega un aviso con tus tareas pendientes
           (las de hoy y las atrasadas). Solo avisa si hay alguna. Va por <b>Google Calendar</b>: tenlo conectado en
           «💾 Copias y datos» y el móvil avisa aunque la app esté cerrada.</p>
         <label>Horas <input value={text} onChange={(e) => setText(e.target.value)} placeholder="8:15, 11:45, 14:00" /></label>
+        <AlertsVia doc={doc} />
         <div className="row">
           <button className="primary" onClick={() => save(parseTimes(text))} disabled={!parseTimes(text).length}>Guardar</button>
           {!!cur.length && <button onClick={() => save([])}>Desactivar</button>}
         </div>
       </div>}
     </div>
+  );
+}
+
+/** Por dónde llegan los avisos al móvil: Google Calendar o la app nativa. */
+export function AlertsVia({ doc }: { doc: Doc }) {
+  const via = alertsVia(doc);
+  const [msg, setMsg] = useState('');
+  const choose = async (v: 'calendar' | 'app') => {
+    if (v === 'app' && isNativeApp()) {
+      if (!nativeCanNotify()) { setMsg('Esta app nativa es antigua: instala la 2.3 o posterior para tener avisos propios.'); return; }
+      if (!(await nativeNotifyPermission(true))) { setMsg('Android no ha dado permiso para avisar. Actívalo en Ajustes › Aplicaciones › Cuaderno del profesor › Notificaciones.'); return; }
+    }
+    setMsg(''); setAlertsVia(v);
+  };
+  return (
+    <fieldset className="alerts-via">
+      <legend>¿Por dónde te llegan los avisos?</legend>
+      <label><input type="radio" checked={via === 'calendar'} onChange={() => choose('calendar')} /> Por <b>Google Calendar</b> (como hasta ahora)</label>
+      <label><input type="radio" checked={via === 'app'} onChange={() => choose('app')} /> Desde la <b>app del cuaderno</b> en el móvil (app nativa)</label>
+      <p className="muted">{via === 'app'
+        ? 'Los avisos (tareas con hora, resúmenes, tutorías, reuniones…) los da la app nativa del móvil, aunque esté cerrada. En Google Calendar los eventos siguen, pero sin aviso, para que no suene dos veces. Abre la app nativa de vez en cuando (al menos una vez a la semana) para que tenga los avisos al día.'
+        : 'Los avisos los da Google Calendar. Valen en cualquier móvil, también sin la app nativa.'}</p>
+      {via === 'app' && !isNativeApp() && <p className="muted">Estás en la web: aquí no suena nada; los avisos llegan a la app nativa del móvil.</p>}
+      {msg && <p className="warn-box">{msg}</p>}
+    </fieldset>
   );
 }

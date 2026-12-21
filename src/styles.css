@@ -628,3 +628,5 @@ p.error { color: #b71c1c; }
 table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(even) > th { background: #eef3f9; }
 .grid tbody tr:nth-child(even) > th.sticky-col { background: #eef3f9; }
 .grid tbody tr:nth-child(even) > td:not([style*="background"]) { background: #f6f9fc; }
+.alerts-via { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+.alerts-via label { display: block; margin: 4px 0; }

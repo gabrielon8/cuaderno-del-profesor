@@ -230,7 +230,7 @@ const plusHour = (t: string) => {
 };
 
 /** Cuerpo para crear o actualizar el evento en Google Calendar. */
-export function toGoogle(e: CalEvent, tz = localTz()): Omit<GEvent, 'id' | 'updated'> & { id: string } {
+export function toGoogle(e: CalEvent, tz = localTz(), silent = false): Omit<GEvent, 'id' | 'updated'> & { id: string } {
   const priv: Record<string, string> = { cuadernoId: e.id, kind: e.kind };
   if (e.groupId) priv.groupId = e.groupId;
   if (e.notebookId) priv.notebookId = e.notebookId;
@@ -247,7 +247,8 @@ export function toGoogle(e: CalEvent, tz = localTz()): Omit<GEvent, 'id' | 'upda
     end: e.start
       ? { dateTime: `${last}T${e.endTime ?? (last === e.date ? plusHour(e.start) : e.start)}:00`, timeZone: tz }
       : { date: addDays(last, 1) },
-    reminders: { useDefault: false, overrides: (e.remind ?? []).slice(0, 5).map((minutes) => ({ method: 'popup', minutes })) },
+    // Con los avisos en la app del móvil, Google Calendar guarda el evento sin aviso (si no, sonaría dos veces).
+    reminders: { useDefault: false, overrides: silent ? [] : (e.remind ?? []).slice(0, 5).map((minutes) => ({ method: 'popup', minutes })) },
     extendedProperties: { private: priv },
   };
 }
@@ -263,7 +264,7 @@ function localParts(dateTime: string, tz: string): { date: string; time: string 
  * Evento de la app a partir de uno de Google. Conserva lo que Google no guarda
  * (grupo, alumno) si ya existía. Devuelve null si está cancelado o no tiene fecha.
  */
-export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz()): Omit<CalEvent, '_ts' | '_dev' | '_del'> | null {
+export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz(), silent = false): Omit<CalEvent, '_ts' | '_dev' | '_del'> | null {
   if (g.status === 'cancelled' || !g.start) return null;
   const priv = g.extendedProperties?.private ?? {};
   const title = (g.summary ?? '').trim() || '(sin título)';
@@ -284,7 +285,7 @@ export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz()): Omit
     const last = g.end?.date ? addDays(g.end.date, -1) : date;
     if (last > date) end = last;
   } else return null;
-  const remind = g.reminders?.useDefault ? existing?.remind ?? [] :
+  const remind = silent && existing ? existing.remind ?? [] : g.reminders?.useDefault ? existing?.remind ?? [] :
     (g.reminders?.overrides ?? []).filter((r) => r.method === 'popup' || r.method === 'email').map((r) => r.minutes).sort((a, b) => b - a);
   const out: Omit<CalEvent, '_ts' | '_dev' | '_del'> = {
     id: localIdFor(g), title, date, kind,
