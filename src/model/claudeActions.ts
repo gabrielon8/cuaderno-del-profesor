@@ -16,7 +16,7 @@ import { addNode, createGroup, createNotebook, removeNotebook, fitSiblingsTo100,
 import { periodsOf as termPeriods, setGroupObs, setJuntaObs } from './junta';
 import { notebookAt, periodsOf as dayPeriods, replaceTimetable, saveHoliday, saveSession, termRanges } from './planner';
 import { addActa, syncEventTutoria } from './familyLog';
-import { STEPS, addItem, createChecklist, findItem, findList, findState, markOf, setMark, stepKey } from './checklists';
+import { STEPS, addItem, createChecklist, findItem, findList, findState, markOf, patchChecklist, removeChecklist, setMark, stepKey } from './checklists';
 import { normalizeUrl } from './planner';
 import { colorFromSets, defaultLevels, withIds } from './rubricLevels';
 import { applyFamily, parseBirth, parseFamilyTable } from './family';
@@ -55,6 +55,7 @@ type AccionBase =
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
   | { tipo: 'ordenar'; grupo: string }
+  | { tipo: 'lista'; grupo: string; lista: string; nombre?: string; borrar?: boolean }
   | { tipo: 'limpiar'; tareas?: string[]; anotaciones?: string[]; apuntes?: string[]; alumnos?: string[]; renombrar?: { id: string; nombre?: string; apellidos?: string }[] }
   | { tipo: 'apunte'; carpeta: string; texto: string; titulo?: string; etiquetas?: string[]; fecha?: string; grupo?: string; alumnos?: string[] };
 
@@ -701,6 +702,15 @@ function one(a: Accion, out: Informe, key: string) {
         ...(tags.length ? { tags } : {}), ...(a.notas ? { notes: a.notas } : {}), ...(a.asignatura ? { subject: a.asignatura } : {}),
       } as any));
       out.hecho.push(`Recurso «${a.titulo}» en «${a.carpeta || 'Otros'}».`);
+      return;
+    }
+    case 'lista': {
+      // Cambiar el nombre de una lista de control o borrarla (se puede deshacer con ↶).
+      const gs = groupStudents(doc, a.grupo, out); if (!gs) return;
+      const l = findList(doc, gs.g.id, a.lista);
+      if (!l) { if (!a.borrar) out.problemas.push(`${gs.g.name}: no encuentro la lista «${a.lista}».`); return; }
+      if (a.borrar) { removeChecklist(l.id); out.hecho.push(`Lista «${l.name}» borrada.`); return; }
+      if (a.nombre?.trim() && a.nombre.trim() !== l.name) { patchChecklist(l.id, { name: a.nombre.trim() }, 'Cambiar el nombre de la lista'); out.hecho.push(`Lista «${l.name}» → «${a.nombre.trim()}».`); }
       return;
     }
     case 'ordenar': {
