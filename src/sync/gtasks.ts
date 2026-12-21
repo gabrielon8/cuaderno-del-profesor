@@ -188,7 +188,9 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
     // Sin enlazar: ¿la subió otro dispositivo mientras aquí también estaba sin subir?
     if (!local && !g.deleted) {
       const p = todoFromGoogle(g);
-      const twin = p ? todos.find((t) => !t.gtaskId && t.text === p.text && (t.due ?? '') === (p.due ?? '')) : undefined;
+      const free = (t: Todo) => !t.gtaskId && !Object.values(incoming.todos).some((x) => x.id === t.id);
+      const twin = p ? (todos.find((t) => free(t) && t.text === p.text && (t.due ?? '') === (p.due ?? ''))
+        ?? todos.find((t) => free(t) && t.text === p.text)) : undefined;
       if (twin) {
         incoming.todos[twin.id] = { ...twin, gtaskId: g.id, _ts: ts, _dev: 'gtasks' };
         synced[twin.id] = ts++; pulled++;
@@ -245,7 +247,21 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
   }
   if (Object.keys(links.todos).length) mergeIn({ ...links, schema: emptyDoc().schema });
 
+  // 3. Limpieza: en Google, copias que la app no tiene enlazadas (repetidas de una tarea que ya está,
+  // o de una tarea borrada en la app). Se mira la lista entera, no solo lo cambiado.
   const all = getDoc().todos;
+  const full = (await api.list(listId)).filter((g) => !g.deleted);
+  const alive = new Set(full.map((g) => g.id));
+  const linkedLive = new Map<string, Todo>(), linkedDead = new Set<string>();
+  for (const t of Object.values(all)) if (t.gtaskId) { if (t._del) linkedDead.add(t.gtaskId); else linkedLive.set(t.gtaskId, t); }
+  const liveTexts = new Set([...linkedLive.entries()].filter(([gid]) => alive.has(gid)).map(([, t]) => t.text));
+  for (const g of full) {
+    if (linkedLive.has(g.id)) continue;
+    const p = todoFromGoogle(g);
+    if (linkedDead.has(g.id) || (p && liveTexts.has(p.text))) {
+      try { await api.remove(listId, g.id); removed++; } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
+    }
+  }
   for (const id of Object.keys(synced)) if (!all[id]) delete synced[id];
   return { pulled, pushed, removed, meta: { listId, lastPull: startedAt, synced } };
 }

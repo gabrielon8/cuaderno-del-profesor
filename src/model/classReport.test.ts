@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createGroup, createNotebook } from './actions';
-import { classPrintId, classReportPending, classReportText, classTodoId, saveClassNote } from './classReport';
+import { CLASS_TODO, classPrintId, classReportPending, classReportText, saveClassNote } from './classReport';
 import { createDefaultPeriods, periodsOf, saveSession, setSlot } from './planner';
 import { applyPrints } from './prints';
 import { __reset, getDoc } from './store';
@@ -20,15 +20,18 @@ describe('📝 Informe de clases del día', () => {
     saveSession('2027-01-11', p1.id, { plan: 'Divisiones con resto' });
     applyPrints('2027-01-11');
     expect(getDoc().prints[classPrintId('2027-01-11')]).toMatchObject({ kind: 'clases', date: '2027-01-11' });
-    expect(getDoc().todos[classTodoId('2027-01-11')]).toMatchObject({ due: '2027-01-11', time: '14:00', phone: true });
-    expect(getDoc().todos[classTodoId('2027-01-18')]).toBeTruthy(); // el lunes siguiente ya tiene su aviso
-    expect(getDoc().todos[classTodoId('2027-01-12')]).toBeUndefined(); // sin clases, sin informe
+    expect(getDoc().todos[CLASS_TODO]).toMatchObject({ due: '2027-01-11', time: '14:00', phone: true });
+    expect(Object.keys(getDoc().todos).filter((id) => id.startsWith('td_cl')).length).toBe(1); // una sola tarea
     expect(classReportText(getDoc(), '2027-01-11')).toContain('Contenidos que se trabajan: Divisiones con resto');
     expect(classReportPending(getDoc(), '2027-01-11')).toBe(2);
     saveClassNote('2027-01-11', p1.id, mat, { diary: 'Bien, les ha costado el resto' }, '2027-01-11');
-    expect(getDoc().todos[classTodoId('2027-01-11')].done).toBeFalsy();
+    expect(getDoc().todos[CLASS_TODO].done).toBeFalsy();
     saveClassNote('2027-01-11', p2.id, len, { diary: 'Lectura en voz alta' }, '2027-01-11');
-    expect(getDoc().todos[classTodoId('2027-01-11')].done).toBe(true);
+    expect(getDoc().todos[CLASS_TODO].done).toBe(true);
+    // Al día siguiente (martes, sin clases) la misma tarea pasa al lunes siguiente, sin hacer.
+    applyPrints('2027-01-12');
+    expect(getDoc().todos[CLASS_TODO]).toMatchObject({ due: '2027-01-18' });
+    expect(getDoc().todos[CLASS_TODO].done).toBeFalsy();
     expect(classReportText(getDoc(), '2027-01-11')).toContain('Cómo ha ido: Lectura en voz alta');
   });
 });

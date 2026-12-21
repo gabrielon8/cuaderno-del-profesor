@@ -48,26 +48,39 @@ export function classReportText(doc: Doc, date: string): string {
 }
 
 export const classPrintId = (date: string) => `pr_cl_${date}`;
+/** Una sola tarea «Rellenar el informe de clases» que va pasando de un día al siguiente (no una por día). */
+export const CLASS_TODO = 'td_cl';
+/** Ids de las tareas de antes (una por día): se quitan las que quedan sin hacer. */
 export const classTodoId = (date: string) => `td_cl_${date}`;
+const CLASS_TEXT = '📝 Rellenar el informe de clases (cómo ha ido cada clase) en 🖨 Imprimir';
 /** ¿Falta poner «cómo ha ido» en alguna clase? */
 export const classReportPending = (doc: Doc, date: string) => dayClasses(doc, date).filter((c) => !c.session?.diary?.trim()).length;
 
-/** Prepara el informe de hoy y deja las tareas con aviso de los próximos días lectivos (para que avise aunque no se abra la app). */
+/**
+ * Prepara el informe de hoy y deja UNA tarea con aviso: la de hoy mientras falte algo por rellenar;
+ * cuando hoy está hecho (o no hay clase), la del siguiente día con clases.
+ */
 export function applyClassReports(today: string, opts: { at: string }, doc: Doc = getDoc()): void {
-  const prints: PrintItem[] = [], todos: Todo[] = [];
-  for (let i = 0, d = today; i < 8; i++, d = addDays(d, 1)) {
-    const classes = dayClasses(doc, d);
-    if (!classes.length) continue;
-    if (d === today && !doc.prints?.[classPrintId(d)]) {
-      prints.push({ id: classPrintId(d), kind: 'clases', date: d, time: opts.at, title: 'Informe de clases del día', created: today } as PrintItem);
-    }
-    const td = doc.todos[classTodoId(d)];
-    if (!td) todos.push({ id: classTodoId(d), text: '📝 Rellenar el informe de clases (cómo ha ido cada clase) en 🖨 Imprimir', due: d, time: opts.at, phone: true, order: 0 } as Todo);
-    else if (!td._del && !td.done && td.time !== opts.at) todos.push({ ...td, time: opts.at });
+  const prints: PrintItem[] = [], todos: Todo[] = [], gone: string[] = [];
+  if (dayClasses(doc, today).length && !doc.prints?.[classPrintId(today)]) {
+    prints.push({ id: classPrintId(today), kind: 'clases', date: today, time: opts.at, title: 'Informe de clases del día', created: today } as PrintItem);
   }
-  if (!prints.length && !todos.length) return;
+  let target: string | undefined;
+  for (let i = 0, d = today; i < 14 && !target; i++, d = addDays(d, 1)) {
+    if (!dayClasses(doc, d).length) continue;
+    if (d > today || classReportPending(doc, d)) target = d;
+  }
+  const td = doc.todos[CLASS_TODO];
+  const live = td && !td._del ? td : undefined;
+  if (target && !(live?.due === target && (live.done || live.time === opts.at))) {
+    const { _ts, _dev, _del, done, doneOn, ...rest } = (live ?? {}) as any;
+    todos.push({ ...rest, id: CLASS_TODO, text: CLASS_TEXT, due: target, time: opts.at, phone: true, order: rest.order ?? 0 } as Todo);
+  }
+  for (const t of Object.values(doc.todos)) if (t.id.startsWith('td_cl_') && !t._del && !t.done) gone.push(t.id);
+  if (!prints.length && !todos.length && !gone.length) return;
   transact('Informe de clases', (tx) => {
     for (const p of prints) tx.put('prints', p);
+    for (const id of gone) { const t = tx.get('todos', id) as Todo | undefined; tx.remove('todos', id); if (t) syncPhoneEvent(tx, { ...t, phone: false }); }
     for (const t of todos) { tx.put('todos', t); syncPhoneEvent(tx, t); }
   }, { auto: true });
 }
@@ -82,8 +95,8 @@ export function saveClassNote(date: string, periodId: string, notebookId: string
     if (cur) tx.patch('sessions', id, clean);
     else tx.put('sessions', { id, date, periodId, notebookId, ...clean } as Session);
   });
-  const td = getDoc().todos[classTodoId(date)];
-  if (td && !td._del && !td.done && !classReportPending(getDoc(), date)) {
+  const td = getDoc().todos[CLASS_TODO];
+  if (td && !td._del && !td.done && td.due === date && !classReportPending(getDoc(), date)) {
     transact('Tarea hecha', (tx) => { tx.patch('todos', td.id, { done: true, doneOn: today }); syncPhoneEvent(tx, { ...td, done: true }); }, { auto: true });
   }
 }

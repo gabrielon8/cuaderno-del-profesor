@@ -140,4 +140,16 @@ describe('Google Tasks', () => {
     expect(r.pushed).toBe(0);
     expect([...g.tasks.values()].filter((t) => !t.deleted).length).toBe(2);
   });
+
+  it('quita copias viejas que la pasada normal ya no ve', async () => {
+    const g = fakeTasks();
+    addTodo('Recogida de libros', HOY);
+    const m = (await syncTasksOnce(g.api, { synced: {} }, g.now())).meta;
+    g.phone.add('Recogida de libros', '2026-12-21'); // copias huérfanas que la pasada normal no verá
+    g.phone.add('Recogida de libros');
+    const r = await syncTasksOnce(g.api, { ...m, lastPull: new Date(g.now() + 60e3).toISOString() }, g.now());
+    expect([...g.tasks.values()].filter((t) => !t.deleted).length).toBe(1);
+    expect(live(getDoc().todos).length).toBe(1);
+    expect(r.removed).toBeGreaterThan(0);
+  });
 });
