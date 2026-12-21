@@ -38,3 +38,17 @@ describe('número de lista', () => {
     expect(r.problemas).toEqual([]);
   });
 });
+
+describe('limpiar alumnos duplicados', () => {
+  beforeEach(() => __reset());
+  it('quita el duplicado con su asistencia y corrige el nombre del otro', () => {
+    const g = createGroup('3.º', '3.º Primaria');
+    addStudents(g, [{ firstName: 'Josetmy Camila', lastName: 'Sulbaran Calzadilla, Josetmy Camila' }, { firstName: 'Josemi', lastName: 'Sulbaran' }]);
+    const [a, b] = live(getDoc().students).filter((s) => s.groupId === g).sort((x, y) => x.order - y.order);
+    applyAcciones([{ tipo: 'asistencia', grupo: '3.º', fecha: '2027-01-11', faltan: ['1', '2'] } as any], 'x');
+    const r = applyAcciones([{ tipo: 'limpiar', alumnos: [b.id], renombrar: [{ id: a.id, apellidos: 'Sulbaran Calzadilla' }] } as any], 'y');
+    expect(r.problemas).toEqual([]);
+    expect(live(getDoc().students).map((s) => s.lastName)).toEqual(['Sulbaran Calzadilla']);
+    expect(live(getDoc().attendance).every((x) => x.studentId === a.id)).toBe(true);
+  });
+});
