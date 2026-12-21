@@ -34,6 +34,7 @@ type AccionBase =
   | { tipo: 'asistencia'; grupo: string; fecha: string; faltan?: string[]; justificadas?: string[]; retrasos?: string[]; restoPresentes?: boolean }
   | { tipo: 'familia'; grupo: string; tabla: string }
   | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string }
+  | { tipo: 'restaurar'; tareas: string[] }
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora'; texto: string; fecha?: string }
   | AccionAlumno
@@ -297,6 +298,19 @@ function one(a: Accion, out: Informe, key: string) {
       rows.filter((r) => !r.studentId).forEach((r) => out.problemas.push(`Familias ${gs.g.name}: no sé quién es «${r.name}».`));
       const n = applyFamily(rows, doc.students);
       out.hecho.push(`Datos de familia de ${gs.g.name}: ${n} ficha${n === 1 ? '' : 's'} al día.`);
+      return;
+    }
+    case 'restaurar': {
+      // Recupera tareas borradas (por id, de cuaderno.json), sin hacer y sin enlace a Google Tasks: se vuelven a subir.
+      const back = (a.tareas ?? []).map((id) => getDoc().todos[id]).filter((t) => t && t._del);
+      if (!back.length) return;
+      transact('Recuperar tareas (Claude)', (tx) => {
+        for (const t of back) {
+          const { _ts, _dev, _del, gtaskId, done, doneOn, ...rest } = t as any;
+          tx.put('todos', rest);
+        }
+      });
+      out.hecho.push(`Recuperadas ${back.length} tareas: ${back.map((t) => `«${t.text.slice(0, 40)}»`).join(', ')}.`);
       return;
     }
     case 'tarea': {

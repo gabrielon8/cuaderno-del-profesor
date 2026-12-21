@@ -64,6 +64,7 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
 - `familia`: la misma tabla que devuelve Claude a partir de una foto (Alumnos › «👪 Datos de familias»). Una fila por persona
   de contacto. Los contactos con el mismo nombre y parentesco se actualizan; los demás se añaden.
 - `tarea`: el texto se entiende igual que al escribirlo en la app («mañana», «el lunes», «a las 9», «!»). Para **cambiar** una que ya existe: `"cambiar": "<id de la tarea en cuaderno.json>"` con el `texto` y la `fecha` nuevos.
+- `restaurar`: recupera tareas borradas por error: `{ "tipo": "restaurar", "tareas": ["<id>", …] }` (ids de cuaderno.json). Vuelven sin hacer.
 - `evento`: `clase` es `tutoria`, `examen`, `reunion`, `salida`, `formacion` u `otro`.
 - `anotacion`: `clase` es `positivo`, `negativo`, `familia` o `nota`.
 - `alumno`: crea el alumno si no existe en el grupo (por nombre y apellidos) o completa su ficha. Los contactos se juntan

@@ -173,7 +173,7 @@ function TasksPanel() {
         <p><button disabled={busy || !tasksApi} onClick={async () => {
           if (!tasksApi || !(await ask(`Se vaciará la lista «${LIST_NAME}» de Google Tasks y se volverá a llenar con las tareas de la app. Sirve si en el widget salen tareas repetidas o que no están en la app. Las tareas de la app no cambian. ¿Seguimos?`))) return;
           setBusy(true);
-          try { const n = await resetTasksList(tasksApi); await syncNow(); notify(`Hecho: quitadas ${n} tareas del widget y vueltas a poner las de la app.`); }
+          try { await resetTasksList(tasksApi); await syncNow(); notify('Hecho: la lista del widget se ha vuelto a hacer con las tareas de la app. Si el widget se queda en blanco, ábrelo y elige otra vez la lista «Cuaderno».'); }
           catch (e: any) { notify(`No se pudo: ${e?.message ?? e}`); }
           finally { setBusy(false); }
         }}>🧹 Rehacer la lista del widget</button></p>

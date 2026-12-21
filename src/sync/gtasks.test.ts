@@ -16,7 +16,9 @@ function fakeTasks() {
   const api: TasksApi = {
     async lists() { return lists; },
     async createList(title) { const l = { id: `list${++n}`, title }; lists.push(l); return l; },
+    async removeList(id) { const i = lists.findIndex((l) => l.id === id); if (i >= 0) lists.splice(i, 1); for (const t of tasks.values()) if (t.list === id) tasks.delete(t.id); },
     async list(listId, updatedMin) {
+      if (!lists.some((l) => l.id === listId)) throw Object.assign(new Error('nf'), { status: 404 });
       return [...tasks.values()].filter((t) => t.list === listId && (!updatedMin || t.updated! >= updatedMin)).map(({ list, ...t }) => t);
     },
     async insert(listId, body: any) { const t = { ...clean(body), id: `g${++n}`, list: listId, updated: tick() }; tasks.set(t.id, t); return t; },
@@ -120,21 +122,22 @@ describe('Google Tasks', () => {
     expect(r.removed).toBe(1);
   });
 
-  it('«Rehacer la lista» deja solo lo de la app sin borrar nada de la app', async () => {
+  it('«Rehacer la lista» deja solo lo de la app y otro dispositivo no borra nada', async () => {
     const g = fakeTasks();
     addTodo('Una', HOY); addTodo('Dos', HOY);
     const m = (await syncTasksOnce(g.api, { synced: {} }, g.now())).meta;
     saveTasksMeta(m);
-    g.phone.add('Huérfana');
-    await syncTasksOnce(g.api, m, g.now());
-    removeTodo(live(getDoc().todos).find((t) => t.text === 'Huérfana')!.id);
-    // simula una huérfana que la app ya no conoce
-    g.phone.add('Fantasma');
-    const n = await resetTasksList(g.api);
-    expect(n).toBeGreaterThan(0);
+    g.phone.add('Fantasma'); // en Google, pero la app no la conoce aún
+    const otro = { ...m, lastPull: new Date(g.now()).toISOString() }; // otro dispositivo, al día
+    await resetTasksList(g.api);
     await syncTasksOnce(g.api, { synced: {} }, g.now());
     const vivas = [...g.tasks.values()].filter((t) => !t.deleted).map((t) => t.title).sort();
     expect(vivas).toEqual(['Dos', 'Una']);
+    // El otro dispositivo aún apunta a la lista vieja: no debe borrar tareas de la app.
+    await expect(syncTasksOnce(g.api, otro, g.now())).rejects.toThrow();
     expect(live(getDoc().todos).map((t) => t.text).sort()).toEqual(['Dos', 'Una']);
+    const r = await syncTasksOnce(g.api, { synced: {} }, g.now());
+    expect(r.pushed).toBe(0);
+    expect([...g.tasks.values()].filter((t) => !t.deleted).length).toBe(2);
   });
 });

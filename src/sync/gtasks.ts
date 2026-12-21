@@ -26,6 +26,7 @@ export interface TaskList { id: string; title: string }
 export interface TasksApi {
   lists(): Promise<TaskList[]>;
   createList(title: string): Promise<TaskList>;
+  removeList(listId: string): Promise<void>;
   list(listId: string, updatedMin?: string): Promise<GTask[]>;
   insert(listId: string, body: object): Promise<GTask>;
   patch(listId: string, id: string, body: object): Promise<GTask>;
@@ -61,6 +62,9 @@ export function restTasks(getToken: () => Promise<string>): TasksApi {
     },
     async createList(title) {
       return (await call(`${API}/users/@me/lists`, { method: 'POST', body: JSON.stringify({ title }) })).json();
+    },
+    async removeList(listId) {
+      await call(`${API}/users/@me/lists/${encodeURIComponent(listId)}`, { method: 'DELETE' });
     },
     async list(listId, updatedMin) {
       const out: GTask[] = [];
@@ -246,16 +250,22 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
   return { pulled, pushed, removed, meta: { listId, lastPull: startedAt, synced } };
 }
 
-/** Vacía la lista «Cuaderno» de Google Tasks; la siguiente sincronización la vuelve a llenar desde la app. */
+/**
+ * Rehace la lista del widget: crea una lista «Cuaderno» nueva (la siguiente sincronización la llena
+ * desde la app) y borra la vieja entera. No se borran tareas una a una: los demás dispositivos lo
+ * tomarían por tareas borradas en el móvil y las quitarían también de la app.
+ */
 export async function resetTasksList(api: TasksApi): Promise<number> {
-  const listId = await ensureList(api, loadTasksMeta().listId ?? loadTasksSettings().listId);
-  let n = 0;
-  for (const g of await api.list(listId)) {
-    if (g.deleted) continue;
-    try { await api.remove(listId, g.id); n++; } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
+  const old = loadTasksMeta().listId ?? loadTasksSettings().listId;
+  const lists = await api.lists();
+  const olds = lists.filter((l) => l.id === old || l.title.trim().toLowerCase() === LIST_NAME.toLowerCase());
+  const fresh = await api.createList(LIST_NAME);
+  for (const l of olds) {
+    try { await api.removeList(l.id); } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
   }
-  saveTasksMeta({ synced: {} }); // sin listId: pasada completa
-  return n;
+  saveTasksMeta({ listId: undefined, synced: {} });
+  saveTasksSettings({ ...loadTasksSettings(), listId: fresh.id });
+  return olds.length;
 }
 
 // ---------- Estado para la interfaz ----------
