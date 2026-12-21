@@ -1,5 +1,5 @@
 import { bandFor, bandsOf } from '../model/colors';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setComment, setGrade, updateNotebook, updateTerm } from '../model/actions';
 import { childrenOf, courseValue, fmt, gradeId, live, numericValue, roundGrade, termValue, weightPercent, parseGradeInput, colMax, NP, roundLabel, roundTo, shownValue } from '../model/grading';
 import type { CalcMode, ColorBand, Doc, Node, Notebook, Student } from '../model/types';
@@ -156,6 +156,19 @@ export function Grid({ doc, notebook, termId, onEditNode, onAddInside, onEditFin
   const [rubricFor, setRubricFor] = useState<{ col: Node; i: number } | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const colors = bandsOf(notebook);
+
+  // Las filas de la cabecera quedan fijas al bajar: cada una justo debajo de la anterior, mida lo que mida
+  // (en el móvil los títulos ocupan varias líneas y una altura fija las montaba unas sobre otras).
+  useLayoutEffect(() => {
+    const t = tableRef.current;
+    if (!t) return;
+    const place = () => t.querySelectorAll<HTMLTableRowElement>('thead tr').forEach((tr) =>
+      tr.querySelectorAll<HTMLElement>(':scope > th').forEach((th) => { th.style.top = `${tr.offsetTop}px`; }));
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(t);
+    return () => ro.disconnect();
+  });
 
   const focusCell = (r: number, c: number) => {
     const el = tableRef.current?.querySelector<HTMLElement>(`[data-cell="${r}:${c}"]`);

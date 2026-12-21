@@ -90,12 +90,12 @@ export function Attendance({ doc, groupId, initialDate }: { doc: Doc; groupId: s
               return (
                 <tr key={s.id}>
                   <td>{listName(s)}{sanctionsOn(doc, date, groupId).some((x) => x.studentId === s.id && !isDone(doc, x)) && <span className="tag red" title="Castigado hoy"> ⛔</span>}</td>
-                  <td className="att-btns">
+                  <td><div className="att-btns">
                     {STATUSES.map(({ s: code, label }) => (
                       <button key={code} title={label} className={`att att-${code}${st === code ? ' on' : ''}`}
                         onClick={() => setAttendance(groupId, date, s.id, st === code ? null : code)}>{code}</button>
                     ))}
-                  </td>
+                  </div></td>
                   {cols.map((c) => <td key={c.key}><Counts c={count(s.id, c)} /></td>)}
                 </tr>
               );

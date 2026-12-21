@@ -60,9 +60,6 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .grid th, .grid td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; }
 .grid thead th { position: sticky; z-index: 2; background: #fff; padding: 4px 6px; cursor: pointer; font-weight: 600; min-width: 64px; vertical-align: bottom; }
 .grid thead tr:nth-child(1) th { top: 0; }
-.grid thead tr:nth-child(2) th { top: 42px; }
-.grid thead tr:nth-child(3) th { top: 84px; }
-.grid thead tr:nth-child(4) th { top: 126px; }
 .grid .h-folder { background: var(--folder); }
 .grid .h-category { background: var(--category); }
 .grid .h-column { max-width: 110px; }
@@ -623,3 +620,11 @@ p.error { color: #b71c1c; }
 .grid-mini th, .grid-mini td { padding: 4px 6px; text-align: left; }
 .grid-mini input { width: 100%; min-width: 0; }
 .welcome .grid-mini td:first-child input { min-width: 9em; }
+
+/* La columna de nombres se queda fija también en las filas de alumnos (antes «.grid th» la soltaba). */
+.grid .sticky-col { position: sticky; left: 0; }
+.grid thead tr th { top: 0; }
+/* Filas alternas: un alumno claro, el siguiente un poco más oscuro, para seguir la fila con la vista. */
+table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(even) > th { background: #eef3f9; }
+.grid tbody tr:nth-child(even) > th.sticky-col { background: #eef3f9; }
+.grid tbody tr:nth-child(even) > td:not([style*="background"]) { background: #f6f9fc; }
