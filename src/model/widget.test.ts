@@ -25,4 +25,6 @@ it('widget «Hoy»: clases de los próximos días lectivos, tareas urgentes y gr
   expect(w.tasks[1].late).toBe(true);
   expect(w.pending).toBe(3);
   expect(w.listGroupId).toBe(g);
+  expect(w.allTasks.map((t) => t.text)).toEqual(['Importante', 'Atrasada', 'Más adelante']);
+  expect(w).toMatchObject({ printCount: 0, alertCount: 0, listDone: 0, listTotal: 0 });
 });

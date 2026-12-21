@@ -113,6 +113,8 @@ export function App() {
       else if (o.startsWith('nb:')) setView({ k: 'notebook', notebookId: o.slice(3) });
       else if (o === 'tareas') setView({ k: 'todos' });
       else if (o === 'planificador') setView({ k: 'planner' });
+      else if (o === 'imprimir') setView({ k: 'prints' });
+      else if (o.startsWith('vigilar:')) setView({ k: 'group', groupId: o.slice(8), tab: 'vigilar' });
     };
     go();
     const off = onNativeLaunch(go);

@@ -1,3 +1,4 @@
+import { alertsOverview } from './alerts';
 import { dayClasses } from './classReport';
 import { live } from './grading';
 import { addDays } from './planner';
@@ -19,6 +20,17 @@ export interface WidgetData {
   /** Grupo para el botón «Pasar lista» (el primero: el de tutoría). */
   listGroupId?: string;
   listGroupName?: string;
+  /** Asistencia de hoy de ese grupo: cuántos tienen marca y cuántas faltas. */
+  listDone?: number;
+  listTotal?: number;
+  listAbsent?: number;
+  /** Widget «Tareas»: las pendientes, primero las urgentes. */
+  allTasks: { text: string; star: boolean; late: boolean; due?: string }[];
+  /** Widget «Imprimir y avisos». */
+  prints: string[];
+  printCount: number;
+  alerts: string[];
+  alertCount: number;
 }
 
 export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
@@ -34,7 +46,20 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
   const pend = pendingTodos(doc);
   const urgent = sortTodos(pend.filter((t) => t.important || (t.due && t.due <= today)));
   const g = [...live(doc.groups)].sort((a, b) => a.order - b.order)[0];
+  const studs = g ? live(doc.students).filter((s) => s.groupId === g.id) : [];
+  const att = g ? live(doc.attendance).filter((x) => x.groupId === g.id && x.date === today && studs.some((s) => s.id === x.studentId)) : [];
+  const later = sortTodos(pend.filter((t) => !urgent.includes(t)));
+  const prints = live(doc.prints ?? {}).filter((x) => !x.printed && (!x.eventId || x.date >= today)).sort((a, b) => a.date.localeCompare(b.date));
+  const al = alertsOverview(doc, today);
   return {
+    listDone: att.length,
+    listTotal: studs.length,
+    listAbsent: att.filter((x) => x.status === 'F' || x.status === 'FJ').length,
+    allTasks: [...urgent, ...later].slice(0, 10).map((t) => ({ text: t.text, star: !!t.important, late: !!t.due && t.due < today, due: t.due })),
+    prints: prints.slice(0, 3).map((x) => x.title),
+    printCount: prints.length,
+    alerts: al.slice(0, 3).map((x) => `${x.student.firstName} ${x.student.lastName?.[0] ?? ''}.: ${x.alerts[0]?.text ?? ''}`),
+    alertCount: al.length,
     made: today,
     days: out,
     tasks: urgent.slice(0, 5).map((t) => ({ text: t.text, star: !!t.important, late: !!t.due && t.due < today })),
