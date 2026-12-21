@@ -604,7 +604,11 @@ export interface Setting extends Meta {
   mail?: { seen: Record<string, { st: 'hecho' | 'ignorado'; at: string }>; auto?: boolean };
 }
 
-export interface PrintSettings { tutoria: boolean; junta: boolean; days: number; remindAt: string; }
+export interface PrintSettings {
+  tutoria: boolean; junta: boolean; days: number; remindAt: string;
+  /** Informe diario de clases (lo que se trabaja y cómo ha ido) y hora del recordatorio para rellenarlo. */
+  clases?: boolean; clasesAt?: string;
+}
 
 /** Plantilla propia de documento (se guarda desde uno ya hecho); huecos como {alumno}, {faltas}… (src/model/studentDocs.ts). */
 export interface DocTpl { id: string; name: string; text: string }
@@ -617,7 +621,7 @@ export interface DocTpl { id: string; name: string; text: string }
 export interface PrintItem extends Meta {
   id: string;
   /** tutoria y junta salen solas del calendario; los demás se piden (botón, chat o correo). */
-  kind: 'tutoria' | 'junta' | 'absentismo' | 'dia' | 'seguimiento' | 'libre' | 'archivo';
+  kind: 'tutoria' | 'junta' | 'absentismo' | 'dia' | 'seguimiento' | 'libre' | 'archivo' | 'clases';
   /** «archivo»: documento subido (PDF, Word, foto…). Va aparte, como las fotos (ver files.ts). */
   fileId?: string;
   fileName?: string;

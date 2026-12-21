@@ -10,6 +10,7 @@ import { today } from './Attendance';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
 import { fileUrl } from '../model/files';
+import { classReportPending, classReportText, dayClasses, saveClassNote } from '../model/classReport';
 
 const when = (it: { date: string; time?: string }) =>
   `${new Date(it.date + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}${it.time ? ` · ${it.time}` : ''}`;
@@ -19,7 +20,7 @@ const fail = (e: unknown) => notify('No se pudo hacer el PDF: ' + (e as Error).m
 export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (groupId: string) => void }) {
   const t = today();
   const items = live(doc.prints ?? {}).sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
-  const isPending = (x: PrintItem) => !x.printed && (!x.eventId || x.date >= t);
+  const isPending = (x: PrintItem) => !x.printed && ((!x.eventId && x.kind !== 'clases') || x.date >= t);
   const pending = items.filter(isPending);
   const done = items.filter((x) => !isPending(x)).reverse().slice(0, 15);
   const next = upcomingPrints(doc, t);
@@ -62,7 +63,9 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
         <h3>Impresos o pasados</h3>
         <ul className="plain">{done.map((it) => <PrintRow key={it.id} doc={doc} it={it} onOpen={() => setOpen(it)} onOpenGroup={onOpenGroup} />)}</ul>
       </>}
-      {open && doc.prints[open.id] && (doc.prints[open.id].kind === 'tutoria'
+      {open && doc.prints[open.id] && (doc.prints[open.id].kind === 'clases'
+        ? <ClassReport doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />
+        : doc.prints[open.id].kind === 'tutoria'
         ? <TutoriaPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />
         : <TextPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />)}
       {newDoc && <NewDocModal doc={doc} onClose={() => setNewDoc(false)} onCreated={(id) => { setNewDoc(false); setOpen(getPrint(id)); }} />}
@@ -78,8 +81,9 @@ function PrintRow({ doc, it, onOpen, onOpenGroup }: { doc: Doc; it: PrintItem; o
   return (
     <li className="card">
       <div className="row wrap">
-        <b>{it.kind === 'tutoria' ? '👪' : it.kind === 'junta' ? '📋' : it.kind === 'archivo' ? '📎' : STUDENT_DOCS.find((d) => d.kind === it.kind)?.icon} {it.title}</b>
-        {(it.eventId || it.kind === 'archivo') && <span className="hint">{it.kind === 'archivo' ? `para el ${when(it)}` : when(it)}</span>}
+        <b>{it.kind === 'tutoria' ? '👪' : it.kind === 'junta' ? '📋' : it.kind === 'archivo' ? '📎' : it.kind === 'clases' ? '📝' : STUDENT_DOCS.find((d) => d.kind === it.kind)?.icon} {it.title}</b>
+        {(it.eventId || it.kind === 'archivo' || it.kind === 'clases') && <span className="hint">{it.kind === 'archivo' ? `para el ${when({ date: it.date })}` : it.kind === 'clases' ? when({ date: it.date }) : when(it)}</span>}
+        {it.kind === 'clases' && (classReportPending(doc, it.date) ? <span className="tag">faltan {classReportPending(doc, it.date)} por rellenar</span> : <span className="tag green">✓ Rellenado</span>)}
         {it.kind === 'archivo' && (it.studentId && doc.students[it.studentId]
           ? <span className="tag">{doc.students[it.studentId].firstName} {doc.students[it.studentId].lastName}</span>
           : it.groupId && doc.groups[it.groupId] && <span className="tag">{doc.groups[it.groupId].name}</span>)}
@@ -88,7 +92,7 @@ function PrintRow({ doc, it, onOpen, onOpenGroup }: { doc: Doc; it: PrintItem; o
         {it.kind === 'junta'
           ? <JuntaButtons doc={doc} it={it} onOpenGroup={onOpenGroup} />
           : it.kind === 'archivo' ? <button className="primary" onClick={() => openFile(it)}>🖨 Imprimir</button>
-          : <button className="primary" onClick={onOpen}>Revisar e imprimir</button>}
+          : <button className="primary" onClick={onOpen}>{it.kind === 'clases' ? 'Rellenar e imprimir' : 'Revisar e imprimir'}</button>}
         <button className="small" onClick={() => markPrinted(it.id, t, !it.printed)}>{it.printed ? 'Desmarcar' : '✓ Ya impreso'}</button>
         <button className="small" onClick={remove}>Quitar</button>
       </div>
@@ -174,6 +178,8 @@ function PrintSettingsModal({ doc, onClose }: { doc: Doc; onClose: () => void })
         <label className="field"><span>Días antes</span><input type="number" min={1} max={14} value={p.days} onChange={(e) => setP({ ...p, days: Math.max(1, Math.min(14, Number(e.target.value) || 2)) })} /></label>
         <label className="field"><span>Aviso en el móvil la víspera a las</span><input type="time" value={p.remindAt} onChange={(e) => setP({ ...p, remindAt: e.target.value || '20:00' })} /></label>
       </div>
+      <label className="check"><input type="checkbox" checked={p.clases !== false} onChange={(e) => setP({ ...p, clases: e.target.checked })} /> 📝 Informe de clases de cada día (lo que se trabaja y cómo ha ido)</label>
+      {p.clases !== false && <label className="field"><span>Recordatorio para rellenarlo a las</span><input type="time" value={p.clasesAt || '14:00'} onChange={(e) => setP({ ...p, clasesAt: e.target.value || '14:00' })} /></label>}
       <p className="hint">Para que una tutoría cuente, el evento del calendario tiene que ser de tipo «Tutoría» y llevar el alumno.</p>
     </Modal>
   );
@@ -331,5 +337,43 @@ function UploadModal({ doc, onClose }: { doc: Doc; onClose: () => void }) {
       </div>
       <p className="hint">Se queda en «🖨 Imprimir» hasta que pulses «✓ Ya impreso». Con Drive conectado se sube a tu carpeta del cuaderno, así que también lo puedes abrir desde el móvil o el ordenador del cole.</p>
     </Modal>
+  );
+}
+
+/** 📝 Informe de clases del día: lo que se trabaja en cada clase (de la planificación) y cómo ha ido. */
+function ClassReport({ doc, it, onClose }: { doc: Doc; it: PrintItem; onClose: () => void }) {
+  const t = today();
+  const classes = dayClasses(doc, it.date);
+  const pdf = async (toPrinter = true) => {
+    const ex = await import('../model/export');
+    const run = () => ex.exportTextPdf(classReportText(getDoc(), it.date), `informe_clases_${it.date}`);
+    await (toPrinter ? ex.printing(run) : run()).catch(fail);
+  };
+  return (
+    <Modal wide title={`📝 Informe de clases · ${when({ date: it.date })}`} onClose={onClose} actions={<>
+      <span className="spacer" />
+      <button onClick={onClose}>Cerrar</button>
+      <button onClick={() => pdf(false)}>⬇ PDF</button>
+      <button className="primary" onClick={() => pdf()}>🖨 Imprimir</button>
+    </>}>
+      <p className="hint">«Contenidos» sale de lo que pusiste en la planificación de cada clase; si lo cambias aquí, se cambia también allí. Escribe en «Cómo ha ido» al acabar el día. Se guarda solo.</p>
+      {classes.length === 0 && <p className="hint">Hoy no hay clases en tu horario.</p>}
+      {classes.map((c) => (
+        <div key={c.periodId} className="card">
+          <b>{c.time && `${c.time} · `}{c.label}{c.session?.title ? ` · ${c.session.title}` : ''}</b>
+          <ClassField label="Contenidos que se trabajan" value={c.session?.plan ?? ''} onSave={(v) => saveClassNote(it.date, c.periodId, c.notebookId, { plan: v }, t)} />
+          <ClassField label="Cómo ha ido" value={c.session?.diary ?? ''} placeholder="Si se ha podido dar todo, cómo han respondido, qué ha costado, incidencias…" onSave={(v) => saveClassNote(it.date, c.periodId, c.notebookId, { diary: v }, t)} />
+        </div>
+      ))}
+    </Modal>
+  );
+}
+
+function ClassField({ label, value, placeholder, onSave }: { label: string; value: string; placeholder?: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  return (
+    <label className="field" style={{ display: 'block' }}><span>{label}</span>
+      <textarea rows={2} style={{ width: '100%' }} value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== value) onSave(v); }} />
+    </label>
   );
 }

@@ -259,3 +259,7 @@ El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadr
 - `tarea` admite `"fecha": "AAAA-MM-DD"` (fecha límite).
 - En `documento`, el `texto` puede llevar huecos (`{alumno}`, `{grupo}`, `{faltas}`, `{anotaciones}`, `{familia}`…, los mismos de las plantillas propias): la app los rellena con los datos del alumno.
 - Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Baddy Vega", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.
+
+## Informe de clases del día
+
+Cada día lectivo con clases, «🖨 Imprimir» tiene el «📝 Informe de clases»: por clase, los contenidos (el `plan` de la sesión en la planificación) y «cómo ha ido» (el `diary`). Si el maestro cuenta en el chat qué ha trabajado o cómo ha ido una clase, va a la sesión de ese día (`sesion` con `detalle` = contenidos o `diario` = cómo ha ido).

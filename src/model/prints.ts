@@ -5,6 +5,7 @@ import { getDoc, transact, uid } from './store';
 import { fillDocTemplate, STUDENT_DOCS, studentData, studentDocText, toTemplate, type StudentDocKind } from './studentDocs';
 import { syncPhoneEvent } from './todos';
 import { saveFile, shrinkImage } from './files';
+import { applyClassReports } from './classReport';
 import type { CalEvent, Doc, DocTpl, PrintItem, PrintSettings, Todo } from './types';
 
 /**
@@ -14,7 +15,7 @@ import type { CalEvent, Doc, DocTpl, PrintItem, PrintSettings, Todo } from './ty
  * pero el aviso sí llega con la app cerrada (va por Google Calendar).
  */
 
-export const DEFAULT_PRINTS: PrintSettings = { tutoria: true, junta: true, days: 2, remindAt: '20:00' };
+export const DEFAULT_PRINTS: PrintSettings = { tutoria: true, junta: true, days: 2, remindAt: '20:00', clases: true, clasesAt: '14:00' };
 export const printSettings = (doc: Doc): PrintSettings => ({ ...DEFAULT_PRINTS, ...(doc.settings?.imprimir?.prints ?? {}) });
 export function savePrintSettings(p: PrintSettings) {
   transact('Ajustes de Imprimir', (tx) => tx.put('settings', { ...(getDoc().settings.imprimir ?? {}), id: 'imprimir', prints: p } as any));
@@ -72,6 +73,7 @@ export function fillEmptyReports(doc: Doc, groupId: string, period: string): num
  */
 export function applyPrints(today: string, doc: Doc = getDoc()): number {
   const p = printSettings(doc);
+  if (p.clases) { applyClassReports(today, { at: p.clasesAt || '14:00' }, doc); doc = getDoc(); }
   const events = live(doc.events).filter((e) => wants(e, p) && e.date >= today && e.date <= addDays(today, TODO_AHEAD));
   const created: PrintItem[] = [], todos: Todo[] = [], patches: [string, Partial<PrintItem>][] = [], gone: string[] = [];
   for (const e of events) {
