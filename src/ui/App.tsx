@@ -122,6 +122,7 @@ export function App() {
       else if (o === 'imprimir') setView({ k: 'prints' });
       else if (o.startsWith('vigilar:')) setView({ k: 'group', groupId: o.slice(8), tab: 'vigilar' });
       else if (o.startsWith('evento:')) setView({ k: 'calendar', eventId: o.slice(7) });
+      else if (o === 'calendario') setView({ k: 'calendar' });
     };
     const go = async () => { const o = await nativeTakeLaunch(); if (o) openTo(o); };
     const offN = nativeNotifySetup(openTo);

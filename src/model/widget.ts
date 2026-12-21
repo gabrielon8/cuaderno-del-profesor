@@ -1,4 +1,5 @@
 import { alertsOverview } from './alerts';
+import { eventsOn, kindInfo } from './calendar';
 import { dayClasses } from './classReport';
 import { live } from './grading';
 import { addDays } from './planner';
@@ -31,6 +32,8 @@ export interface WidgetData {
   printCount: number;
   alerts: string[];
   alertCount: number;
+  /** Widget «Agenda»: los eventos del calendario del cuaderno de los próximos días (sin los avisos de tareas). */
+  agenda: { date: string; events: { id: string; time: string; title: string; color: string; until?: string }[] }[];
 }
 
 export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
@@ -60,6 +63,7 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
     printCount: prints.length,
     alerts: al.slice(0, 3).map((x) => `${x.student.firstName} ${x.student.lastName?.[0] ?? ''}.: ${x.alerts[0]?.text ?? ''}`),
     alertCount: al.length,
+    agenda: agendaDays(doc, today),
     made: today,
     days: out,
     tasks: urgent.slice(0, 5).map((t) => ({ text: t.text, star: !!t.important, late: !!t.due && t.due < today })),
@@ -67,4 +71,17 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
     listGroupId: g?.id,
     listGroupName: g?.name,
   };
+}
+
+/** Próximos días con algo en el calendario. Un evento de varios días sale el día que empieza (o hoy, si ya había empezado). */
+export function agendaDays(doc: Doc, today: string, days = 30, maxDays = 12): WidgetData['agenda'] {
+  const out: WidgetData['agenda'] = [];
+  for (let i = 0; i < days && out.length < maxDays; i++) {
+    const date = addDays(today, i);
+    const evs = eventsOn(doc, date)
+      .filter((e) => !e.id.startsWith('ev_dg_') && !e.id.startsWith('ev_t_') && (e.date === date || i === 0))
+      .map((e) => ({ id: e.id, time: e.start ?? '', title: e.title, color: kindInfo(e.kind).color, ...(e.end && e.end > date ? { until: e.end } : {}) }));
+    if (evs.length) out.push({ date, events: evs });
+  }
+  return out;
 }
