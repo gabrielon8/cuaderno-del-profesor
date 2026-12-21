@@ -75,6 +75,17 @@ describe('sincronización con Drive', () => {
     // El archivo de Claude no se vuelve a aplicar.
     const a3 = await syncOnce(api, a2.meta, '2026-12-17');
     expect(a3.claudeApplied).toBe(0);
+    // Un dispositivo nuevo (la app nativa, otro móvil…) tampoco lo repite: lo aplicado va en el cuaderno.
+    __reset(emptyDoc());
+    const c1 = await syncOnce(api, {}, '2026-12-17');
+    expect(c1.claudeApplied).toBe(0);
+    expect(getDoc().nodes.n_claude.name).toBe('Speaking');
+    // Y uno nuevo que llega a un cuaderno antiguo, sin esa lista, da por aplicadas las órdenes que ya había.
+    const main = [...files.values()].find((f) => f.name === 'cuaderno.json')!;
+    delete (main.data as any).settings.claude;
+    __reset(emptyDoc());
+    const c2 = await syncOnce(api, {}, '2026-12-17');
+    expect(c2.claudeApplied).toBe(0);
 
     // Hay una copia por día.
     const backups = [...files.values()].filter((f) => /^cuaderno-\d/.test(f.name)).map((f) => f.name).sort();

@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { compact } from '../model/merge';
-import { exportDoc, getLocalVersion, mergeIn, onLocalChange } from '../model/store';
+import { exportDoc, getDoc, getLocalVersion, mergeIn, onLocalChange, transact } from '../model/store';
+import { live } from '../model/grading';
+
+/** Ajuste del cuaderno con los archivos de Claude ya aplicados (id → modifiedTime), común a todos los dispositivos. */
+export const CLAUDE_SETTING = 'claude';
 import { APP_FOLDER, CLAUDE_FOLDER, type DriveApi } from './drive';
 import { applyAcciones, isAccionesFile, type Informe } from '../model/claudeActions';
 import { fileName, setRemoteFiles, uploadPending } from '../model/files';
@@ -71,13 +75,20 @@ export async function syncOnce(api: DriveApi, meta = loadMeta(), today = localDa
     }
   }
 
-  // Cambios de Claude: archivos .json en su carpeta. Se aplican una vez cada versión.
-  const applied = { ...(meta.applied ?? {}) };
+  // Cambios de Claude: archivos .json en su carpeta. Se aplican una vez cada versión, en el conjunto de dispositivos:
+  // lo aplicado se guarda también en el propio cuaderno (ajuste «claude»), para que un dispositivo nuevo no repita
+  // órdenes antiguas (borrar alumnos, rehacer listas…) que ya aplicó otro.
+  const shared = { ...(((getDoc().settings?.[CLAUDE_SETTING] as any)?.applied ?? {}) as Record<string, string>) };
+  const applied: Record<string, string> = { ...shared, ...(meta.applied ?? {}) };
+  // Dispositivo que nunca ha sincronizado, con un cuaderno que ya tiene datos pero sin esa lista (versiones antiguas):
+  // las órdenes que ya hay en la carpeta se dan por aplicadas.
+  const legacySkip = !meta.ctx && !Object.keys(shared).length && live(getDoc().groups).length > 0;
   let claudeApplied = 0;
   if (ctx.claudeId === undefined || ctx.claudeId === null) ctx.claudeId = (await api.findFolder(CLAUDE_FOLDER, false))?.id ?? null;
   if (ctx.claudeId) {
     for (const f of await api.listFiles(ctx.claudeId)) {
       if (!f.name.endsWith('.json') || applied[f.id] === f.modifiedTime) continue;
+      if (legacySkip) { applied[f.id] = f.modifiedTime ?? '1'; continue; }
       try {
         const json = (await api.readJson(f.id)) as any;
         if (isAccionesFile(json)) {
@@ -92,6 +103,9 @@ export async function syncOnce(api: DriveApi, meta = loadMeta(), today = localDa
       }
     }
   }
+
+  if (Object.keys(applied).some((k) => shared[k] !== applied[k]))
+    transact('Órdenes de Claude aplicadas', (tx) => tx.put('settings', { id: CLAUDE_SETTING, applied } as any), { auto: true });
 
   // Otros pasos (Google Calendar) entre lo que llega y lo que se sube. Sus errores no paran Drive.
   if (extra) { try { await extra(); } catch (e) { console.warn('Paso extra de sincronización', e); } }
