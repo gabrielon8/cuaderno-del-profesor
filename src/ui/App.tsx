@@ -42,6 +42,7 @@ import { DialogHost } from './dialogs';
 import { StudentFileHost } from './StudentFile';
 import { ClassroomPlan } from './Seating';
 import { loadDemo } from '../model/demo';
+import { needsWelcome, Welcome } from './Welcome';
 import { CriteriaGrid, CurriculumBrowser } from './Curriculum';
 import { Diary } from './Diary';
 import { NotebookJunta } from './Junta';
@@ -214,7 +215,10 @@ export function App() {
     title = 'Copias de seguridad';
     body = <Backups />;
   } else {
-    body = (
+    body = needsWelcome(doc, groups.length) ? (
+      <Welcome onDrive={() => setView({ k: 'backups' })} onDemo={() => setView({ k: 'notebook', notebookId: loadDemo() })}
+        onDone={(nb) => setView(nb ? { k: 'notebook', notebookId: nb } : { k: 'home' } as View)} />
+    ) : (
       <div className="panel">
         <TodoBoard doc={doc} compact onOpenAll={() => setView({ k: 'todos' })} />
         <AlertsCard doc={doc} compact onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'vigilar' })} />

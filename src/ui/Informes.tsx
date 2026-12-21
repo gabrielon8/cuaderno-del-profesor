@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { profileOf } from '../model/profile';
 import { assignGameCodes, DEFAULT_GAME_URL, fetchGame, gameConn, parseCodeList, setGameConn } from '../model/game';
 import { todayISO } from '../model/familyLog';
 import {
@@ -382,7 +383,7 @@ function ActaCentro({ doc, groupId, period, label }: { doc: Doc; groupId: string
 /** Conexión con «Aventura en el Cole»: dirección y clave del profe (solo en este dispositivo). */
 export function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: string; onClose: () => void }) {
   const c = gameConn();
-  const [url, setUrl] = useState(c?.url ?? DEFAULT_GAME_URL);
+  const [url, setUrl] = useState(c?.url ?? (profileOf(doc).fresh ? '' : DEFAULT_GAME_URL));
   const [key, setKey] = useState(c?.key ?? '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');

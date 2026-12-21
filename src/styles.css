@@ -616,3 +616,10 @@ button.link.strong { font-weight: 600; }
 .digest-box { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 6px; max-width: 560px; }
 .digest-box .row { display: flex; gap: 8px; margin-top: 8px; }
 p.error { color: #b71c1c; }
+
+/* Pantalla de bienvenida */
+.welcome { max-width: 720px; }
+.grid-mini { border-collapse: collapse; margin: 6px 0 10px; }
+.grid-mini th, .grid-mini td { padding: 4px 6px; text-align: left; }
+.grid-mini input { width: 100%; min-width: 0; }
+.welcome .grid-mini td:first-child input { min-width: 9em; }

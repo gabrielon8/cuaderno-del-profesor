@@ -1,5 +1,6 @@
 import { colMax, columnsInOrder, courseValue, fmt, gradeId, live, numericValue, roundGrade, termValue } from './grading';
 import type { Doc, Node, Notebook } from './types';
+import { profileOf } from './profile';
 import {
   achievementShort, areaById, competenciaGrades, competenciaOf, criteriaFor, criteriaGrades, curriculumOf, linkedColumns,
   type Curriculum,
@@ -798,7 +799,7 @@ export async function exportTutoriaPdf(doc: Doc, studentId: string, date: string
     block('Temas tratados', 8);
     block('Acuerdos', 6);
     pdf.setFontSize(11);
-    pdf.text('Firma del tutor/a', 30, y + 22); pdf.text('Firma de la familia', W - 75, y + 22);
+    pdf.text(`Firma del tutor/a${profileOf(doc).name ? `: ${profileOf(doc).name}` : ''}`, 30, y + 22); pdf.text('Firma de la familia', W - 75, y + 22);
     pdf.line(15, y + 17, 80, y + 17); pdf.line(W - 85, y + 17, W - 15, y + 17);
   }
   const safe = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_');

@@ -598,6 +598,8 @@ export interface WatchRule extends Meta {
 export interface Setting extends Meta {
   id: string;
   times?: string[];
+  /** id «perfil»: datos del maestro y fechas del curso (src/model/profile.ts). */
+  profile?: import('./profile').Profile;
   /** id «nombres»: cómo se ven los alumnos en las listas (completo, corto, nombre, inicial). */
   style?: string;
   /** id «informes»: plantillas de informe por alumno del maestro (cambian o amplían las de serie). */

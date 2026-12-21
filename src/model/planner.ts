@@ -22,6 +22,9 @@ export const longDate = (d: string) =>
 export function termRanges(d: string): { name: string; from: string; to: string }[] {
   const { start } = schoolYear(d);
   const y = Number(start.slice(0, 4));
+  const own = (getDoc().settings?.perfil as any)?.profile?.terms as { from: string; to: string }[] | undefined;
+  if (own?.length === 3 && own.every((t) => t.from && t.to) && schoolYear(own[0].from).start === start)
+    return own.map((t, i) => ({ name: `${i + 1}.º trimestre`, from: t.from, to: t.to }));
   return [
     { name: '1.º trimestre', from: `${y}-09-01`, to: `${y}-12-22` },
     { name: '2.º trimestre', from: `${y + 1}-01-07`, to: `${y + 1}-03-31` },

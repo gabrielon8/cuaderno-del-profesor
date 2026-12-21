@@ -4,6 +4,7 @@ import type { Doc } from '../model/types';
 import { ask } from './dialogs';
 import { DrivePanel } from '../sync/DrivePanel';
 import { ClaudeGuideButton, PasteOrdersButton } from './PasteOrders';
+import { ProfileModal } from './Welcome';
 
 export function downloadJson(doc: Doc, name: string) {
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
@@ -23,6 +24,7 @@ export function Backups() {
   const modeRef = useRef<'merge' | 'replace'>('merge');
   useEffect(() => { listLocalBackups().then((l) => setList([...l].reverse())); }, []);
 
+  const [profile, setProfile] = useState(false);
   const pick = (mode: 'merge' | 'replace') => { modeRef.current = mode; fileRef.current?.click(); };
 
   return (
@@ -31,6 +33,10 @@ export function Backups() {
       <p className="hint">Todo se guarda en este dispositivo al momento. Además se hace una copia local cada día (se guardan 30).</p>
       <p className="hint">Versión de la app en este dispositivo: <b>{typeof __BUILD__ === 'string' ? __BUILD__ : 'de prueba'}</b>. Si no coincide en el ordenador y en el móvil, cierra la app del todo y vuelve a abrirla.</p>
       <DrivePanel />
+      <h3>🏫 Mis datos y curso</h3>
+      <p className="hint">Tu nombre y tu centro (salen en las firmas de los documentos) y las fechas de los trimestres.</p>
+      <div className="toolbar"><button onClick={() => setProfile(true)}>🏫 Mis datos y curso…</button></div>
+      {profile && <ProfileModal onClose={() => setProfile(false)} />}
       <h3>✦ Claude</h3>
       <p className="hint">Para apuntar cosas hablando con Claude en el chat (también con Claude gratis): copia las instrucciones, pégalas al empezar el chat y luego pega aquí el bloque que te dé.</p>
       <div className="toolbar"><ClaudeGuideButton doc={exportDoc()} /><PasteOrdersButton /></div>
