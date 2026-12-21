@@ -37,3 +37,17 @@ describe('recursos', () => {
     expect(live(getDoc().resources)[0]).toMatchObject({ folder: 'Matemáticas', tags: ['tema 5'], url: 'https://youtube.com/watch?v=1' });
   });
 });
+
+describe('Recurso de Claude con archivo', () => {
+  it('guarda un archivo subido a Drive como recurso', async () => {
+    const { applyAcciones } = await import('./claudeActions');
+    const { getDoc } = await import('./store');
+    const r = applyAcciones([{ tipo: 'recurso', titulo: 'Acta', archivo: 'f_acta1.docx', nombreArchivo: 'Acta.docx', carpeta: 'Juntas' } as any], 'testarch');
+    expect(r.problemas).toEqual([]);
+    const res = getDoc().resources['res_c_testarch_0'];
+    expect(res.fileId).toBe('f_acta1.docx');
+    expect(res.url).toBeUndefined();
+    const bad = applyAcciones([{ tipo: 'recurso', titulo: 'X', archivo: '../x' } as any], 'testbad');
+    expect(bad.problemas.length).toBe(1);
+  });
+});

@@ -40,7 +40,7 @@ type AccionBase =
   | { tipo: 'tutoria'; grupo?: string; alumno: string; fecha: string; con?: string; resumen?: string; via?: string; motivo?: string; noAcudio?: boolean }
   | AccionRubrica
   | { tipo: 'casilla'; grupo: string; lista: string; casilla: string; paso?: string; pasos?: boolean; fecha?: string; estado?: string; alumnos?: string[]; todosMenos?: string[]; restoEstado?: string; nota?: string }
-  | { tipo: 'recurso'; titulo: string; enlace: string; carpeta?: string; etiquetas?: string[]; notas?: string; asignatura?: string }
+  | { tipo: 'recurso'; titulo: string; enlace?: string; archivo?: string; nombreArchivo?: string; tamano?: number; carpeta?: string; etiquetas?: string[]; notas?: string; asignatura?: string }
   | AccionNotas
   | AccionEstructura
   | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
@@ -694,11 +694,14 @@ function one(a: Accion, out: Informe, key: string) {
     case 'recurso': {
       const id = `res_c_${key}`;
       if (getDoc().resources?.[id]) return;
-      const url = normalizeUrl(a.enlace ?? '');
-      if (!url) { out.problemas.push(`Recurso «${a.titulo}»: el enlace no es válido.`); return; }
+      // Un archivo que Claude ha subido a «Cuaderno del profesor/archivos» con el nombre f_….ext.
+      const file = /^f_[A-Za-z0-9_-]+\.[a-z0-9]{1,5}$/.test(a.archivo ?? '') ? a.archivo! : undefined;
+      const url = file ? undefined : normalizeUrl(a.enlace ?? '');
+      if (!file && !url) { out.problemas.push(`Recurso «${a.titulo}»: falta un enlace o un archivo válido.`); return; }
       const tags = [...new Set((a.etiquetas ?? []).map((t) => t.trim().replace(/^#/, '').toLowerCase()).filter(Boolean))];
       transact('Recurso (Claude)', (tx) => tx.put('resources', {
-        id, title: a.titulo?.trim() || url, url, folder: a.carpeta?.trim() || 'Otros',
+        id, title: a.titulo?.trim() || a.nombreArchivo || url || file, folder: a.carpeta?.trim() || 'Otros',
+        ...(url ? { url } : { fileId: file, fileName: a.nombreArchivo || file, ...(a.tamano ? { size: a.tamano } : {}) }),
         ...(tags.length ? { tags } : {}), ...(a.notas ? { notes: a.notas } : {}), ...(a.asignatura ? { subject: a.asignatura } : {}),
       } as any));
       out.hecho.push(`Recurso «${a.titulo}» en «${a.carpeta || 'Otros'}».`);
