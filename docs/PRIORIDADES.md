@@ -168,7 +168,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - **Avisos de tareas a horas fijas** (Tareas › «🔔 Avisos en el móvil»): eventos de Google Calendar con aviso,
   rehechos por la app; funcionan con la app cerrada y en el APK. Más adelante: avisos nativos en un APK con Capacitor.
 - APK actual: Trusted Web Activity construida en el repo privado `gabrielon8/cuaderno-apk` (Actions › Crear APK).
-- **En pausa (19-12-2026): quitar la barrita del APK.** Falta crear el repositorio público `gabrielon8.github.io`
+- ✅ **Hecho (21-12-2026): quitar la barrita del APK.** Repositorio público `gabrielon8.github.io` creado con `.well-known/assetlinks.json`; APK 1.1 rehecho. Antes: Falta crear el repositorio público `gabrielon8.github.io`
   con `.well-known/assetlinks.json` (paquete `io.github.gabrielon8.cuaderno`, huella SHA-256 en el README de
   `cuaderno-apk`) y un `.nojekyll`.
 - **Servidor propio del maestro (anunciado 19-12-2026):** desbloquea el correo de EducaMadrid (está en España) y
