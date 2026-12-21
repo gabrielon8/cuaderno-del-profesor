@@ -75,8 +75,23 @@ function subLabel(doc: Doc, n: Node): string {
 }
 
 export const fullName = (s: Student) => `${s.lastName}, ${s.firstName}`;
-/** Con número de lista delante: «5. García, Pepe». */
-export const listName = (s: Student) => `${s.num ? `${s.num}. ` : ''}${fullName(s)}`;
+export type NameStyle = 'completo' | 'corto' | 'nombre' | 'inicial';
+export const NAME_STYLES: [NameStyle, string][] = [
+  ['completo', 'García López, Pepe'], ['corto', 'Pepe G.'], ['nombre', 'Pepe'], ['inicial', 'P.'],
+];
+/** Lo pone App al cambiar el ajuste «nombres» (Alumnos › Nombres en las listas). */
+let nameStyle: NameStyle = 'completo';
+export const setNameStyle = (s: string | undefined) => { nameStyle = (NAME_STYLES.some(([k]) => k === s) ? s : 'completo') as NameStyle; };
+const shownName = (s: Student) => {
+  const first = s.firstName.trim().split(/\s+/)[0] ?? '';
+  const sur = s.lastName.trim()[0] ?? '';
+  if (nameStyle === 'corto') return `${first}${sur ? ` ${sur}.` : ''}`;
+  if (nameStyle === 'nombre') return first;
+  if (nameStyle === 'inicial') return `${first[0] ?? ''}.`;
+  return fullName(s);
+};
+/** Con número de lista delante: «5. García, Pepe» (o en corto, según el ajuste). */
+export const listName = (s: Student) => `${s.num ? `${s.num}. ` : ''}${shownName(s)}`;
 type SortMode = 'list' | 'name' | 'grade';
 const SORT_LABEL: Record<SortMode, string> = { list: 'Orden de lista', name: 'Apellidos A-Z', grade: 'Nota (de mayor a menor)' };
 

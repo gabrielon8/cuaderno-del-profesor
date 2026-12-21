@@ -5,6 +5,7 @@ import { addStudents, renumberGroup } from '../model/actions';
 import { live } from '../model/grading';
 import { parseStudentFile, splitFull, type ParsedStudent } from '../model/importStudents';
 import { transact } from '../model/store';
+import { NAME_STYLES } from './Grid';
 import type { Doc, Student } from '../model/types';
 import { Modal } from './Modal';
 import { ask } from './dialogs';
@@ -44,6 +45,11 @@ export function Students({ doc, groupId }: { doc: Doc; groupId: string }) {
           e.target.value = '';
         }} />
         <button onClick={sortAlpha}>Ordenar A-Z</button>
+        <label title="Cómo salen los alumnos en el cuaderno, la asistencia y las listas (aquí y en la ficha siempre se ve el nombre completo)">Nombres en las listas{' '}
+          <select value={doc.settings?.nombres && !doc.settings.nombres._del ? doc.settings.nombres.style ?? 'completo' : 'completo'}
+            onChange={(e) => transact('Nombres en las listas', (tx) => tx.put('settings', { id: 'nombres', style: e.target.value }))}>
+            {NAME_STYLES.map(([k, ex]) => <option key={k} value={k}>{ex}</option>)}
+          </select></label>
         <button title="Pone 1, 2, 3… siguiendo el orden de la lista" onClick={() => ask('¿Volver a numerar la lista 1, 2, 3… en el orden en que se ve ahora?').then((ok) => ok && renumberGroup(groupId))}>Renumerar</button>
         <button onClick={() => setFamilyOpen(true)}>👪 Datos de familias…</button>
         <button onClick={() => setFichaOpen(true)}>📋 Ficha inicial de la clase…</button>

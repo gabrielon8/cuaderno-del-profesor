@@ -13,7 +13,7 @@ import { getDoc, localBackup, redo, undo, useStore } from '../model/store';
 import type { Doc, Node } from '../model/types';
 import { Attendance } from './Attendance';
 import { Backups } from './Backups';
-import { FinalGrid, Grid } from './Grid';
+import { FinalGrid, Grid, setNameStyle } from './Grid';
 import { RubricLibrary } from './Rubrics';
 import { GroupSettings, NotebookSettings } from './Settings';
 import { exportNotebookXlsx, exportPdf } from '../model/export';
@@ -84,6 +84,8 @@ export function App() {
   const [dialog, setDialog] = useState<null | 'group' | { notebookFor: string } | { addTop: string } | { nbSettings: string } | { groupSettings: string } | { exportFor: string; termId: string } | { requests: { groupId?: string; notebookId?: string } } | { templates: string; termId: string }>(null);
   // Reglas de vigilancia: si alguna salta, crea su tarea (una vez).
   useEffect(() => { const t = setTimeout(() => applyWatchRules(today()), 300); return () => clearTimeout(t); }, [doc]);
+  // Cómo se ven los nombres en las listas (ajuste «nombres»).
+  setNameStyle(doc.settings?.nombres && !doc.settings.nombres._del ? doc.settings.nombres.style : undefined);
   // Número de lista para los alumnos que aún no lo tienen.
   useEffect(() => { const t = setTimeout(() => ensureListNumbers(), 500); return () => clearTimeout(t); }, [doc]);
   // 🖨 Imprimir: prepara lo de las tutorías y juntas que se acercan (y su aviso la víspera).

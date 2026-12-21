@@ -596,6 +596,8 @@ export interface WatchRule extends Meta {
 export interface Setting extends Meta {
   id: string;
   times?: string[];
+  /** id «nombres»: cómo se ven los alumnos en las listas (completo, corto, nombre, inicial). */
+  style?: string;
   /** id «informes»: plantillas de informe por alumno del maestro (cambian o amplían las de serie). */
   reportTpls?: ReportTpl[];
   /** id «imprimir»: qué se prepara solo para imprimir y con cuánta antelación. */
