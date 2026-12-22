@@ -14,7 +14,7 @@ import type { CalEvent, Doc, Sport, Todo, Workout } from '../model/types';
 import { canDictate, dictate } from '../native';
 import { today } from './Attendance';
 import { Gastos } from './Gastos';
-import { RoutineSheet, Rutinas } from './Rutinas';
+import { RestBar, RoutineSheet, Rutinas } from './Rutinas';
 import { CincoK, Cumples, Habitos, Menu, Panel, Resumen } from './Vida';
 import { Modal } from './Modal';
 
@@ -186,6 +186,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
         <Resumen doc={doc} />
 
       </div>
+      <RestBar />
       <p className="hint">Aquí solo sale lo tuyo. <button className="link" onClick={onCole}>Ir al cuaderno del cole ›</button></p>
 
       {edit && 'w' in edit && <WorkoutEditor names={routines(doc).map((r) => r.name)} w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onClose={() => setEdit(null)} />}

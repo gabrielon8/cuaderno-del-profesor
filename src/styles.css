@@ -692,3 +692,12 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-ex b { display: block; font-size: 13px; }
 .midia-ex small { color: #5b6773; font-size: 11px; }
 .midia-ex input { min-width: 0; width: 100%; font-size: 13px; }
+.midia-ex-tools { display: flex; gap: 10px; margin-top: 2px; }
+.midia-ex-tools button { font-size: 11px; padding: 2px 0; }
+.midia-options { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.midia-options button { text-align: left; }
+.midia-rest { position: sticky; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 8px; background: #1f4e79; color: #fff; border-radius: 14px; padding: 10px 12px; }
+.midia-rest b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.midia-rest span { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.midia-rest button { padding: 4px 8px; font-size: 13px; }
+.midia-rest.done { background: #2f6f5e; }

@@ -1,26 +1,120 @@
-import { useState } from 'react';
-import { exercisesText, lastWeight, parseExercises, removeRoutine, routines, saveRoutine, setWeight, weightOn, type Routine } from '../model/rutinas';
+import { useEffect, useState } from 'react';
+import { restFor, similar } from '../model/ejercicios';
+import { restAlert } from '../native';
+import {
+  exercisesOn, exercisesText, lastWeight, parseExercises, progress, removeRoutine, routines, saveRoutine, setWeight, swapExercise, weightOn, type Routine,
+} from '../model/rutinas';
 import type { Doc } from '../model/types';
 import { Modal } from './Modal';
 
 const short = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const goal = (e: Routine['ex'][number]) => `${e.reps ? `${e.series} × ${e.reps}` : ''}${e.rir !== undefined ? ` · RIR ${e.rir}` : ''}`;
 
+// ---------- Cronómetro de descanso ----------
+// Se guarda la hora a la que termina, así no se descuadra al apagar la pantalla o cambiar de apartado.
+
+interface Rest { end: number; exercise: string }
+let rest: Rest | null = null;
+const watchers = new Set<() => void>();
+function setRest(next: Rest | null) {
+  rest = next;
+  restAlert(next?.end ?? 0, next?.exercise);
+  watchers.forEach((w) => w());
+}
+const startRest = (exercise: string) => setRest({ end: Date.now() + restFor(exercise) * 1000, exercise });
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+export function RestBar() {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const w = () => tick((n) => n + 1);
+    watchers.add(w);
+    let buzzed = 0;
+    const id = window.setInterval(() => {
+      if (!rest) return;
+      if (Date.now() >= rest.end && buzzed !== rest.end) { buzzed = rest.end; navigator.vibrate?.([300, 150, 300]); }
+      w();
+    }, 500);
+    return () => { watchers.delete(w); window.clearInterval(id); };
+  }, []);
+  if (!rest) return null;
+  const left = Math.max(0, Math.ceil((rest.end - Date.now()) / 1000));
+  return (
+    <div className={left ? 'midia-rest' : 'midia-rest done'} role="timer">
+      <b>{left ? mmss(left) : '¡Siguiente serie!'}</b>
+      <span>{rest.exercise}</span>
+      <button onClick={() => setRest({ ...rest!, end: Math.max(Date.now(), rest!.end) + 30_000 })}>+30 s</button>
+      <button onClick={() => setRest(null)}>Cerrar</button>
+    </div>
+  );
+}
+
+// ---------- La hoja del día ----------
+
+function Chart({ points }: { points: { date: string; kg: number; text: string }[] }) {
+  const min = Math.min(...points.map((p) => p.kg)), max = Math.max(...points.map((p) => p.kg));
+  const x = (i: number) => (points.length > 1 ? 12 + (i * 276) / (points.length - 1) : 150);
+  const y = (kg: number) => (max === min ? 50 : 82 - ((kg - min) / (max - min)) * 64);
+  return (
+    <svg className="midia-chart" viewBox="0 0 300 100" role="img" aria-label="Kilos en cada día">
+      <polyline fill="none" stroke="#2f6f5e" strokeWidth="2.5" points={points.map((p, i) => `${x(i)},${y(p.kg)}`).join(' ')} />
+      {points.map((p, i) => <circle key={p.date} cx={x(i)} cy={y(p.kg)} r="4" fill="#2f6f5e"><title>{short(p.date)}: {p.text}</title></circle>)}
+    </svg>
+  );
+}
+
 /** Los ejercicios de la rutina del día, con el hueco para apuntar el peso y lo que hiciste la última vez. */
 export function RoutineSheet({ doc, routine, date }: { doc: Doc; routine: Routine; date: string }) {
+  const [graph, setGraph] = useState('');
+  const [swap, setSwap] = useState<{ orig: string; n: string } | null>(null);
+  const [other, setOther] = useState('');
+  const [always, setAlways] = useState(false);
+  const choose = (next: string) => { swapExercise(routine, swap!.orig, next, date, always); setSwap(null); setOther(''); setAlways(false); };
+  const points = graph ? progress(doc, graph).slice(-20) : [];
   return (
     <div className="midia-routine">
-      {routine.ex.map((e) => {
+      {exercisesOn(doc, routine, date).map((e) => {
         const last = lastWeight(doc, e.n, date);
         const now = weightOn(doc, date, e.n);
         return (
-          <div key={e.n} className="midia-ex">
-            <span><b>{e.n}</b><small>{goal(e)}{last ? ` · última ${short(last.date)}: ${last.text}` : ''}</small></span>
+          <div key={e.orig} className="midia-ex">
+            <span>
+              <b>{e.n}</b>
+              <small>{goal(e)}{last ? ` · última ${short(last.date)}: ${last.text}` : ''}</small>
+              <span className="midia-ex-tools">
+                <button className="link" onClick={() => startRest(e.n)}>⏱ Descanso</button>
+                <button className="link" onClick={() => setGraph(e.n)}>📈 Progreso</button>
+                <button className="link" onClick={() => setSwap({ orig: e.orig, n: e.n })}>🔁 Cambiar</button>
+              </span>
+            </span>
             <input key={now} defaultValue={now} placeholder="kg × reps" aria-label={`Peso de ${e.n}`}
-              onBlur={(ev) => setWeight(date, e.n, ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()} />
+              onBlur={(ev) => { const v = ev.target.value.trim(); if (v !== now) { setWeight(date, e.n, v); if (v) startRest(e.n); } }}
+              onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()} />
           </div>
         );
       })}
+      {graph && (
+        <Modal title={graph} onClose={() => setGraph('')} actions={<button onClick={() => setGraph('')}>Cerrar</button>}>
+          {points.length ? <>
+            <Chart points={points} />
+            {[...points].reverse().slice(0, 8).map((p) => <div key={p.date} className="midia-row"><span className="when">{short(p.date)}</span><span className="grow">{p.text}</span></div>)}
+          </> : <p className="hint">Aún no hay pesos apuntados de este ejercicio.</p>}
+        </Modal>
+      )}
+      {swap && (
+        <Modal title={`Cambiar «${swap.n}»`} onClose={() => setSwap(null)} actions={<button onClick={() => setSwap(null)}>Cancelar</button>}>
+          <label><input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} /> Cambiarlo para siempre en la rutina (si no, solo ese día)</label>
+          {swap.n !== swap.orig && <button onClick={() => choose(swap.orig)}>↩ Volver a «{swap.orig}»</button>}
+          <div className="midia-options">
+            {similar(swap.n).map((n) => <button key={n} onClick={() => choose(n)}>{n}</button>)}
+          </div>
+          {!similar(swap.n).length && <p className="hint">No tengo parecidos de este. Escríbelo abajo.</p>}
+          <div className="midia-form">
+            <input value={other} placeholder="Otro ejercicio" onChange={(e) => setOther(e.target.value)} />
+            <button onClick={() => other.trim() && choose(other)}>Usar</button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

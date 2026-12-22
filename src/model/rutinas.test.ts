@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { exercisesText, lastWeight, parseExercises, routineFor, saveRoutine, setWeight } from './rutinas';
+import { similar } from './ejercicios';
+import { exercisesOn, exercisesText, lastWeight, parseExercises, progress, routineFor, routines, saveRoutine, setWeight, swapExercise } from './rutinas';
 import { __reset, getDoc } from './store';
 
 describe('rutinas', () => {
@@ -17,5 +18,24 @@ describe('rutinas', () => {
     setWeight('2026-12-15', 'Jalón neutro', '50 kg x 8');
     expect(lastWeight(getDoc(), 'Jalón neutro', '2026-12-22')?.text).toBe('50 kg x 8');
     expect(lastWeight(getDoc(), 'Jalón neutro', '2026-12-15')).toBeUndefined();
+  });
+});
+
+describe('cambiar ejercicios y progreso', () => {
+  beforeEach(() => __reset());
+  it('cambia solo un día o para siempre y saca los kilos', () => {
+    saveRoutine('Full body A', parseExercises('Hack squat - top set 1x5-7 RIR2\nJalón neutro 3x8-10'));
+    const r = routines(getDoc())[0];
+    expect(similar('Hack squat - top set')).toContain('Prensa - top set');
+    expect(similar('Curl de isquios sentado')).toContain('Curl femoral tumbado');
+    expect(similar('Curl bayesian')).toContain('Curl martillo');
+    expect(similar('Press inclinado en multipower')).toContain('Press inclinado con mancuernas');
+    swapExercise(r, 'Jalón neutro', 'Dominadas', '2026-12-22', false);
+    expect(exercisesOn(getDoc(), r, '2026-12-22')[1].n).toBe('Dominadas');
+    expect(exercisesOn(getDoc(), r, '2026-12-23')[1].n).toBe('Jalón neutro');
+    swapExercise(r, 'Jalón neutro', 'Dominadas', '2026-12-22', true);
+    expect(routines(getDoc())[0].ex[1].n).toBe('Dominadas');
+    setWeight('2026-12-15', 'Dominadas', '47,5 x 8'); setWeight('2026-12-22', 'Dominadas', '50 x 7');
+    expect(progress(getDoc(), 'Dominadas').map((p) => p.kg)).toEqual([47.5, 50]);
   });
 });

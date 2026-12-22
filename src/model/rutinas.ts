@@ -40,6 +40,42 @@ export function saveRoutine(name: string, ex: Exercise[]) {
 }
 export const removeRoutine = (id: string) => transact('Borrar rutina', (tx) => tx.remove('settings', id));
 
+const swapId = (date: string, routine: string) => `cambio_${date}_${routine}`;
+const swapsOn = (doc: Doc, date: string, routine: string): Record<string, string> => {
+  const r = doc.settings?.[swapId(date, routine)] as any;
+  return r && !r._del ? r.map : {};
+};
+
+/** Los ejercicios de ese día: los de la rutina con los cambios de «solo hoy». «orig» es el de la rutina. */
+export function exercisesOn(doc: Doc, routine: Routine, date: string): (Exercise & { orig: string })[] {
+  const map = swapsOn(doc, date, routine.id);
+  return routine.ex.map((e) => ({ ...e, n: map[e.n] ?? e.n, orig: e.n }));
+}
+
+/** Cambia un ejercicio por otro, solo ese día o ya para siempre en la rutina. */
+export function swapExercise(routine: Routine, orig: string, next: string, date: string, always: boolean) {
+  const n = next.trim();
+  if (!n) return;
+  const map = { ...swapsOn(getDoc(), date, routine.id) };
+  if (n === orig || always) delete map[orig]; else map[orig] = n;
+  transact(`Cambiar ${orig} por ${n}`, (tx) => {
+    tx.put('settings', { id: swapId(date, routine.id), map } as any);
+    if (always) tx.put('settings', { id: routine.id, name: routine.name, ex: routine.ex.map((e) => (e.n === orig ? { ...e, n } : e)) } as any);
+  });
+}
+
+/** Los kilos apuntados de un ejercicio, del más antiguo al más nuevo (el primer número: «50 x 8» → 50). */
+export function progress(doc: Doc, exercise: string): { date: string; kg: number; text: string }[] {
+  const k = slug(exercise);
+  return all<{ date: string; ex: string; text: string }>(doc, 'peso_')
+    .filter((r) => slug(r.ex) === k)
+    .flatMap((r) => {
+      const m = r.text.match(/\d+(?:[.,]\d+)?/);
+      return m ? [{ date: r.date, kg: Number(m[0].replace(',', '.')), text: r.text }] : [];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 const weightId = (date: string, exercise: string) => `peso_${date}_${slug(exercise)}`;
 export const weightOn = (doc: Doc, date: string, exercise: string): string => {
   const r = doc.settings?.[weightId(date, exercise)] as any;

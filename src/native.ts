@@ -53,6 +53,20 @@ export function onNativeLaunch(cb: () => void): () => void {
 
 const LN = () => (window as any).Capacitor?.Plugins?.LocalNotifications;
 
+const REST_ID = 2_100_000_001;
+
+/** El aviso de «ya has descansado», para que suene aunque la pantalla esté apagada. «at» 0 lo quita. */
+export async function restAlert(at: number, exercise = '') {
+  const ln = LN();
+  if (!isNativeApp() || !ln) return;
+  try {
+    await ln.cancel({ notifications: [{ id: REST_ID }] });
+    if (!at || !(await nativeNotifyPermission(true))) return;
+    await ln.createChannel?.({ id: 'descanso', name: 'Descanso entre series', importance: 5, vibration: true });
+    await ln.schedule({ notifications: [{ id: REST_ID, title: '⏱ Siguiente serie', body: exercise, schedule: { at: new Date(at), allowWhileIdle: true }, extra: { open: 'midia' }, channelId: 'descanso' }] });
+  } catch (e) { console.warn('Aviso de descanso', e); }
+}
+
 /** Si esta app nativa puede dar avisos propios (las anteriores a la 2.3 no). */
 export const nativeCanNotify = () => isNativeApp() && !!LN();
 
@@ -74,7 +88,7 @@ export async function nativeSchedule(list: { id: number; at: number; title: stri
   try {
     const want = new Map(list.map((a) => [a.id, a]));
     const pend: { id: number }[] = (await ln.getPending())?.notifications ?? [];
-    const drop = pend.filter((n) => !want.has(Number(n.id)));
+    const drop = pend.filter((n) => !want.has(Number(n.id)) && Number(n.id) !== REST_ID);
     if (drop.length) await ln.cancel({ notifications: drop.map((n) => ({ id: Number(n.id) })) });
     const have = new Set(pend.map((n) => Number(n.id)));
     const add = list.filter((a) => !have.has(a.id));
