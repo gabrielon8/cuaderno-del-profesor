@@ -10,7 +10,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: null, // se registra a mano en main.tsx (y sin fallar donde no se permite)
       manifest: false, // se usa public/manifest.webmanifest
-      workbox: { globPatterns: ['**/*.{js,css,html,webmanifest}'], maximumFileSizeToCacheInBytes: 3 * 1024 * 1024 },
+      workbox: { globPatterns: ['**/*.{js,mjs,css,html,webmanifest}'], maximumFileSizeToCacheInBytes: 3 * 1024 * 1024 },
     }),
   ],
   base: './',

@@ -639,8 +639,8 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-capture input { flex: 1; min-width: 0; padding: 12px 14px; font-size: 16px; border-radius: 22px; border: 1px solid var(--line); }
 .midia-msg { margin: 0 0 8px; color: #2f6f5e; font-weight: 600; }
 .midia-cole { display: block; width: 100%; text-align: left; margin-bottom: 10px; background: #eaf1f8; color: #1f4e79; border: 0; border-radius: 8px; padding: 8px 12px; }
-.midia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
-.midia-grid .card { margin: 0; }
+.midia-grid { columns: 290px 3; column-gap: 10px; }
+.midia-grid .card { margin: 0 0 10px; break-inside: avoid; }
 .midia-grid h3 { display: flex; justify-content: space-between; gap: 8px; }
 .midia-grid h4 { margin: 10px 0 2px; color: #5b6773; }
 .midia-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
@@ -667,8 +667,10 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-money .toolbar b { display: inline-block; }
 .midia-money .toolbar b::first-letter { text-transform: uppercase; }
 .midia-money > input { width: 100%; margin-top: 8px; }
-.midia-cat { display: grid; grid-template-columns: 1fr auto; width: 100%; gap: 2px 8px; text-align: left; background: none; border: 0; padding: 4px 6px; font: inherit; color: inherit; }
+.midia-cat { display: grid; grid-template-columns: 1fr auto; width: 100%; gap: 2px 8px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 7px 4px; font: inherit; color: inherit; }
+.midia-cat small { color: #8a94a1; font-weight: normal; }
 .midia-cat i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #2f6f5e; min-width: 3px; }
 .midia-cat.on { background: #eef6f2; }
+.midia-sec { padding: 0 0 6px 8px; }
 .midia-mov .grow { overflow-wrap: anywhere; font-size: 13px; }
 .midia-mov select { display: block; font-size: 12px; margin-top: 2px; max-width: 100%; }

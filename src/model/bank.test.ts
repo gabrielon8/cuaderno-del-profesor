@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { categoryOf, htmlRows, importMovements, parseAmount, readMovements, setCategory } from './bank';
+import { categoryOf, htmlRows, importMovements, movementsFromLines, parseAmount, readMovements, setCategory } from './bank';
 import { addExpense, monthExpenses, total } from './midia';
 import { __reset, getDoc } from './store';
 
@@ -34,5 +34,20 @@ describe('extracto del banco', () => {
     expect(categoryOf(getDoc(), bar[0])).toBe('Comer fuera');
     setCategory(bar[0].id, 'Ocio y viajes');
     expect(monthExpenses(getDoc(), '2026-12').filter((x) => x.text === 'BAR LA ESQUINA').map((x) => categoryOf(getDoc(), x))).toEqual(['Ocio y viajes', 'Ocio y viajes']);
+  });
+});
+
+describe('extracto en PDF', () => {
+  const line = (...w: [number, string][]) => w.map(([x, str]) => ({ x, end: x + str.length * 5, str }));
+  it('usa el saldo para saber qué es gasto cuando no hay signo', () => {
+    const lines = [line([0, 'Extracto diciembre 2026']), line([0, '05/12'], [60, '05/12'], [120, 'NOMINA'], [300, '1.000,00'], [380, '1.500,00']),
+      line([0, '07/12'], [120, 'MERCADONA'], [300, '45,30'], [380, '1.454,70']), line([0, '09/12'], [120, 'NETFLIX'], [300, '13,99'], [380, '1.440,71'])];
+    expect(movementsFromLines(lines, '2026-12-22').map((m) => [m.date, m.text, m.amount])).toEqual([
+      ['2026-12-05', 'NOMINA', 1000], ['2026-12-07', 'MERCADONA', -45.3], ['2026-12-09', 'NETFLIX', -13.99]]);
+  });
+  it('usa las columnas de cargo y abono', () => {
+    const lines = [line([0, 'Fecha'], [120, 'Concepto'], [300, 'Cargo'], [400, 'Abono']),
+      line([0, '01/12/2026'], [120, 'BAR'], [300, '12,00']), line([0, '02/12/2026'], [120, 'BIZUM'], [400, '20,00'])];
+    expect(movementsFromLines(lines, '2026-12-22').map((m) => m.amount)).toEqual([-12, 20]);
   });
 });

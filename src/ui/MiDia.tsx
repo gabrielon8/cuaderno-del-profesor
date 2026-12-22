@@ -4,7 +4,7 @@ import { dayClasses } from '../model/classReport';
 import { live } from '../model/grading';
 import {
   addShopping, capture, clearShopping, copyWeek, focusCandidates, focusOf, monday, personalTodos, removeWorkout,
-  saveWorkout, setFocus, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn,
+  saveWorkout, setFocus, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn, workoutText,
 } from '../model/midia';
 import { addDays } from '../model/planner';
 import { removeTodo, syncPhoneEvent, toggleTodo } from '../model/todos';
@@ -97,7 +97,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           {!todayW.length && <p className="hint">Nada apuntado.</p>}
           {todayW.map((w) => (
             <div key={w.id} className="midia-train">
-              <b>{sportInfo(w.sport).icon} {sportInfo(w.sport).label}{w.title ? ` · ${w.title}` : ''}</b>
+              <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
               {w.detail && <p>{w.detail}</p>}
               <div>
                 <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
@@ -162,7 +162,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
               <div className="grow">
                 {workoutsOn(doc, d).map((w) => (
                   <div key={w.id} className="midia-row">
-                    <button className="grow as-btn" onClick={() => setEdit({ w })}>{sportInfo(w.sport).icon} <b>{sportInfo(w.sport).label}</b>{w.title ? ` · ${w.title}` : ''}</button>
+                    <button className="grow as-btn" onClick={() => setEdit({ w })}>{sportInfo(w.sport).icon} <b>{workoutText(w).label}</b>{workoutText(w).extra ? ` · ${workoutText(w).extra}` : ''}</button>
                     {w.sport !== 'descanso' && <button className={w.done ? 'tick on' : 'tick'} title="Hecho" onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓' : ''}</button>}
                   </div>
                 ))}

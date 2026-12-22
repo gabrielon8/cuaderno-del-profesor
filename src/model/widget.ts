@@ -3,7 +3,7 @@ import { eventsOn, kindInfo, personalEvents } from './calendar';
 import { dayClasses } from './classReport';
 import { live } from './grading';
 import { addDays } from './planner';
-import { focusOf, personalTodos, shopList, sportInfo } from './midia';
+import { focusOf, personalTodos, shopList, sportInfo, workoutText } from './midia';
 import { pendingTodos, sortTodos } from './todos';
 import type { Doc } from './types';
 
@@ -93,7 +93,7 @@ function mine(doc: Doc, today: string): WidgetData['mio'] {
     focus: focusOf(doc, today).map((t) => ({ id: t.id, text: t.text, done: !!t.done })),
     tasks: personalTodos(doc).filter((t) => t.focus !== today).slice(0, 10).map((t) => ({ id: t.id, text: t.text, star: !!t.important, due: t.due })),
     workouts: live(doc.workouts).filter((w) => w.date >= today && w.date <= until).sort((a, b) => a.date.localeCompare(b.date))
-      .map((w) => ({ date: w.date, text: `${sportInfo(w.sport).icon} ${sportInfo(w.sport).label}${w.title ? ` · ${w.title}` : ''}`, done: !!w.done })),
+      .map((w) => ({ date: w.date, text: `${sportInfo(w.sport).icon} ${Object.values(workoutText(w)).filter(Boolean).join(' · ')}`, done: !!w.done })),
     agenda: personalEvents(doc, today, until).slice(0, 12).map((e) => ({ id: e.id, date: e.date < today ? today : e.date, time: e.start ?? '', title: e.title })),
     shop: shopList(doc).filter((x) => !x.done).map((x) => x.text),
   };

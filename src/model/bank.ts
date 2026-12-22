@@ -29,6 +29,19 @@ export const conceptKey = (text: string) => norm(text).replace(/\b(compra|pago|c
   .replace(/[^a-z ]+/g, ' ').replace(/\b[a-z]\b/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 
 export const catRules = (doc: Doc): Record<string, string> => ((doc.settings?.['gastos-cat'] as any)?.map ?? {}) as Record<string, string>;
+const customCats = (doc: Doc): string[] => (doc.settings?.['gastos-cat'] as any)?.custom ?? [];
+
+/** Las secciones de gastos: las de siempre y las que crees. */
+export const categories = (doc: Doc): string[] => [...CATS.slice(0, -1), ...customCats(doc), 'Otros'];
+
+export function addCategory(name: string): string | null {
+  const n = name.trim();
+  if (!n) return null;
+  const same = categories(getDoc()).find((c) => norm(c) === norm(n));
+  if (same) return same;
+  transact(`Nueva sección de gastos «${n}»`, (tx) => tx.put('settings', { id: 'gastos-cat', map: catRules(getDoc()), custom: [...customCats(getDoc()), n] } as any));
+  return n;
+}
 
 export function categoryOf(doc: Doc, e: { text: string; cat?: string }): string {
   if (e.cat) return e.cat;
@@ -45,7 +58,7 @@ export function setCategory(id: string, cat: string) {
     if (!e) return;
     const key = conceptKey(e.text);
     if (key) {
-      tx.put('settings', { id: 'gastos-cat', map: { ...catRules(getDoc()), [key]: cat } } as any);
+      tx.put('settings', { id: 'gastos-cat', map: { ...catRules(getDoc()), [key]: cat }, custom: customCats(getDoc()) } as any);
       for (const x of live(getDoc().expenses)) if (x.cat && x.id !== id && conceptKey(x.text) === key) { const { cat: _, ...rest } = x; tx.put('expenses', rest as Expense); }
     }
     const { cat: _, ...rest } = e;
@@ -120,6 +133,86 @@ export function htmlRows(html: string): Rows {
   return [...html.matchAll(/<tr[\s\S]*?<\/tr>/gi)].map((tr) => [...tr[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => ent(c[1])));
 }
 
+// ---------- PDF ----------
+
+export interface PdfWord { x: number; end: number; str: string }
+
+const AMOUNT = /^[+-−]?\d{1,3}(?:\.?\d{3})*,\d{2}[-+]?(?:€|EUR)?$/;
+const DAY = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/;
+
+/** Saca los movimientos de las líneas de un extracto en PDF (fecha, concepto, importe y, si lo hay, saldo). */
+export function movementsFromLines(lines: PdfWord[][], today: string): Movement[] {
+  const all = lines.map((l) => l.map((w) => w.str).join(' ')).join('\n');
+  const year = Number(all.match(/\b20[2-9]\d\b/)?.[0] ?? today.slice(0, 4));
+  let cargo: number | undefined, abono: number | undefined;
+  const found: { date: string; text: string; amount: number; signed: boolean; side?: 'c' | 'a'; saldo?: number }[] = [];
+  for (const line of lines) {
+    const words = line.flatMap((w) => {
+      const parts = w.str.trim().split(/\s+/).filter(Boolean);
+      return parts.map((str, i) => ({ str, end: w.x + ((w.end - w.x) * (i + 1)) / parts.length }));
+    });
+    const c = words.find((w) => /^(cargos?|debe)$/i.test(w.str)), a = words.find((w) => /^(abonos?|haber)$/i.test(w.str));
+    if (c && a) { cargo = c.end; abono = a.end; continue; }
+    const first = words[0]?.str.match(DAY);
+    if (!first) continue;
+    let y = first[3] ? Number(first[3]) : year;
+    if (y < 100) y += 2000;
+    let date = parseDate(`${first[1]}/${first[2]}/${y}`);
+    if (!date) continue;
+    if (!first[3] && Date.parse(date) > Date.parse(today) + 31 * 864e5) date = `${y - 1}${date.slice(4)}`;
+    const nums: { n: number; end: number; minus: boolean }[] = [];
+    const text: string[] = [];
+    words.slice(1).forEach((w, i) => {
+      if (AMOUNT.test(w.str)) nums.push({ n: parseAmount(w.str)!, end: w.end, minus: /[-−]/.test(w.str) });
+      else if (!(i === 0 && DAY.test(w.str)) && !/^(€|EUR)$/i.test(w.str)) text.push(w.str);
+    });
+    if (!nums.length) continue;
+    const m = nums.length > 1 ? nums[nums.length - 2] : nums[0];
+    const side = cargo !== undefined && abono !== undefined ? (Math.abs(m.end - cargo) <= Math.abs(m.end - abono) ? 'c' : 'a') : undefined;
+    found.push({ date, text: clean(text.join(' ')) || 'Movimiento', amount: Math.abs(m.n), signed: m.minus, side, saldo: nums.length > 1 ? nums[nums.length - 1].n : undefined });
+  }
+  // ¿Cuáles son gastos? Por el signo, por la columna o por cómo cambia el saldo.
+  const signed = found.some((f) => f.signed);
+  const diff = (i: number, j: number) => {
+    const a = found[i]?.saldo, b = found[j]?.saldo;
+    if (a === undefined || b === undefined) return undefined;
+    return Math.abs(Math.abs(a - b) - found[i].amount) < 0.011 ? a - b : undefined;
+  };
+  const older = found.filter((_, i) => diff(i, i - 1) !== undefined).length >= found.filter((_, i) => diff(i, i + 1) !== undefined).length ? -1 : 1;
+  return found.map((f, i) => {
+    let out = true;
+    if (signed) out = f.signed;
+    else if (f.side) out = f.side === 'c';
+    else {
+      const d = diff(i, i + older);
+      // Sin fila con la que comparar el saldo, se mira el concepto.
+      out = d !== undefined ? d < 0 : !/nomina|abono|ingreso|devoluc|reintegro a favor|bizum de |transf\w* (recibida|de )/.test(norm(f.text));
+    }
+    return { date: f.date, text: f.text, amount: out ? -f.amount : f.amount };
+  }).filter((m) => m.amount);
+}
+
+async function pdfLines(data: Uint8Array): Promise<PdfWord[][]> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { default: worker } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
+  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  let pdf;
+  try { pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise; }
+  catch (e: any) { throw new Error(e?.name === 'PasswordException' ? 'El PDF tiene contraseña. Guárdalo sin ella (por ejemplo, imprimiéndolo como PDF).' : 'No he podido abrir el PDF.'); }
+  const lines: PdfWord[][] = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const items = ((await (await pdf.getPage(p)).getTextContent()).items as any[])
+      .filter((i) => i.str?.trim()).map((i) => ({ x: i.transform[4] as number, y: i.transform[5] as number, end: i.transform[4] + i.width, str: i.str as string }))
+      .sort((a, b) => b.y - a.y || a.x - b.x);
+    let y = Infinity;
+    for (const i of items) {
+      if (Math.abs(i.y - y) > 3) { lines.push([]); y = i.y; }
+      lines[lines.length - 1].push(i);
+    }
+  }
+  return lines.map((l) => l.sort((a, b) => a.x - b.x));
+}
+
 export async function readBankFile(file: File): Promise<Movement[]> {
   const buf = new Uint8Array(await file.arrayBuffer());
   if (buf[0] === 0x50 && buf[1] === 0x4b) { // .xlsx
@@ -130,7 +223,11 @@ export async function readBankFile(file: File): Promise<Movement[]> {
     return readMovements([]);
   }
   if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new Error('Es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx, o descárgalo del banco en CSV.');
-  if (buf[0] === 0x25 && buf[1] === 0x50) throw new Error('Es un PDF. Descarga el extracto del banco en Excel o CSV.');
+  if (buf[0] === 0x25 && buf[1] === 0x50) {
+    const list = movementsFromLines(await pdfLines(buf), new Date().toISOString().slice(0, 10));
+    if (!list.length) throw new Error('No encuentro movimientos en el PDF (si es un escaneo o una foto, no se puede leer). Prueba con Excel o CSV.');
+    return list;
+  }
   let text = new TextDecoder('utf-8').decode(buf);
   if (text.includes('\ufffd')) text = new TextDecoder('windows-1252').decode(buf);
   if (/<table|<tr/i.test(text)) return readMovements(htmlRows(text));

@@ -13,6 +13,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "papaparse": "^5.7.2",
+    "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "read-excel-file": "^9.3.28",

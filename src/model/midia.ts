@@ -22,6 +22,14 @@ export const sportOf = (text: string): Sport => SPORTS.find((s) => s.re.test(nor
 
 // ---------- Entrenos ----------
 
+/** «Carrera · Carrera suave 4 km» → «Carrera suave 4 km»; «Descanso · Descanso» → «Descanso». */
+export function workoutText(w: { sport: Sport; title?: string }): { label: string; extra: string } {
+  const label = sportInfo(w.sport).label;
+  const title = w.title?.trim() ?? '';
+  if (!title || norm(title) === norm(label)) return { label, extra: '' };
+  return norm(title).startsWith(`${norm(label)} `) ? { label: title, extra: '' } : { label, extra: title };
+}
+
 export const monday = (date: string) => addDays(date, 1 - weekday(date));
 
 export const workoutsOn = (doc: Doc, date: string): Workout[] =>

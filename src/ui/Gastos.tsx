@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CATS, categoryOf, importMovements, readBankFile, setCategory, type Movement } from '../model/bank';
+import { addCategory, categories, categoryOf, importMovements, readBankFile, setCategory, type Movement } from '../model/bank';
 import { live } from '../model/grading';
 import { addExpense, euros, monthExpenses, parseExpense, removeExpense, total } from '../model/midia';
 import type { Doc } from '../model/types';
@@ -15,15 +15,24 @@ export function Gastos({ doc }: { doc: Doc }) {
   const [month, setMonth] = useState(t.slice(0, 7));
   const [spend, setSpend] = useState('');
   const [msg, setMsg] = useState('');
-  const [all, setAll] = useState(false);
-  const [cat, setCat] = useState('');
+  const [period, setPeriod] = useState<'mes' | 'año' | 'todo'>('mes');
+  const [open_, setOpen] = useState<string[]>([]);
   const [preview, setPreview] = useState<Movement[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
-  const list = monthExpenses(doc, month);
-  const byCat = CATS.map((c) => ({ c, sum: total(list.filter((x) => categoryOf(doc, x) === c)) })).filter((x) => x.sum > 0).sort((a, b) => b.sum - a.sum);
-  const prev = total(monthExpenses(doc, shift(month, -1)));
-  const shown = cat ? list.filter((x) => categoryOf(doc, x) === cat) : list;
+  const year = month.slice(0, 4);
+  const list = monthExpenses(doc, period === 'mes' ? month : period === 'año' ? year : '');
+  const cats = categories(doc);
+  const sections = cats.map((c) => { const items = list.filter((x) => categoryOf(doc, x) === c); return { c, items, sum: total(items) }; })
+    .filter((x) => x.items.length).sort((a, b) => b.sum - a.sum);
+  const sum = total(list);
+  const prev = period === 'mes' ? total(monthExpenses(doc, shift(month, -1))) : 0;
+  const move = (n: number) => setMonth(shift(month, period === 'año' ? 12 * n : n));
+  const change = (id: string, value: string) => {
+    if (value !== '+') { setCategory(id, value); return; }
+    const name = addCategory(window.prompt('Nombre de la sección (por ejemplo, Perro o Regalos):') ?? '');
+    if (name) setCategory(id, name);
+  };
   const save = () => {
     const x = parseExpense(spend);
     if (x) { addExpense(x.amount, x.text, t); setSpend(''); setMsg(''); setMonth(t.slice(0, 7)); } else setMsg('Pon el importe, por ejemplo «12,50 café».');
@@ -38,7 +47,7 @@ export function Gastos({ doc }: { doc: Doc }) {
   const confirm = () => {
     const r = importMovements(preview!);
     const last = preview!.map((x) => x.date).sort().pop()!;
-    setMonth(last.slice(0, 7)); setPreview(null); setCat('');
+    setMonth(last.slice(0, 7)); setPreview(null); setPeriod('mes');
     setMsg(`${r.added} gastos nuevos.${r.repeated ? ` ${r.repeated} ya estaban.` : ''}${r.byHand ? ` ${r.byHand} ya los habías apuntado a mano.` : ''}`);
   };
   const spent = preview?.filter((x) => x.amount < 0) ?? [];
@@ -46,34 +55,46 @@ export function Gastos({ doc }: { doc: Doc }) {
 
   return (
     <section className="card midia-money">
-      <h3>💶 Gastos <small>{euros(total(list))}</small></h3>
+      <h3>💶 Gastos <small>{euros(sum)}</small></h3>
+      <div className="seg">
+        {(['mes', 'año', 'todo'] as const).map((p) => <button key={p} className={period === p ? 'on' : ''} onClick={() => setPeriod(p)}>{p === 'mes' ? 'Mes' : p === 'año' ? 'Año' : 'Todo'}</button>)}
+      </div>
       <div className="toolbar">
-        <button onClick={() => { setMonth(shift(month, -1)); setCat(''); }}>◀</button>
-        <b>{monthName(month)}</b>
-        <button onClick={() => { setMonth(shift(month, 1)); setCat(''); }}>▶</button>
+        {period !== 'todo' && <>
+          <button onClick={() => move(-1)}>◀</button>
+          <b>{period === 'mes' ? monthName(month) : year}</b>
+          <button onClick={() => move(1)}>▶</button>
+        </>}
         <button onClick={() => file.current?.click()}>📄 Subir extracto</button>
-        <input ref={file} type="file" accept=".csv,.xlsx,.xls,.txt,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) open(f); e.target.value = ''; }} />
+        <input ref={file} type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) open(f); e.target.value = ''; }} />
       </div>
       {msg && <p className="midia-msg">{msg}</p>}
       {prev > 0 && list.length > 0 && <p className="hint">El mes anterior: {euros(prev)}.</p>}
-      {byCat.map(({ c, sum }) => (
-        <button key={c} className={cat === c ? 'midia-cat on' : 'midia-cat'} onClick={() => setCat(cat === c ? '' : c)}>
-          <span>{c}</span><b>{euros(sum)}</b>
-          <i style={{ width: `${Math.round((sum / byCat[0].sum) * 100)}%` }} />
-        </button>
-      ))}
-      {!list.length && <p className="hint">Sin gastos este mes. Apunta uno o sube el extracto del banco (Excel o CSV).</p>}
-      {(all || cat ? shown : shown.slice(0, 5)).map((x) => (
-        <div key={x.id} className="midia-row midia-mov">
-          <span className="when">{short(x.date)}</span>
-          <span className="grow">{x.text}
-            <select aria-label="Categoría" value={categoryOf(doc, x)} onChange={(e) => setCategory(x.id, e.target.value)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select>
-          </span>
-          <b>{euros(x.amount)}</b>
-          <button className="link" title="Borrar" onClick={() => removeExpense(x.id)}>✕</button>
+      {!list.length && <p className="hint">Sin gastos. Apunta uno o sube el extracto del banco (PDF, Excel o CSV).</p>}
+      {sections.map(({ c, items, sum: s }) => (
+        <div key={c}>
+          <button className={open_.includes(c) ? 'midia-cat on' : 'midia-cat'} aria-expanded={open_.includes(c)}
+            onClick={() => setOpen(open_.includes(c) ? open_.filter((x) => x !== c) : [...open_, c])}>
+            <span>{open_.includes(c) ? '▾' : '▸'} {c} <small>· {items.length} · {Math.round((s / sum) * 100)} %</small></span><b>{euros(s)}</b>
+            <i style={{ width: `${Math.round((s / sections[0].sum) * 100)}%` }} />
+          </button>
+          {open_.includes(c) && <div className="midia-sec">
+            {items.map((x) => (
+              <div key={x.id} className="midia-row midia-mov">
+                <span className="when">{short(x.date)}</span>
+                <span className="grow">{x.text}
+                  <select aria-label="Sección" value={c} onChange={(e) => change(x.id, e.target.value)}>
+                    {cats.map((o) => <option key={o}>{o}</option>)}
+                    <option value="+">+ Nueva sección…</option>
+                  </select>
+                </span>
+                <b>{euros(x.amount)}</b>
+                <button className="link" title="Borrar" onClick={() => removeExpense(x.id)}>✕</button>
+              </div>
+            ))}
+          </div>}
         </div>
       ))}
-      {!cat && list.length > 5 && <button className="link" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver los ${list.length}`}</button>}
       <input value={spend} placeholder="Gasto: «12,50 café» (Intro)" onChange={(e) => setSpend(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && spend.trim() && save()} />
 
       {preview && (
