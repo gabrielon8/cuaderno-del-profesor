@@ -61,7 +61,7 @@ export function ClaudeGuideButton({ doc }: { doc: Doc }) {
         <button onClick={() => setOpen(false)}>Cerrar</button>
         <button className="primary" onClick={copy}>Copiar</button>
       </>}>
-        <p className="hint">Para hablar con Claude en un chat nuevo (también con Claude gratis): <b>1.</b> pulsa «Copiar»; <b>2.</b> en el chat, pégalo al principio y debajo escribe lo que quieres apuntar («la madre de Baddy no vino el jueves»); <b>3.</b> Claude te dará un bloque de texto: cópialo y pégalo aquí en «✦ Pegar lo que te dé Claude». Cópialo de nuevo cada vez que empieces un chat nuevo: lleva la fecha de hoy.</p>
+        <p className="hint">Para hablar con Claude en un chat nuevo (también con Claude gratis): <b>1.</b> pulsa «Copiar»; <b>2.</b> en el chat, pégalo al principio y debajo escribe lo que quieres apuntar («la madre de Bruno no vino el jueves»); <b>3.</b> Claude te dará un bloque de texto: cópialo y pégalo aquí en «✦ Pegar lo que te dé Claude». Cópialo de nuevo cada vez que empieces un chat nuevo: lleva la fecha de hoy.</p>
         <label className="check"><input type="checkbox" checked={students} onChange={(e) => setStudents(e.target.checked)} /> Incluir los <b>nombres de los alumnos</b> (para que Claude escriba bien a quién se refiere)</label>
         <label className="check"><input type="checkbox" checked={columns} onChange={(e) => setColumns(e.target.checked)} /> Incluir las <b>columnas de notas</b> de este trimestre (para apuntar notas de exámenes)</label>
         {students && <p className="hint">🔒 Son datos de tus alumnos: pégalo solo en tu cuenta de Claude, como haces ahora.</p>}

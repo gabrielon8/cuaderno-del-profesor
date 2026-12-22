@@ -49,10 +49,10 @@ describe('Acta del centro', () => {
   });
   it('los apoyos se ponen desde el chat y cuentan en el acta', () => {
     const g = createGroup('3.º');
-    addStudents(g, [{ firstName: 'Sara', lastName: 'Rosa' }, { firstName: 'Carlos', lastName: 'Losa' }, { firstName: 'Josetmy', lastName: 'Sulbaran' }] as any);
+    addStudents(g, [{ firstName: 'Sonia', lastName: 'Rosa' }, { firstName: 'Carlos', lastName: 'Lara' }, { firstName: 'Julieta', lastName: 'Salcedo' }] as any);
     const r = applyAcciones([
-      { tipo: 'apoyos', grupo: '3.º', alumnos: ['Sara', 'Carlos'], comp: true },
-      { tipo: 'apoyos', grupo: '3.º', alumnos: ['Josetmy'], refMate: true },
+      { tipo: 'apoyos', grupo: '3.º', alumnos: ['Sonia', 'Carlos'], comp: true },
+      { tipo: 'apoyos', grupo: '3.º', alumnos: ['Julieta'], refMate: true },
     ] as any, 'ap');
     expect(r.problemas).toEqual([]);
     expect(caractOf(getDoc(), g)).toMatchObject({ comp: 2, refMate: 1, acnee: 0 });

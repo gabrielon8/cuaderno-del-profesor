@@ -61,7 +61,7 @@ export interface GameConn { url: string; key: string; last?: number }
 export function gameConn(): GameConn | null {
   try {
     const c = JSON.parse(localStorage.getItem(LS) ?? 'null');
-    if (c?.url) c.url = String(c.url).replace('.galvarezmarquez.workers.dev', '.profe20.workers.dev'); // dirección antigua, que no existe
+    if (c?.url) c.url = String(c.url).replace(/^(https:\/\/calm-wind-ff4a)\.[^.]+(?=\.workers\.dev)/, '$1.profe20'); // dirección antigua, que no existe
     return c?.url && c?.key ? c : null;
   } catch { return null; }
 }

@@ -61,36 +61,36 @@ describe('códigos del juego en las fichas', () => {
   beforeEach(() => __reset());
   it('lee la hoja de códigos (en una línea, en dos o en CSV) y los pone en las fichas', async () => {
     const { parseCodeList, assignGameCodes } = await import('./game');
-    const l = parseCodeList('Nº Alumno Código\n1 Alcina Ramirez, Diego HADA-4529\n7\nHaroun , Anuar\nPINO-4902\n"de la Rosa Panadero, Sara";TUCAN-7971\nAventura en el Cole · calm-wind-ff4a.profe20.workers.dev\nAlcina Ramirez, Diego\nHADA-4529');
+    const l = parseCodeList('Nº Alumno Código\n1 Almagro Ruiz, Dario HADA-1001\n7\nHamid , Adil\nPINO-1002\n"de la Riva Pastor, Sonia";TUCAN-1003\nAventura en el Cole · juego.ejemplo.dev\nAlmagro Ruiz, Dario\nHADA-1001');
     expect(l).toEqual([
-      { name: 'Alcina Ramirez, Diego', code: 'HADA-4529' },
-      { name: 'Haroun, Anuar', code: 'PINO-4902' },
-      { name: 'de la Rosa Panadero, Sara', code: 'TUCAN-7971' },
+      { name: 'Almagro Ruiz, Dario', code: 'HADA-1001' },
+      { name: 'Hamid, Adil', code: 'PINO-1002' },
+      { name: 'de la Riva Pastor, Sonia', code: 'TUCAN-1003' },
     ]);
     const g = createGroup('3.º A');
-    addStudents(g, [{ firstName: 'Diego', lastName: 'Alcina Ramírez' }, { firstName: 'Anuar', lastName: 'Haroun' }]);
+    addStudents(g, [{ firstName: 'Dario', lastName: 'Almagro Ruíz' }, { firstName: 'Adil', lastName: 'Hamid' }]);
     const r = assignGameCodes(getDoc(), l, g);
     expect(r.set).toHaveLength(2);
-    expect(r.missing).toEqual(['de la Rosa Panadero, Sara (TUCAN-7971)']);
-    expect(live(getDoc().students).find((s) => s.firstName === 'Diego')!.gameUser).toBe('HADA-4529');
-    const r2 = applyAcciones([{ tipo: 'juego', grupo: '3.º A', codigos: [{ alumno: 'Anuar Haroun', codigo: 'pino-4902' }] }], 'c1');
+    expect(r.missing).toEqual(['de la Riva Pastor, Sonia (TUCAN-1003)']);
+    expect(live(getDoc().students).find((s) => s.firstName === 'Dario')!.gameUser).toBe('HADA-1001');
+    const r2 = applyAcciones([{ tipo: 'juego', grupo: '3.º A', codigos: [{ alumno: 'Adil Hamid', codigo: 'pino-1002' }] }], 'c1');
     expect(r2.hecho[0]).toMatch(/0 puestos, 1 ya estaban/);
   });
   it('cambia los nombres para que queden como en la lista (por código o por nombre parecido)', async () => {
     const { parseCodeList, assignGameCodes } = await import('./game');
     const g = createGroup('3.º B');
     addStudents(g, [
-      { firstName: 'Angel', lastName: 'Silvas' },
-      { firstName: 'Keyla', lastName: 'Evangelista' },
-      { firstName: 'Mireya', lastName: 'Casero Luque' },
+      { firstName: 'Andres', lastName: 'Soler' },
+      { firstName: 'Karen', lastName: 'Espinosa' },
+      { firstName: 'Marina', lastName: 'Cano Lozano' },
     ]);
-    const angel = live(getDoc().students).find((s) => s.firstName === 'Angel')!;
-    transact('t', (tx) => tx.patch('students', angel.id, { gameUser: 'UVA-8071', lastName: 'Otro' }));
-    const l = parseCodeList('Silvas Miranda, Angel Noé\tUVA-8071\nEvangelista Loylo, Keyla Sara\tDUENDE-7038\nCasero Luque, Mireya\tBRUJULA-8679\nRegui , Zahrae\tHADA-2796');
+    const angel = live(getDoc().students).find((s) => s.firstName === 'Andres')!;
+    transact('t', (tx) => tx.patch('students', angel.id, { gameUser: 'UVA-1004', lastName: 'Otro' }));
+    const l = parseCodeList('Soler Mora, Andres Nil\tUVA-1004\nEspinosa Luna, Karen Sonia\tDUENDE-1005\nCano Lozano, Marina\tBRUJULA-1006\nReina , Zoe\tHADA-1007');
     const r = assignGameCodes(getDoc(), l, g, true);
     expect(r.renamed).toHaveLength(2);
-    expect(r.missing).toEqual(['Regui, Zahrae (HADA-2796)']);
+    expect(r.missing).toEqual(['Reina, Zoe (HADA-1007)']);
     const st = live(getDoc().students).filter((s) => s.groupId === g);
-    expect(st.map((s) => `${s.lastName}, ${s.firstName}`).sort()).toEqual(['Casero Luque, Mireya', 'Evangelista Loylo, Keyla Sara', 'Silvas Miranda, Angel Noé']);
+    expect(st.map((s) => `${s.lastName}, ${s.firstName}`).sort()).toEqual(['Cano Lozano, Marina', 'Espinosa Luna, Karen Sonia', 'Soler Mora, Andres Nil']);
   });
 });

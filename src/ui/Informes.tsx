@@ -412,7 +412,7 @@ export function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: strin
       <div className="card">
         <h3>1. Códigos de los alumnos</h3>
         <p className="hint">Pega la lista de la hoja de códigos del juego (del PDF o del CSV): en cada línea, el alumno y su código. La app pone cada código en el «Usuario juego» de su ficha.</p>
-        <textarea rows={4} value={codes} onChange={(e) => { setCodes(e.target.value); setCodesMsg(''); }} placeholder={'Alcina Ramirez, Diego  HADA-4529\nBelhimer El Idrissi, Mohamed Taha  MIEL-5662'} />
+        <textarea rows={4} value={codes} onChange={(e) => { setCodes(e.target.value); setCodesMsg(''); }} placeholder={'Almagro Ruiz, Dario  HADA-1001\nBenito El Amrani, Malik Tomas  MIEL-1008'} />
         <label className="check"><input type="checkbox" checked={rename} onChange={(e) => setRename(e.target.checked)} /> Cambiar también los <b>nombres y apellidos</b> para que queden como en la lista (escribe «Apellidos, Nombre»)</label>
         <div className="row">
           <button disabled={!parsed.length} onClick={() => {
