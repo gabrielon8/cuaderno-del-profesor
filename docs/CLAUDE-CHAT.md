@@ -69,6 +69,7 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
     `deporte`: gym, series, carrera, carrera larga, fútbol, descanso u otro. Hay uno por día y deporte (se actualiza). `"hecho": true` lo marca; `"borrar": true` lo quita.
   - `compra`: `{ "tipo": "compra", "cosas": ["patatas", "leche"] }`.
   - `gasto`: `{ "tipo": "gasto", "importe": 12.5, "concepto": "café", "fecha": "AAAA-MM-DD" }`.
+  - `cumple` (`nombre`, `fecha`), `marca` (5K: `tiempo` «31:20», `fecha`), `tope` (`seccion`, `importe` al mes; 0 lo quita) y `menu` (`fecha`, `comida`, `cena`; lo que va tras «:» se puede mandar a la compra).
   - Cuando el maestro pida «mira mi semana», se leen sus actividades de Garmin (conector), se marcan las hechas y se proponen los entrenos que tocan; se cargan con `entreno` cuando los acepte.
 - `restaurar`: recupera tareas borradas por error: `{ "tipo": "restaurar", "tareas": ["<id>", …] }` (ids de cuaderno.json). Vuelven sin hacer.
 - `apoyos`: lo que recibe cada alumno, para las actas y los informes: `{ "tipo": "apoyos", "grupo": "3.º", "alumnos": ["Sonia", "Carlos"], "comp": true }`. Campos (true o false; solo se cambian los que vienen): `acnee`, `dea`, `refLengua`, `refMate`, `comp` (compensatoria) y `absentismo` (protocolo abierto).

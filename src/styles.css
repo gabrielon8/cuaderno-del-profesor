@@ -674,3 +674,16 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-sec { padding: 0 0 6px 8px; }
 .midia-mov .grow { overflow-wrap: anywhere; font-size: 13px; }
 .midia-mov select { display: block; font-size: 12px; margin-top: 2px; max-width: 100%; }
+.midia-cat i.near { background: #e69500; }
+.midia-cat i.over { background: #c62828; }
+.midia-cat .of { grid-column: 1 / -1; }
+.midia-panel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.midia-ring { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #5b6773; text-align: center; min-width: 0; }
+.midia-ring svg { width: 100%; max-width: 76px; height: auto; }
+.midia-ring text { font-size: 17px; font-weight: 700; fill: #1d2733; }
+.midia-ring circle { transition: stroke-dasharray .4s; }
+.midia-meal { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 4px; align-items: center; margin-bottom: 4px; }
+.midia-meal input { min-width: 0; font-size: 13px; }
+.midia-form { display: flex; gap: 6px; margin-top: 6px; }
+.midia-form input { min-width: 0; flex: 1; }
+.midia-chart { width: 100%; height: auto; }

@@ -27,6 +27,8 @@ import { mailSettings, markMail } from './mail';
 import { fillDocTemplate, studentData } from './studentDocs';
 import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
 import { COLLECTIONS } from './types';
+import { addCategory, categories } from './bank';
+import { addBirthday, addMark, birthdays, parseRaceTime, setBudget, setMeal } from './vida';
 import { addExpense, addShopping, euros, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
@@ -37,6 +39,10 @@ type AccionBase =
   | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string; personal?: boolean }
   | { tipo: 'entreno'; fecha?: string; deporte?: string; titulo?: string; detalle?: string; hecho?: boolean; borrar?: boolean }
   | { tipo: 'compra'; cosas: string[] }
+  | { tipo: 'cumple'; nombre: string; fecha: string }
+  | { tipo: 'marca'; tiempo: string; fecha?: string }
+  | { tipo: 'tope'; seccion: string; importe: number }
+  | { tipo: 'menu'; fecha: string; comida?: string; cena?: string }
   | { tipo: 'gasto'; importe: number; concepto?: string; fecha?: string }
   | { tipo: 'restaurar'; tareas: string[] }
   | { tipo: 'apoyos'; grupo: string; alumnos: string[]; acnee?: boolean; dea?: boolean; refLengua?: boolean; refMate?: boolean; comp?: boolean; absentismo?: boolean }
@@ -380,6 +386,32 @@ function one(a: Accion, out: Informe, key: string) {
       if (getDoc().expenses[`ex_c_${key}`]) return;
       addExpense(n, a.concepto ?? '', fecha(a.fecha), `ex_c_${key}`);
       out.hecho.push(`Gasto: ${euros(n)}${a.concepto ? ` en ${a.concepto}` : ''}.`);
+      return;
+    }
+    case 'cumple': {
+      if (!a.nombre || !a.fecha) { out.problemas.push('Cumpleaños sin nombre o sin fecha.'); return; }
+      if (!birthdays(getDoc(), today()).some((b) => norm(b.name) === norm(a.nombre) && b.md === a.fecha.slice(-5))) addBirthday(a.nombre, a.fecha);
+      out.hecho.push(`Cumpleaños de ${a.nombre}.`);
+      return;
+    }
+    case 'marca': {
+      const secs = parseRaceTime(a.tiempo ?? '');
+      if (!secs) { out.problemas.push(`No entiendo el tiempo «${a.tiempo}».`); return; }
+      addMark(fecha(a.fecha), secs);
+      out.hecho.push(`5K en ${a.tiempo}.`);
+      return;
+    }
+    case 'tope': {
+      const cat = categories(getDoc()).find((c) => norm(c) === norm(a.seccion ?? '')) ?? addCategory(a.seccion ?? '');
+      if (!cat) { out.problemas.push('Tope sin sección.'); return; }
+      setBudget(cat, Number(a.importe) || 0);
+      out.hecho.push(`Tope de ${cat}: ${euros(Number(a.importe) || 0)}.`);
+      return;
+    }
+    case 'menu': {
+      if (a.comida !== undefined) setMeal(fecha(a.fecha), 'comida', a.comida);
+      if (a.cena !== undefined) setMeal(fecha(a.fecha), 'cena', a.cena);
+      out.hecho.push(`Menú del ${fecha(a.fecha).split('-').reverse().join('/')}.`);
       return;
     }
     case 'evento': {

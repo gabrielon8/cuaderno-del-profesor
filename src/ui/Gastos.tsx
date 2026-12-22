@@ -3,6 +3,7 @@ import { addCategory, categories, categoryOf, importMovements, readBankFile, set
 import { live } from '../model/grading';
 import { addExpense, euros, monthExpenses, parseExpense, removeExpense, total } from '../model/midia';
 import type { Doc } from '../model/types';
+import { budgets, fixedExpenses, setBudget } from '../model/vida';
 import { today } from './Attendance';
 import { Modal } from './Modal';
 
@@ -26,6 +27,12 @@ export function Gastos({ doc }: { doc: Doc }) {
   const sections = cats.map((c) => { const items = list.filter((x) => categoryOf(doc, x) === c); return { c, items, sum: total(items) }; })
     .filter((x) => x.items.length).sort((a, b) => b.sum - a.sum);
   const sum = total(list);
+  const limits = period === 'mes' ? budgets(doc) : {};
+  const fixed = fixedExpenses(doc, t).slice(0, 6);
+  const limit = (c: string) => {
+    const v = window.prompt(`Tope al mes para «${c}» en euros (vacío para quitarlo):`, budgets(doc)[c] ? String(budgets(doc)[c]) : '');
+    if (v !== null) setBudget(c, Number(v.replace(',', '.')) || 0);
+  };
   const prev = period === 'mes' ? total(monthExpenses(doc, shift(month, -1))) : 0;
   const move = (n: number) => setMonth(shift(month, period === 'año' ? 12 * n : n));
   const change = (id: string, value: string) => {
@@ -76,9 +83,13 @@ export function Gastos({ doc }: { doc: Doc }) {
           <button className={open_.includes(c) ? 'midia-cat on' : 'midia-cat'} aria-expanded={open_.includes(c)}
             onClick={() => setOpen(open_.includes(c) ? open_.filter((x) => x !== c) : [...open_, c])}>
             <span>{open_.includes(c) ? '▾' : '▸'} {c} <small>· {items.length} · {Math.round((s / sum) * 100)} %</small></span><b>{euros(s)}</b>
-            <i style={{ width: `${Math.round((s / sections[0].sum) * 100)}%` }} />
+            {limits[c]
+              ? <><i className={s > limits[c] ? 'over' : s > limits[c] * 0.8 ? 'near' : ''} style={{ width: `${Math.min(100, Math.round((s / limits[c]) * 100))}%` }} />
+                  <small className="of">{s > limits[c] ? `Te has pasado ${euros(total([{ amount: s - limits[c] } as any]))}` : `Te quedan ${euros(total([{ amount: limits[c] - s } as any]))}`} de {euros(limits[c])}</small></>
+              : <i style={{ width: `${Math.round((s / sections[0].sum) * 100)}%` }} />}
           </button>
           {open_.includes(c) && <div className="midia-sec">
+            <button className="link" onClick={() => limit(c)}>{budgets(doc)[c] ? `Cambiar tope (${euros(budgets(doc)[c])})` : 'Poner tope al mes'}</button>
             {items.map((x) => (
               <div key={x.id} className="midia-row midia-mov">
                 <span className="when">{short(x.date)}</span>
@@ -95,6 +106,10 @@ export function Gastos({ doc }: { doc: Doc }) {
           </div>}
         </div>
       ))}
+      {fixed.length > 0 && <>
+        <h4>Gastos fijos que vienen</h4>
+        {fixed.map((f) => <div key={f.key} className="midia-row"><span className="when">{short(f.next)}</span><span className="grow">{f.text}</span><b>{euros(f.amount)}</b></div>)}
+      </>}
       <input value={spend} placeholder="Gasto: «12,50 café» (Intro)" onChange={(e) => setSpend(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && spend.trim() && save()} />
 
       {preview && (

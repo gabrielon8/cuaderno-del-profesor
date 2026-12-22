@@ -13,6 +13,7 @@ import type { CalEvent, Doc, Sport, Todo, Workout } from '../model/types';
 import { canDictate, dictate } from '../native';
 import { today } from './Attendance';
 import { Gastos } from './Gastos';
+import { CincoK, Cumples, Habitos, Menu, Panel, Resumen } from './Vida';
 import { Modal } from './Modal';
 
 const at = (d: string) => new Date(`${d}T12:00:00`);
@@ -74,6 +75,8 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
       {msg && <p className="midia-msg">{msg}</p>}
       {classes.length > 0 && <button className="midia-cole" onClick={onPlanner}>🏫 Cole de {classes[0].time.split('–')[0]} a {classes[classes.length - 1].time.split('–')[1]} · {classes.length} clases ›</button>}
 
+      <Panel doc={doc} />
+
       <div className="midia-grid">
         <section className="card">
           <h3>Las 3 de hoy <small>{focus.filter((x) => x.done).length} de {focus.length || 3}</small></h3>
@@ -106,6 +109,31 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
             </div>
           ))}
           <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
+        </section>
+
+        <section className="card midia-week">
+          <h3>Entrenos de la semana <small>{planned.filter((w) => w.done).length} de {planned.length} hechos</small></h3>
+          <div className="toolbar">
+            <button onClick={() => setWeek(addDays(week, -7))}>◀</button>
+            <b>{dayNum(week)}/{at(week).getMonth() + 1} – {dayNum(days[6])}/{at(days[6]).getMonth() + 1}</b>
+            <button onClick={() => setWeek(addDays(week, 7))}>▶</button>
+            {week !== monday(t) && <button onClick={() => setWeek(monday(t))}>Esta semana</button>}
+            <button onClick={() => { const n = copyWeek(week); setMsg(n ? `Copiados ${n} entrenos de la semana anterior.` : 'No había nada que copiar en los días vacíos.'); }}>Repetir la anterior</button>
+          </div>
+          {days.map((d) => (
+            <div key={d} className={d === t ? 'midia-day hoy' : 'midia-day'}>
+              <span className="dn">{dayName(d)} {dayNum(d)}</span>
+              <div className="grow">
+                {workoutsOn(doc, d).map((w) => (
+                  <div key={w.id} className="midia-row">
+                    <button className="grow as-btn" onClick={() => setEdit({ w })}>{sportInfo(w.sport).icon} <b>{workoutText(w).label}</b>{workoutText(w).extra ? ` · ${workoutText(w).extra}` : ''}</button>
+                    {w.sport !== 'descanso' && <button className={w.done ? 'tick on' : 'tick'} title="Hecho" onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓' : ''}</button>}
+                  </div>
+                ))}
+              </div>
+              <button className="link" aria-label={`Añadir entreno el ${long(d)}`} onClick={() => setEdit({ w: { date: d, sport: 'gym' } })}>+</button>
+            </div>
+          ))}
         </section>
 
         <section className="card">
@@ -147,30 +175,12 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
 
         <Gastos doc={doc} />
 
-        <section className="card midia-week">
-          <h3>Entrenos de la semana <small>{planned.filter((w) => w.done).length} de {planned.length} hechos</small></h3>
-          <div className="toolbar">
-            <button onClick={() => setWeek(addDays(week, -7))}>◀</button>
-            <b>{dayNum(week)}/{at(week).getMonth() + 1} – {dayNum(days[6])}/{at(days[6]).getMonth() + 1}</b>
-            <button onClick={() => setWeek(addDays(week, 7))}>▶</button>
-            {week !== monday(t) && <button onClick={() => setWeek(monday(t))}>Esta semana</button>}
-            <button onClick={() => { const n = copyWeek(week); setMsg(n ? `Copiados ${n} entrenos de la semana anterior.` : 'No había nada que copiar en los días vacíos.'); }}>Repetir la anterior</button>
-          </div>
-          {days.map((d) => (
-            <div key={d} className={d === t ? 'midia-day hoy' : 'midia-day'}>
-              <span className="dn">{dayName(d)} {dayNum(d)}</span>
-              <div className="grow">
-                {workoutsOn(doc, d).map((w) => (
-                  <div key={w.id} className="midia-row">
-                    <button className="grow as-btn" onClick={() => setEdit({ w })}>{sportInfo(w.sport).icon} <b>{workoutText(w).label}</b>{workoutText(w).extra ? ` · ${workoutText(w).extra}` : ''}</button>
-                    {w.sport !== 'descanso' && <button className={w.done ? 'tick on' : 'tick'} title="Hecho" onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓' : ''}</button>}
-                  </div>
-                ))}
-              </div>
-              <button className="link" aria-label={`Añadir entreno el ${long(d)}`} onClick={() => setEdit({ w: { date: d, sport: 'gym' } })}>+</button>
-            </div>
-          ))}
-        </section>
+        <Habitos doc={doc} />
+        <Menu doc={doc} onMsg={setMsg} />
+        <Cumples doc={doc} />
+        <CincoK doc={doc} />
+        <Resumen doc={doc} />
+
       </div>
       <p className="hint">Aquí solo sale lo tuyo. <button className="link" onClick={onCole}>Ir al cuaderno del cole ›</button></p>
 

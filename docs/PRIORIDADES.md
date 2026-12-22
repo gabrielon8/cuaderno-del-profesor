@@ -190,3 +190,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 22-12-2026: Mi día › Gastos: «Subir extracto» (CSV/Excel del banco, en el dispositivo), categorías que aprenden y sin duplicados. Pendiente de probar con el extracto real de su banco.
 
 - 22-12-2026: Gastos por secciones (con secciones propias), por mes, año o todo; el extracto también en PDF (sin escaneos). Pendiente de probar con su banco.
+
+- 22-12-2026: Mi día completo: panel con 4 círculos, topes por sección, gastos fijos, hábitos, menú, cumpleaños, gráfica 5K y resumen semanal, con avisos en la app nativa. Falta que el maestro lo pruebe.

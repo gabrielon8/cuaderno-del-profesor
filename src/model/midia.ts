@@ -1,5 +1,6 @@
 // «Mi día»: lo personal (no del cole). Entrenos, lista de la compra, citas, tareas y «apuntar lo que sea».
 import { saveEvent } from './calendar';
+import { addBirthday, addMark, parseRaceTime, raceTime } from './vida';
 import { live } from './grading';
 import { addDays, weekday } from './planner';
 import { getDoc, transact, uid } from './store';
@@ -141,7 +142,7 @@ export const focusCandidates = (doc: Doc, today: string): Todo[] =>
 
 // ---------- Apuntar lo que sea ----------
 
-export interface Captured { kind: 'compra' | 'entreno' | 'gasto' | 'cita' | 'tarea'; msg: string }
+export interface Captured { kind: 'compra' | 'entreno' | 'gasto' | 'cita' | 'tarea' | 'cumple' | 'marca'; msg: string }
 
 const list = (s: string) => s.split(/\s*,\s*|\s+y\s+/).map((x) => x.trim()).filter(Boolean);
 const when = (date: string, today: string) => date === today ? 'hoy' : date === addDays(today, 1) ? 'mañana'
@@ -160,6 +161,19 @@ export function capture(input: string, today: string): Captured | null {
     return { kind: 'compra', msg: `🛒 A la compra: ${items.join(', ')}` };
   }
   const text = raw.replace(/^(?:recu[eé]rdame|apunta(?:me)?|a[ñn]ade)\s+(?:que\s+)?/i, '');
+  // Cumpleaños: «cumple de mamá el 14 de marzo».
+  const bday = text.match(/^(?:el\s+)?cumple(?:a[ñn]os)?\s+de\s+(.+)$/i);
+  if (bday) {
+    const p = parseTodo(bday[1], today);
+    if (p.due && p.text) {
+      addBirthday(p.text, p.due);
+      return { kind: 'cumple', msg: `🎂 Cumpleaños de ${p.text}: ${Number(p.due.slice(8))}/${Number(p.due.slice(5, 7))}` };
+    }
+  }
+  // Marca de 5K: «5k en 31:20».
+  const race = text.match(/^(?:he\s+hecho\s+)?(?:los\s+)?5\s*k(?:m)?\s+(?:en\s+)?(\S+)$/i);
+  const secs = race ? parseRaceTime(race[1]) : null;
+  if (secs) { addMark(today, secs); return { kind: 'marca', msg: `🏁 5K en ${raceTime(secs)}` }; }
   // Gasto.
   const spent = text.match(/^(?:(?:apunta\s+)?(?:un\s+)?gasto(?:\s+de)?|(?:me\s+)?he\s+gastado|gast[eé]|he\s+pagado)\s*:?\s+(.+)$/i);
   const ex = spent && parseExpense(spent[1]);

@@ -29,6 +29,8 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
 - entreno: {"tipo":"entreno","fecha":"…","deporte":"gym|series|carrera|carrera larga|fútbol|descanso","titulo":"Full body A","detalle":"…"}. Hecho: añade "hecho":true. Quitar: "borrar":true.
 - compra: {"tipo":"compra","cosas":["patatas","leche"]}.
 - gasto: {"tipo":"gasto","importe":12.5,"concepto":"café","fecha":"…"}.
+- cumple: {"tipo":"cumple","nombre":"Mamá","fecha":"2027-03-14"}. marca de 5K: {"tipo":"marca","tiempo":"31:20","fecha":"…"}.
+- tope de gasto al mes: {"tipo":"tope","seccion":"Comer fuera","importe":150}. menú: {"tipo":"menu","fecha":"…","comida":"Lentejas: chorizo, zanahoria","cena":"…"}.
 - evento del calendario: {"tipo":"evento","titulo":"…","fecha":"…","inicio":"16:00","fin":"16:30","clase":"tutoria|examen|reunion|salida|formacion|otro","grupo":"…","alumno":"…","nota":"…"}.
 - apunte (📒 Anotaciones del maestro): {"tipo":"apunte","carpeta":"Reuniones de ciclo","titulo":"…","texto":"…","fecha":"…","grupo":"…","alumnos":["…"]}.
 - castigo: {"tipo":"castigo","grupo":"…","alumnos":["…"],"que":"Sin recreo","motivo":"…","fecha":"…","dias":1}; cumplido: {"tipo":"castigo","grupo":"…","alumnos":["…"],"fecha":"hoy","cumplido":true}.
