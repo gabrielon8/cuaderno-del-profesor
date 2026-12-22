@@ -7,12 +7,14 @@ import {
   saveWorkout, setFocus, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn, workoutText,
 } from '../model/midia';
 import { addDays } from '../model/planner';
+import { routineFor, routines } from '../model/rutinas';
 import { removeTodo, syncPhoneEvent, toggleTodo } from '../model/todos';
 import { transact } from '../model/store';
 import type { CalEvent, Doc, Sport, Todo, Workout } from '../model/types';
 import { canDictate, dictate } from '../native';
 import { today } from './Attendance';
 import { Gastos } from './Gastos';
+import { RoutineSheet, Rutinas } from './Rutinas';
 import { CincoK, Cumples, Habitos, Menu, Panel, Resumen } from './Vida';
 import { Modal } from './Modal';
 
@@ -102,6 +104,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
             <div key={w.id} className="midia-train">
               <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
               {w.detail && <p>{w.detail}</p>}
+              {routineFor(doc, w) && <RoutineSheet doc={doc} routine={routineFor(doc, w)!} date={t} />}
               <div>
                 <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
                 <button onClick={() => setEdit({ w })}>Cambiar</button>
@@ -178,20 +181,21 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
         <Habitos doc={doc} />
         <Menu doc={doc} onMsg={setMsg} />
         <Cumples doc={doc} />
+        <Rutinas doc={doc} />
         <CincoK doc={doc} />
         <Resumen doc={doc} />
 
       </div>
       <p className="hint">Aquí solo sale lo tuyo. <button className="link" onClick={onCole}>Ir al cuaderno del cole ›</button></p>
 
-      {edit && 'w' in edit && <WorkoutEditor w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onClose={() => setEdit(null)} />}
+      {edit && 'w' in edit && <WorkoutEditor names={routines(doc).map((r) => r.name)} w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onClose={() => setEdit(null)} />}
       {edit && 't' in edit && <PersonalTodo todo={edit.t} onClose={() => setEdit(null)} />}
       {edit && 'e' in edit && <PersonalEvent ev={edit.e} onClose={() => setEdit(null)} />}
     </div>
   );
 }
 
-function WorkoutEditor({ w, exists, onClose }: { w: Partial<Workout> & { date: string }; exists: boolean; onClose: () => void }) {
+function WorkoutEditor({ w, names, exists, onClose }: { w: Partial<Workout> & { date: string }; names: string[]; exists: boolean; onClose: () => void }) {
   const [sport, setSport] = useState<Sport>(w.sport ?? 'gym');
   const [date, setDate] = useState(w.date);
   const [title, setTitle] = useState(w.title ?? '');
@@ -205,6 +209,7 @@ function WorkoutEditor({ w, exists, onClose }: { w: Partial<Workout> & { date: s
       <label>Qué toca <select value={sport} onChange={(e) => setSport(e.target.value as Sport)}>{SPORTS.map((s) => <option key={s.k} value={s.k}>{s.icon} {s.label}</option>)}</select></label>
       <label>Día <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
       <label>Nombre <input value={title} placeholder="Full body A, 5 × 1 km…" onChange={(e) => setTitle(e.target.value)} /></label>
+      {sport === 'gym' && names.length > 0 && <div className="midia-chips">{names.map((n) => <button key={n} type="button" className="chip" onClick={() => setTitle(n)}>{n}</button>)}</div>}
       <label>Cómo hacerlo <textarea rows={6} value={detail} placeholder={'Calentar 10 min\n5 × 1 km a 6:45\nEnfriar 10 min'} onChange={(e) => setDetail(e.target.value)} /></label>
     </Modal>
   );

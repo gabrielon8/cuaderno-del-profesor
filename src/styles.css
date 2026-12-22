@@ -687,3 +687,8 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-form { display: flex; gap: 6px; margin-top: 6px; }
 .midia-form input { min-width: 0; flex: 1; }
 .midia-chart { width: 100%; height: auto; }
+.midia-routine { margin: 6px 0; }
+.midia-ex { display: grid; grid-template-columns: 1fr 92px; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+.midia-ex b { display: block; font-size: 13px; }
+.midia-ex small { color: #5b6773; font-size: 11px; }
+.midia-ex input { min-width: 0; width: 100%; font-size: 13px; }
