@@ -70,8 +70,9 @@ export function progress(doc: Doc, exercise: string): { date: string; kg: number
   return all<{ date: string; ex: string; text: string }>(doc, 'peso_')
     .filter((r) => slug(r.ex) === k)
     .flatMap((r) => {
-      const m = r.text.match(/\d+(?:[.,]\d+)?/);
-      return m ? [{ date: r.date, kg: Number(m[0].replace(',', '.')), text: r.text }] : [];
+      // El peso del día es el de la serie más pesada.
+      const kgs = r.text.split('·').flatMap((x) => { const m = x.match(/\d+(?:[.,]\d+)?/); return m ? [Number(m[0].replace(',', '.'))] : []; });
+      return kgs.length ? [{ date: r.date, kg: Math.max(...kgs), text: r.text }] : [];
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -81,6 +82,19 @@ export const weightOn = (doc: Doc, date: string, exercise: string): string => {
   const r = doc.settings?.[weightId(date, exercise)] as any;
   return r && !r._del ? r.text : '';
 };
+// Las series de un día van en el mismo apunte, separadas por « · » (así una serie vacía guarda su hueco).
+export const setsOn = (doc: Doc, date: string, exercise: string): string[] => {
+  const t = weightOn(doc, date, exercise);
+  return t ? t.split('·').map((x) => x.trim()) : [];
+};
+export function setSet(date: string, exercise: string, index: number, value: string) {
+  const sets = setsOn(getDoc(), date, exercise);
+  while (sets.length <= index) sets.push('');
+  sets[index] = value.replace(/·/g, ' ').trim();
+  while (sets.length && !sets[sets.length - 1]) sets.pop();
+  setWeight(date, exercise, sets.join(' · '));
+}
+
 /** La última vez que apuntaste ese ejercicio antes de «date» (da igual en qué rutina). */
 export function lastWeight(doc: Doc, exercise: string, date: string): { date: string; text: string } | undefined {
   const k = slug(exercise);

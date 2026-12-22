@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { similar } from './ejercicios';
-import { exercisesOn, exercisesText, lastWeight, parseExercises, progress, routineFor, routines, saveRoutine, setWeight, swapExercise } from './rutinas';
+import { exercisesOn, exercisesText, lastWeight, parseExercises, progress, routineFor, routines, saveRoutine, setSet, setsOn, setWeight, swapExercise } from './rutinas';
 import { __reset, getDoc } from './store';
 
 describe('rutinas', () => {
@@ -37,5 +37,16 @@ describe('cambiar ejercicios y progreso', () => {
     expect(routines(getDoc())[0].ex[1].n).toBe('Dominadas');
     setWeight('2026-12-15', 'Dominadas', '47,5 x 8'); setWeight('2026-12-22', 'Dominadas', '50 x 7');
     expect(progress(getDoc(), 'Dominadas').map((p) => p.kg)).toEqual([47.5, 50]);
+  });
+});
+
+describe('series', () => {
+  beforeEach(() => __reset());
+  it('guarda cada serie en su hueco y el progreso usa la más pesada', () => {
+    setSet('2026-12-22', 'Prensa', 0, '100 x 8'); setSet('2026-12-22', 'Prensa', 2, '110 x 6');
+    expect(setsOn(getDoc(), '2026-12-22', 'Prensa')).toEqual(['100 x 8', '', '110 x 6']);
+    expect(progress(getDoc(), 'Prensa')[0].kg).toBe(110);
+    setSet('2026-12-22', 'Prensa', 2, '');
+    expect(setsOn(getDoc(), '2026-12-22', 'Prensa')).toEqual(['100 x 8']);
   });
 });

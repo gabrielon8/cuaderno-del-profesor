@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { restFor, similar } from '../model/ejercicios';
 import { restAlert } from '../native';
 import {
-  exercisesOn, exercisesText, lastWeight, parseExercises, progress, removeRoutine, routines, saveRoutine, setWeight, swapExercise, weightOn, type Routine,
+  exercisesOn, exercisesText, lastWeight, parseExercises, progress, removeRoutine, routines, saveRoutine, setSet, setsOn, swapExercise, type Routine,
 } from '../model/rutinas';
 import type { Doc } from '../model/types';
 import { Modal } from './Modal';
@@ -69,27 +69,37 @@ export function RoutineSheet({ doc, routine, date }: { doc: Doc; routine: Routin
   const [swap, setSwap] = useState<{ orig: string; n: string } | null>(null);
   const [other, setOther] = useState('');
   const [always, setAlways] = useState(false);
+  const [extra, setExtra] = useState<Record<string, number>>({});
   const choose = (next: string) => { swapExercise(routine, swap!.orig, next, date, always); setSwap(null); setOther(''); setAlways(false); };
   const points = graph ? progress(doc, graph).slice(-20) : [];
   return (
     <div className="midia-routine">
       {exercisesOn(doc, routine, date).map((e) => {
         const last = lastWeight(doc, e.n, date);
-        const now = weightOn(doc, date, e.n);
+        const sets = setsOn(doc, date, e.n);
+        const count = Math.max(e.series, sets.length, extra[e.orig] ?? 0);
         return (
           <div key={e.orig} className="midia-ex">
             <span>
               <b>{e.n}</b>
-              <small>{goal(e)}{last ? ` · última ${short(last.date)}: ${last.text}` : ''}</small>
+              <small>{goal(e)}{last ? ` · última ${short(last.date)}: ${last.text.split('·').map((x) => x.trim()).filter(Boolean).join(' · ')}` : ''}</small>
               <span className="midia-ex-tools">
                 <button className="link" onClick={() => startRest(e.n)}>⏱ Descanso</button>
                 <button className="link" onClick={() => setGraph(e.n)}>📈 Progreso</button>
                 <button className="link" onClick={() => setSwap({ orig: e.orig, n: e.n })}>🔁 Cambiar</button>
               </span>
             </span>
-            <input key={now} defaultValue={now} placeholder="kg × reps" aria-label={`Peso de ${e.n}`}
-              onBlur={(ev) => { const v = ev.target.value.trim(); if (v !== now) { setWeight(date, e.n, v); if (v) startRest(e.n); } }}
-              onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()} />
+            <div className="midia-sets">
+              {Array.from({ length: count }, (_, n) => (
+                <label key={`${e.n}-${n}-${sets[n] ?? ''}`}>
+                  <small>Serie {n + 1}</small>
+                  <input defaultValue={sets[n] ?? ''} placeholder="kg × reps" aria-label={`Serie ${n + 1} de ${e.n}`}
+                    onBlur={(ev) => { const v = ev.target.value.trim(); if (v !== (sets[n] ?? '')) { setSet(date, e.n, n, v); if (v) startRest(e.n); } }}
+                    onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()} />
+                </label>
+              ))}
+              <button type="button" aria-label={`Añadir serie de ${e.n}`} onClick={() => setExtra({ ...extra, [e.orig]: count + 1 })}>+ serie</button>
+            </div>
           </div>
         );
       })}

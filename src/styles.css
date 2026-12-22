@@ -688,10 +688,13 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-form input { min-width: 0; flex: 1; }
 .midia-chart { width: 100%; height: auto; }
 .midia-routine { margin: 6px 0; }
-.midia-ex { display: grid; grid-template-columns: 1fr 92px; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+.midia-ex { padding: 7px 0; border-top: 1px solid var(--line); }
 .midia-ex b { display: block; font-size: 13px; }
 .midia-ex small { color: #5b6773; font-size: 11px; }
-.midia-ex input { min-width: 0; width: 100%; font-size: 13px; }
+.midia-sets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; align-items: end; }
+.midia-sets label { display: block; margin: 0; }
+.midia-sets input { min-width: 0; width: 100%; font-size: 13px; }
+.midia-sets button { font-size: 12px; padding: 7px 4px; }
 .midia-ex-tools { display: flex; gap: 10px; margin-top: 2px; }
 .midia-ex-tools button { font-size: 11px; padding: 2px 0; }
 .midia-options { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
