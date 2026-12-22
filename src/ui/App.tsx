@@ -23,7 +23,7 @@ import { SyncBadge } from '../sync/DrivePanel';
 import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
 import { TodoBoard, TodoChip } from './Todos';
-import { pendingTodos } from '../model/todos';
+import { pendingTodos, toggleTodo } from '../model/todos';
 import { NotesView } from './Notes';
 import { ResourcesView } from './Resources';
 import { ChecklistsView } from './Checklists';
@@ -56,7 +56,7 @@ import { ReminderBar, startReminders } from './reminders';
 import { eventsBetween, eventTime, kindInfo } from '../model/calendar';
 import { addDays, longDate } from '../model/planner';
 import { widgetData } from '../model/widget';
-import { isNativeApp, nativeCanNotify, nativeNotifySetup, nativeSchedule, nativeTakeLaunch, nativeUnscheduleAll, nativeWidget, onNativeLaunch } from '../native';
+import { isNativeApp, nativeTakeDone, nativeCanNotify, nativeNotifySetup, nativeSchedule, nativeTakeLaunch, nativeUnscheduleAll, nativeWidget, onNativeLaunch } from '../native';
 import { alertsVia, localAlerts } from '../model/phoneAlerts';
 
 type View =
@@ -124,7 +124,11 @@ export function App() {
       else if (o.startsWith('evento:')) setView({ k: 'calendar', eventId: o.slice(7) });
       else if (o === 'calendario') setView({ k: 'calendar' });
     };
-    const go = async () => { const o = await nativeTakeLaunch(); if (o) openTo(o); };
+    const go = async () => {
+      // Lo tachado en el widget «Tareas» se marca como hecho aquí.
+      for (const id of await nativeTakeDone()) { const t = getDoc().todos[id]; if (t && !t._del && !t.done) toggleTodo(id, today()); }
+      const o = await nativeTakeLaunch(); if (o) openTo(o);
+    };
     const offN = nativeNotifySetup(openTo);
     go();
     const off = onNativeLaunch(go);

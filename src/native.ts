@@ -108,3 +108,8 @@ export function nativeNotifySetup(onOpen: (open: string) => void): () => void {
     return () => { Promise.resolve(h).then((x: any) => x?.remove?.()); };
   } catch { return () => {}; }
 }
+
+/** Tareas tachadas en el widget con la app cerrada: la app las marca como hechas al abrirse. */
+export async function nativeTakeDone(): Promise<string[]> {
+  try { return (((await plugin().takeDone()) as { ids?: string[] })?.ids ?? []).filter(Boolean); } catch { return []; }
+}

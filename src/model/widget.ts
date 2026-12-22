@@ -16,7 +16,7 @@ export interface WidgetData {
   made: string;
   days: WidgetDay[];
   /** Tareas para hoy o atrasadas, y las importantes (⭐). */
-  tasks: { text: string; star: boolean; late: boolean }[];
+  tasks: { id: string; text: string; star: boolean; late: boolean }[];
   pending: number;
   /** Grupo para el botón «Pasar lista» (el primero: el de tutoría). */
   listGroupId?: string;
@@ -26,7 +26,7 @@ export interface WidgetData {
   listTotal?: number;
   listAbsent?: number;
   /** Widget «Tareas»: las pendientes, primero las urgentes. */
-  allTasks: { text: string; star: boolean; late: boolean; due?: string }[];
+  allTasks: { id: string; text: string; star: boolean; late: boolean; due?: string }[];
   /** Widget «Imprimir y avisos». */
   prints: string[];
   printCount: number;
@@ -58,7 +58,7 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
     listDone: att.length,
     listTotal: studs.length,
     listAbsent: att.filter((x) => x.status === 'F' || x.status === 'FJ').length,
-    allTasks: [...urgent, ...later].slice(0, 10).map((t) => ({ text: t.text, star: !!t.important, late: !!t.due && t.due < today, due: t.due })),
+    allTasks: [...urgent, ...later].slice(0, 10).map((t) => ({ id: t.id, text: t.text, star: !!t.important, late: !!t.due && t.due < today, due: t.due })),
     prints: prints.slice(0, 3).map((x) => x.title),
     printCount: prints.length,
     alerts: al.slice(0, 3).map((x) => `${x.student.firstName} ${x.student.lastName?.[0] ?? ''}.: ${x.alerts[0]?.text ?? ''}`),
@@ -66,7 +66,7 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
     agenda: agendaDays(doc, today),
     made: today,
     days: out,
-    tasks: urgent.slice(0, 5).map((t) => ({ text: t.text, star: !!t.important, late: !!t.due && t.due < today })),
+    tasks: urgent.slice(0, 5).map((t) => ({ id: t.id, text: t.text, star: !!t.important, late: !!t.due && t.due < today })),
     pending: pend.length,
     listGroupId: g?.id,
     listGroupName: g?.name,
