@@ -1,3 +1,6 @@
+import { routineFor } from './rutinas';
+import { birthdays, dayRings, fixedExpenses, weekSummary } from './vida';
+import { euros, monthExpenses, total } from './midia';
 import { alertsOverview } from './alerts';
 import { eventsOn, kindInfo, personalEvents } from './calendar';
 import { dayClasses } from './classReport';
@@ -42,6 +45,9 @@ export interface WidgetData {
     workouts: { date: string; text: string; done: boolean }[];
     agenda: { id: string; date: string; time: string; title: string }[];
     shop: string[];
+    /** Los círculos que se llenan: texto del centro y parte llena (0–1). */
+    rings: { label: string; value: string; part: number; color: string }[];
+    money: string;
   };
   /** Widget «Agenda»: los eventos del calendario del cuaderno de los próximos días (sin los avisos de tareas). */
   agenda: { date: string; events: { id: string; time: string; title: string; color: string; until?: string }[] }[];
@@ -87,15 +93,46 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
   };
 }
 
+function rings(doc: Doc, today: string): WidgetData['mio']['rings'] {
+  const r = dayRings(doc, today);
+  const ring = (label: string, x: { done: number; total: number }, color: string) =>
+    ({ label, value: x.total ? `${x.done}/${x.total}` : '–', part: x.total ? Math.min(1, x.done / x.total) : 0, color });
+  const b = r.budget.total ? r.budget.done / r.budget.total : 0;
+  const spent = Math.round(total(monthExpenses(doc, today.slice(0, 7))));
+  return [
+    ring('Las 3', r.focus, '#F2A541'),
+    ring('Entrenos', r.trains, '#2F6F5E'),
+    ring('Hábitos', r.habits, '#5E60B8'),
+    r.budget.total
+      ? { label: 'Topes', value: `${Math.round(b * 100)}%`, part: Math.min(1, b), color: b > 1 ? '#C62828' : b > 0.8 ? '#E69500' : '#1F4E79' }
+      : { label: 'Gasto mes', value: `${spent}€`, part: 0, color: '#1F4E79' },
+  ];
+}
+
+function moneyLine(doc: Doc, today: string): string {
+  const month = monthExpenses(doc, today.slice(0, 7));
+  const week = weekSummary(doc, today).spent;
+  const fixed = fixedExpenses(doc, today).find((f) => f.next >= today);
+  return `${euros(total(month))} este mes · ${euros(week)} esta semana${fixed ? ` · ${Number(fixed.next.slice(8))}/${Number(fixed.next.slice(5, 7))} ${euros(fixed.amount)}` : ''}`;
+}
+
 function mine(doc: Doc, today: string): WidgetData['mio'] {
   const until = addDays(today, 14);
   return {
     focus: focusOf(doc, today).map((t) => ({ id: t.id, text: t.text, done: !!t.done })),
     tasks: personalTodos(doc).filter((t) => t.focus !== today).slice(0, 10).map((t) => ({ id: t.id, text: t.text, star: !!t.important, due: t.due })),
     workouts: live(doc.workouts).filter((w) => w.date >= today && w.date <= until).sort((a, b) => a.date.localeCompare(b.date))
-      .map((w) => ({ date: w.date, text: `${sportInfo(w.sport).icon} ${Object.values(workoutText(w)).filter(Boolean).join(' · ')}`, done: !!w.done })),
-    agenda: personalEvents(doc, today, until).slice(0, 12).map((e) => ({ id: e.id, date: e.date < today ? today : e.date, time: e.start ?? '', title: e.title })),
+      .map((w) => {
+        const n = routineFor(doc, w)?.ex.length;
+        return { date: w.date, text: `${sportInfo(w.sport).icon} ${Object.values(workoutText(w)).filter(Boolean).join(' · ')}${n ? ` · ${n} ejercicios` : ''}`, done: !!w.done };
+      }),
+    agenda: [
+      ...personalEvents(doc, today, until).map((e) => ({ id: e.id, date: e.date < today ? today : e.date, time: e.start ?? '', title: e.title })),
+      ...birthdays(doc, today).filter((b) => b.date <= until).map((b) => ({ id: b.id, date: b.date, time: '', title: `🎂 ${b.name}` })),
+    ].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)).slice(0, 12),
     shop: shopList(doc).filter((x) => !x.done).map((x) => x.text),
+    rings: rings(doc, today),
+    money: moneyLine(doc, today),
   };
 }
 
