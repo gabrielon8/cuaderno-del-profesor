@@ -1,4 +1,4 @@
-import { eventStartMs } from './calendar';
+import { eventStartMs, isTaskEvent } from './calendar';
 import { live } from './grading';
 import { getDoc, transact } from './store';
 import type { Doc } from './types';
@@ -30,17 +30,17 @@ function hashId(s: string): number {
 }
 
 /** Los avisos de los próximos días: los de todos los eventos con aviso (tareas, resúmenes, tutorías, reuniones…). */
-export function localAlerts(doc: Doc, now: number, days = 8, max = 60): LocalAlert[] {
+export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly = false): LocalAlert[] {
   const out: LocalAlert[] = [];
   const until = now + days * 864e5;
   for (const e of live(doc.events)) {
-    if (!e.remind?.length) continue;
+    if (!e.remind?.length || (tasksOnly && !isTaskEvent(e.id))) continue;
     const start = eventStartMs(e);
     for (const m of e.remind) {
       const at = start - m * 60e3;
       if (at <= now || at > until) continue;
       const when = e.start ? (m === 0 ? `Ahora, ${e.start}` : `A las ${e.start}${m >= 1440 ? ` del ${e.date.slice(8)}/${e.date.slice(5, 7)}` : ''}`) : `Día ${e.date.slice(8)}/${e.date.slice(5, 7)}`;
-      const isTask = e.id.startsWith('ev_t_') || e.id.startsWith('ev_dg_');
+      const isTask = isTaskEvent(e.id);
       const firstNote = (e.notes ?? '').split('\n').find((l) => l.trim() && !/^Tarea del Cuaderno|^Tareas del Cuaderno|^Márcala/.test(l)) ?? '';
       const title = e.title;
       out.push({

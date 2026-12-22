@@ -56,7 +56,7 @@ import { ReminderBar, startReminders } from './reminders';
 import { eventsBetween, eventTime, kindInfo } from '../model/calendar';
 import { addDays, longDate } from '../model/planner';
 import { widgetData } from '../model/widget';
-import { isNativeApp, nativeTakeDone, nativeCanNotify, nativeNotifySetup, nativeSchedule, nativeTakeLaunch, nativeUnscheduleAll, nativeWidget, onNativeLaunch } from '../native';
+import { isNativeApp, nativeTakeDone, nativeCanNotify, nativeNotifySetup, nativeSchedule, nativeNotifyPermission, nativeTakeLaunch, nativeWidget, onNativeLaunch } from '../native';
 import { alertsVia, localAlerts } from '../model/phoneAlerts';
 
 type View =
@@ -108,7 +108,12 @@ export function App() {
   const via = alertsVia(doc);
   useEffect(() => {
     if (!nativeCanNotify()) return;
-    const t = setTimeout(() => { if (via === 'app') nativeSchedule(localAlerts(doc, Date.now())); else nativeUnscheduleAll(); }, 2000);
+    // Los avisos de tareas los da siempre la app (no van a Google Calendar); los de eventos, solo si se ha elegido.
+    const t = setTimeout(async () => {
+      const list = localAlerts(doc, Date.now(), 8, 60, via !== 'app');
+      if (list.length) await nativeNotifyPermission(true);
+      nativeSchedule(list);
+    }, 2000);
     return () => clearTimeout(t);
   }, [doc, via]);
   // Al tocar el widget, la app se abre donde toca.

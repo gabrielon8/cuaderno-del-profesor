@@ -198,7 +198,7 @@ function TodoEditor({ doc, todo, onClose }: { doc: Doc; todo: Todo; onClose: () 
   );
 }
 
-/** Recordatorio de pendientes a horas fijas, con avisos de Google Calendar (funciona con la app cerrada). */
+/** Recordatorio de pendientes a horas fijas. Los avisos de tareas los da la app nativa del móvil. */
 function DigestSettings({ doc }: { doc: Doc }) {
   const cur = digestTimes(doc);
   const [open, setOpen] = useState(false);
@@ -211,8 +211,8 @@ function DigestSettings({ doc }: { doc: Doc }) {
       </button>
       {open && <div className="digest-box">
         <p className="muted">De lunes a viernes lectivos, a estas horas te llega un aviso con tus tareas pendientes
-          (las de hoy y las atrasadas). Solo avisa si hay alguna. Va por <b>Google Calendar</b>: tenlo conectado en
-          «💾 Copias y datos» y el móvil avisa aunque la app esté cerrada.</p>
+          (las de hoy y las atrasadas). Solo avisa si hay alguna. Los avisos de tareas los da la <b>app nativa</b> del
+          móvil, aunque esté cerrada; no se apuntan en Google Calendar, donde solo van los eventos.</p>
         <label>Horas <input value={text} onChange={(e) => setText(e.target.value)} placeholder="8:15, 11:45, 14:00" /></label>
         <AlertsVia doc={doc} />
         <div className="row">
@@ -237,12 +237,12 @@ export function AlertsVia({ doc }: { doc: Doc }) {
   };
   return (
     <fieldset className="alerts-via">
-      <legend>¿Por dónde te llegan los avisos?</legend>
+      <legend>¿Por dónde te llegan los avisos de los <b>eventos</b>?</legend>
       <label><input type="radio" checked={via === 'calendar'} onChange={() => choose('calendar')} /> Por <b>Google Calendar</b> (como hasta ahora)</label>
       <label><input type="radio" checked={via === 'app'} onChange={() => choose('app')} /> Desde la <b>app del cuaderno</b> en el móvil (app nativa)</label>
       <p className="muted">{via === 'app'
-        ? 'Los avisos (tareas con hora, resúmenes, tutorías, reuniones…) los da la app nativa del móvil, aunque esté cerrada. En Google Calendar los eventos siguen, pero sin aviso, para que no suene dos veces. Abre la app nativa de vez en cuando (al menos una vez a la semana) para que tenga los avisos al día.'
-        : 'Los avisos los da Google Calendar. Valen en cualquier móvil, también sin la app nativa.'}</p>
+        ? 'Los avisos de tutorías, reuniones y demás eventos los da la app nativa del móvil, aunque esté cerrada. En Google Calendar los eventos siguen, pero sin aviso, para que no suene dos veces. Abre la app nativa de vez en cuando (al menos una vez a la semana) para que tenga los avisos al día.'
+        : 'Los avisos de los eventos los da Google Calendar. Las tareas avisan desde la app nativa.'}</p>
       {via === 'app' && !isNativeApp() && <p className="muted">Estás en la web: aquí no suena nada; los avisos llegan a la app nativa del móvil.</p>}
       {msg && <p className="warn-box">{msg}</p>}
     </fieldset>

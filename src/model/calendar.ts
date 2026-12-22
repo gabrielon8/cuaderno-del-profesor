@@ -109,17 +109,23 @@ export function dueReminders(doc: Doc, now: number, done: Set<string>, window = 
 
 // ---------- Lectura ----------
 
+/**
+ * Las tareas no son eventos: sus avisos (`ev_t_…`) y los resúmenes de pendientes (`ev_dg_…`) solo sirven para
+ * avisar. No salen en el calendario del cuaderno ni se suben a Google Calendar.
+ */
+export const isTaskEvent = (id: string) => id.startsWith('ev_t_') || id.startsWith('ev_dg_');
+
 const byTime = (a: CalEvent, b: CalEvent) =>
   a.date.localeCompare(b.date) || (a.start ?? '').localeCompare(b.start ?? '') || a.title.localeCompare(b.title);
 
 /** Eventos que ocupan ese día (incluidos los de varios días). Primero los de todo el día. */
 export function eventsOn(doc: Doc, date: string): CalEvent[] {
-  return live(doc.events).filter((e) => e.date <= date && date <= (e.end ?? e.date)).sort(byTime);
+  return live(doc.events).filter((e) => !isTaskEvent(e.id) && e.date <= date && date <= (e.end ?? e.date)).sort(byTime);
 }
 
 /** Eventos que tocan algún día entre from y to (ambos incluidos), por fecha y hora. */
 export function eventsBetween(doc: Doc, from: string, to: string): CalEvent[] {
-  return live(doc.events).filter((e) => e.date <= to && (e.end ?? e.date) >= from).sort(byTime);
+  return live(doc.events).filter((e) => !isTaskEvent(e.id) && e.date <= to && (e.end ?? e.date) >= from).sort(byTime);
 }
 
 export function eventTime(e: CalEvent): string {

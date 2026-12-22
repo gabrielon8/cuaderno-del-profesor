@@ -142,3 +142,26 @@ describe('avisos desde la app del móvil', () => {
     expect(g.events.get(gid)!.reminders!.overrides).toEqual([{ method: 'popup', minutes: 1440 }]);
   });
 });
+
+describe('las tareas no son eventos', () => {
+  beforeEach(() => __reset());
+  it('no se suben a Google, los que ya estaban se quitan, y el cuaderno conserva el aviso', async () => {
+    const { eventsOn } = await import('../model/calendar');
+    const { localAlerts } = await import('../model/phoneAlerts');
+    const g = fakeCalendar();
+    const id = 'ev_t_td1';
+    saveEvent({ id, title: '✅ Llamar', date: '2026-12-17', start: '09:00', kind: 'otro', remind: [0] });
+    saveEvent({ title: 'Claustro', date: '2026-12-17', start: '14:00', kind: 'reunion', remind: [30] });
+    // Como estaba antes: la tarea subida como evento.
+    g.byHand({ id: gcalIdFor({ id }), summary: '✅ Llamar', start: { date: '2026-12-17' }, extendedProperties: { private: { cuadernoId: id } } });
+    let meta: CalMeta = { calendarId: 'primary', synced: {} };
+    const run = async () => { const r = await syncCalendarOnce(g.api, meta, g.now()); meta = r.meta; };
+    await run();
+    await run();
+    const live = [...g.events.values()].filter((e) => e.status !== 'cancelled').map((e) => e.summary);
+    expect(live).toEqual(['Claustro']);
+    expect(getDoc().events[id]._del).toBeFalsy();
+    expect(eventsOn(getDoc(), '2026-12-17').map((e) => e.title)).toEqual(['Claustro']);
+    expect(localAlerts(getDoc(), Date.parse('2026-12-16T08:00:00Z'), 8, 60, true).map((a) => a.title)).toEqual(['✅ Llamar']);
+  });
+});

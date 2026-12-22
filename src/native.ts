@@ -88,16 +88,6 @@ export async function nativeSchedule(list: { id: number; at: number; title: stri
   } catch (e) { console.warn('Avisos del móvil', e); }
 }
 
-/** Quita todos los avisos propios (al volver a Google Calendar). */
-export async function nativeUnscheduleAll() {
-  const ln = LN();
-  if (!ln) return;
-  try {
-    const pend: { id: number }[] = (await ln.getPending())?.notifications ?? [];
-    if (pend.length) await ln.cancel({ notifications: pend.map((n) => ({ id: Number(n.id) })) });
-  } catch { /* nada */ }
-}
-
 /** Canal «Avisos del cuaderno» y qué hacer al tocar un aviso. */
 export function nativeNotifySetup(onOpen: (open: string) => void): () => void {
   const ln = LN();

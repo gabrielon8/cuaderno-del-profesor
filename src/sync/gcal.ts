@@ -8,7 +8,7 @@ import { alertsVia } from '../model/phoneAlerts';
 // Los eventos creados en la app tienen en Google un id fijo derivado del suyo
 // (gcalIdFor), así que dos dispositivos que suben el mismo evento no lo duplican.
 import { useSyncExternalStore } from 'react';
-import { fromGoogle, gcalIdFor, localIdFor, sameEvent, toGoogle, type GEvent } from '../model/calendar';
+import { fromGoogle, gcalIdFor, localIdFor, sameEvent, toGoogle, type GEvent, isTaskEvent } from '../model/calendar';
 import { getDoc, mergeIn } from '../model/store';
 import { emptyDoc, type CalEvent } from '../model/types';
 
@@ -81,6 +81,8 @@ export interface CalMeta {
   synced: Record<string, number>;
   /** Si se subieron sin aviso (avisos en la app del móvil). Al cambiarlo se vuelven a subir los que tienen aviso. */
   silent?: boolean;
+  /** Ya se han quitado de Google los avisos de tareas que se subían antes como eventos. */
+  noTasks?: boolean;
 }
 
 const KEY = 'cuaderno-gcal';
@@ -130,6 +132,13 @@ export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCal
   let ts = Math.max(now, ...Object.values(doc.events).map((r) => r._ts + 1));
   for (const g of items) {
     const id = localIdFor(g);
+    // Un aviso de tarea que siga en Google se quita allí; lo que diga Google de él no toca el cuaderno.
+    if (isTaskEvent(id)) {
+      if (g.status !== 'cancelled') {
+        try { await api.remove(calId, g.id); } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
+      }
+      continue;
+    }
     const local = doc.events[id] as CalEvent | undefined;
     const gUpdated = g.updated ? Date.parse(g.updated) : now;
     // Si en la app se cambió después que en Google, gana la app (se sube en el paso 2).
@@ -154,9 +163,16 @@ export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCal
   // Si se ha cambiado por dónde llegan los avisos, se vuelven a subir los eventos con aviso (con él o sin él). 
   if (!!meta.silent !== silent) for (const e of Object.values(getDoc().events)) if (e.remind?.length && !e._del) { delete synced[e.id]; force.add(e.id); }
   for (const id of force) delete synced[id];
+  // Una vez: quitar de Google los avisos de tareas subidos antes.
+  if (!meta.noTasks) for (const e of Object.values(getDoc().events)) if (isTaskEvent(e.id) && !e._del) delete synced[e.id];
   let pushed = 0, removed = 0;
   for (const r of Object.values(getDoc().events)) {
     if (synced[r.id] === r._ts) continue;
+    if (isTaskEvent(r.id)) {
+      try { await api.remove(calId, gcalIdFor(r)); removed++; } catch (e: any) { if (e?.status !== 404 && e?.status !== 410) throw e; }
+      synced[r.id] = r._ts;
+      continue;
+    }
     if (r._dev === 'gcal' && !force.has(r.id)) { synced[r.id] = r._ts; continue; } // lo bajó otro dispositivo: ya está en Google
     const gid = gcalIdFor(r);
     if (r._del) {
@@ -183,7 +199,7 @@ export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCal
   const events = getDoc().events;
   for (const id of Object.keys(synced)) if (!events[id]) delete synced[id];
 
-  const next: CalMeta = { calendarId: calId, lastPull: startedAt, synced, ...(silent ? { silent } : {}) };
+  const next: CalMeta = { calendarId: calId, lastPull: startedAt, synced, noTasks: true, ...(silent ? { silent } : {}) };
   return { pulled, pushed, removed, meta: next };
 }
 
