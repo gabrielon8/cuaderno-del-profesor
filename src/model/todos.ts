@@ -60,6 +60,19 @@ export function parseTodo(input: string, today: string): ParsedTodo {
     out.due = addDays(today, diff); return true;
   });
   if (!out.due) take(/\s(para\s+)?(la\s+)?semana que viene(?=[\s.,]|$)/, () => ((out.due = addDays(today, 8 - weekday(today))), true));
+  // «el día 24», o «el 24» si no va seguido de más texto («navidad el 24 a las 17:00»).
+  if (!out.due) take(/\s(para\s+)?el\s+(?:dia\s+(\d{1,2})(?=[\s.,]|$)|(\d{1,2})(?=\s*$|\s*[.,]|\s{2}))/, (m) => {
+    const day = Number(m[2] ?? m[3]);
+    if (day < 1 || day > 31) return false;
+    let y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7));
+    for (let i = 0; i < 3; i++) {
+      const d = new Date(Date.UTC(y, mo - 1, day));
+      const iso = d.toISOString().slice(0, 10);
+      if (d.getUTCDate() === day && iso >= today) { out.due = iso; return true; }
+      if (++mo > 12) { mo = 1; y++; }
+    }
+    return false;
+  });
   out.text = t.replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').trim().replace(/[,.]$/, '');
   out.text = out.text.charAt(0).toUpperCase() + out.text.slice(1);
   return out;

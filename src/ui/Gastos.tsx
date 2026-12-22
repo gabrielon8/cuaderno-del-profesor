@@ -61,7 +61,7 @@ export function Gastos({ doc }: { doc: Doc }) {
   const dates = spent.map((x) => x.date).sort();
 
   return (
-    <section className="card midia-money">
+    <section className="card midia-money c-money">
       <h3>💶 Gastos <small>{euros(sum)}</small></h3>
       <div className="seg">
         {(['mes', 'año', 'todo'] as const).map((p) => <button key={p} className={period === p ? 'on' : ''} onClick={() => setPeriod(p)}>{p === 'mes' ? 'Mes' : p === 'año' ? 'Año' : 'Todo'}</button>)}

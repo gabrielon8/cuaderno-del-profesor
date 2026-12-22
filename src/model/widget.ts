@@ -1,3 +1,4 @@
+import { itemsBetween } from './mescal';
 import { routineFor } from './rutinas';
 import { birthdays, dayRings, fixedExpenses, weekSummary } from './vida';
 import { euros, monthExpenses, total } from './midia';
@@ -48,6 +49,8 @@ export interface WidgetData {
     /** Los círculos que se llenan: texto del centro y parte llena (0–1). */
     rings: { label: string; value: string; part: number; color: string }[];
     money: string;
+    /** El widget del mes: lo de este mes y los dos meses siguientes. */
+    cal: { date: string; kind: string; time: string; title: string }[];
   };
   /** Widget «Agenda»: los eventos del calendario del cuaderno de los próximos días (sin los avisos de tareas). */
   agenda: { date: string; events: { id: string; time: string; title: string; color: string; until?: string }[] }[];
@@ -102,7 +105,7 @@ function rings(doc: Doc, today: string): WidgetData['mio']['rings'] {
   return [
     ring('Las 3', r.focus, '#F2A541'),
     ring('Entrenos', r.trains, '#2F6F5E'),
-    ring('Hábitos', r.habits, '#5E60B8'),
+    { ...ring('Objetivos', r.habits, '#5E60B8'), part: r.habits.part },
     r.budget.total
       ? { label: 'Topes', value: `${Math.round(b * 100)}%`, part: Math.min(1, b), color: b > 1 ? '#C62828' : b > 0.8 ? '#E69500' : '#1F4E79' }
       : { label: 'Gasto mes', value: `${spent}€`, part: 0, color: '#1F4E79' },
@@ -133,6 +136,9 @@ function mine(doc: Doc, today: string): WidgetData['mio'] {
     shop: shopList(doc).filter((x) => !x.done).map((x) => x.text),
     rings: rings(doc, today),
     money: moneyLine(doc, today),
+    cal: Object.entries(itemsBetween(doc, `${today.slice(0, 7)}-01`, addDays(today, 70)))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .flatMap(([date, list]) => list.map((i) => ({ date, kind: i.kind, time: i.time, title: i.kind === 'cumple' ? `🎂 ${i.title}` : i.title }))),
   };
 }
 

@@ -14,8 +14,9 @@ import type { CalEvent, Doc, Sport, Todo, Workout } from '../model/types';
 import { canDictate, dictate } from '../native';
 import { today } from './Attendance';
 import { Gastos } from './Gastos';
+import { MesCal } from './MesCal';
 import { RestBar, RoutineSheet, Rutinas } from './Rutinas';
-import { CincoK, Cumples, Habitos, Menu, Panel, Resumen } from './Vida';
+import { CincoK, Cumples, Menu, Objetivos, Panel, Resumen } from './Vida';
 import { Modal } from './Modal';
 
 const at = (d: string) => new Date(`${d}T12:00:00`);
@@ -80,7 +81,9 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
       <Panel doc={doc} />
 
       <div className="midia-grid">
-        <section className="card">
+        <MesCal doc={doc} onEvent={(e) => setEdit({ e })} />
+
+        <section className="card c-focus">
           <h3>Las 3 de hoy <small>{focus.filter((x) => x.done).length} de {focus.length || 3}</small></h3>
           {focus.map((x, i) => (
             <div key={x.id} className="midia-row">
@@ -97,7 +100,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           ) : !focus.length && <p className="hint">Apunta arriba alguna tarea y podrás elegirla aquí.</p>)}
         </section>
 
-        <section className="card">
+        <section className="card c-train">
           <h3>Entreno de hoy</h3>
           {!todayW.length && <p className="hint">Nada apuntado.</p>}
           {todayW.map((w) => (
@@ -114,7 +117,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
         </section>
 
-        <section className="card midia-week">
+        <section className="card midia-week c-train">
           <h3>Entrenos de la semana <small>{planned.filter((w) => w.done).length} de {planned.length} hechos</small></h3>
           <div className="toolbar">
             <button onClick={() => setWeek(addDays(week, -7))}>◀</button>
@@ -139,7 +142,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           ))}
         </section>
 
-        <section className="card">
+        <section className="card c-agenda">
           <h3>Tu agenda de hoy</h3>
           {!agenda.length && <p className="hint">Sin citas.</p>}
           {agenda.map((e) => (
@@ -155,7 +158,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           ))}
         </section>
 
-        <section className="card">
+        <section className="card c-todo">
           <h3>Tareas y recados</h3>
           {!todos.length && <p className="hint">Nada pendiente.</p>}
           {todos.map((x) => (
@@ -166,7 +169,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           ))}
         </section>
 
-        <section className="card">
+        <section className="card c-shop">
           <h3>🛒 Compra <small>{shop.filter((x) => !x.done).length || ''}</small></h3>
           <div className="midia-chips">
             {shop.map((x) => <button key={x.id} className={x.done ? 'chip done' : 'chip'} onClick={() => toggleShopping(x.id)}>{x.text}</button>)}
@@ -178,7 +181,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
 
         <Gastos doc={doc} />
 
-        <Habitos doc={doc} />
+        <Objetivos doc={doc} />
         <Menu doc={doc} onMsg={setMsg} />
         <Cumples doc={doc} />
         <Rutinas doc={doc} />

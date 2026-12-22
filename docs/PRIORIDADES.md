@@ -196,3 +196,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 22-12-2026: Mi día › rutinas de gym (A, B, A2…) con pesos por día. Cargadas Full body B y A2 (orden de sus capturas, por confirmar). Falta que pase la Full body A.
 
 - 22-12-2026: Rutinas: cronómetro de descanso (con aviso en la app), gráfica de progreso y cambiar un ejercicio por otro parecido (solo ese día o siempre).
+
+- 22-12-2026: Mi día: calendario del mes (y widget «Mi calendario», app 2.9), colores por apartado y «Objetivos» (diarios, semanales o mensuales) en lugar de «Hábitos».

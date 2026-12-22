@@ -12,22 +12,55 @@ const put = (label: string, id: string, data: object) => transact(label, (tx) =>
 const del = (label: string, id: string) => transact(label, (tx) => tx.remove('settings', id));
 const all = <T>(doc: Doc, prefix: string): (T & { id: string })[] => live(doc.settings as any).filter((r: any) => r.id.startsWith(prefix)) as any;
 
-// ---------- Hábitos ----------
+// ---------- Objetivos (antes «hábitos») ----------
 
-export interface Habit { id: string; name: string }
+export type Period = 'dia' | 'semana' | 'mes';
+/** «per» dice cada cuánto y «times» cuántas veces: al día son veces; a la semana o al mes, días. */
+export interface Habit { id: string; name: string; per?: Period; times?: number }
 export const habits = (doc: Doc): Habit[] => all<Habit>(doc, 'habito_').sort((a, b) => a.name.localeCompare(b.name));
-export const addHabit = (name: string) => { if (name.trim()) put('Nuevo hábito', `habito_${uid('')}`, { name: name.trim() }); };
-export const removeHabit = (id: string) => del('Quitar hábito', id);
-export const habitsDone = (doc: Doc, date: string): string[] => rec<{ ids: string[] }>(doc, `habitos-${date}`)?.ids ?? [];
-export function toggleHabit(id: string, date: string) {
-  const ids = habitsDone(getDoc(), date);
-  put('Hábito', `habitos-${date}`, { ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
+export const addHabit = (name: string, per: Period = 'dia', times = 1) => {
+  if (name.trim()) put('Nuevo objetivo', `habito_${uid('')}`, { name: name.trim(), per, times: Math.max(1, Math.min(per === 'semana' ? 7 : 31, Math.round(times) || 1)) });
+};
+export const removeHabit = (id: string) => del('Quitar objetivo', id);
+
+/** Los de entrenar se cuentan solos con los entrenos marcados como hechos. */
+export const isTraining = (h: Habit) => /entren|gym|gimnasio/i.test(h.name);
+
+export function timesOn(doc: Doc, h: Habit, date: string): number {
+  if (isTraining(h)) return workoutsOn(doc, date).filter((w) => w.done && w.sport !== 'descanso').length;
+  const r = rec<{ ids?: string[]; n?: Record<string, number> }>(doc, `habitos-${date}`);
+  return r?.n?.[h.id] ?? (r?.ids?.includes(h.id) ? 1 : 0);
 }
-/** Días seguidos cumplidos hasta hoy (hoy cuenta si ya está marcado). */
-export function streak(doc: Doc, id: string, today: string): number {
+export function setTimes(id: string, date: string, times: number) {
+  const r = rec<{ ids?: string[]; n?: Record<string, number> }>(getDoc(), `habitos-${date}`);
+  const n = { ...Object.fromEntries((r?.ids ?? []).map((x) => [x, 1])), ...r?.n };
+  n[id] = Math.max(0, times);
+  put('Objetivo', `habitos-${date}`, { n });
+}
+
+const periodDays = (per: Period, date: string): string[] => {
+  if (per === 'dia') return [date];
+  if (per === 'semana') return Array.from({ length: 7 }, (_, i) => addDays(monday(date), i));
+  const out: string[] = [];
+  for (let d = `${date.slice(0, 7)}-01`; d.slice(0, 7) === date.slice(0, 7); d = addDays(d, 1)) out.push(d);
+  return out;
+};
+
+/** Lo que llevas del objetivo en el día, la semana o el mes de «date». */
+export function habitProgress(doc: Doc, h: Habit, date: string): { done: number; goal: number; part: number } {
+  const per = h.per ?? 'dia';
+  const goal = h.times ?? 1;
+  const done = per === 'dia' ? timesOn(doc, h, date) : periodDays(per, date).filter((d) => timesOn(doc, h, d) > 0).length;
+  return { done, goal, part: Math.min(1, done / goal) };
+}
+
+/** Periodos seguidos cumplidos (días, semanas o meses). El de ahora solo cuenta si ya está hecho. */
+export function streak(doc: Doc, h: Habit, today: string): number {
+  const per = h.per ?? 'dia';
+  const back = (d: string) => (per === 'dia' ? addDays(d, -1) : per === 'semana' ? addDays(monday(d), -7) : addDays(`${d.slice(0, 7)}-01`, -1));
   let n = 0;
-  let d = habitsDone(doc, today).includes(id) ? today : addDays(today, -1);
-  while (habitsDone(doc, d).includes(id)) { n++; d = addDays(d, -1); }
+  let d = habitProgress(doc, h, today).part >= 1 ? today : back(today);
+  while (n < 500 && habitProgress(doc, h, d).part >= 1) { n++; d = back(d); }
   return n;
 }
 
@@ -136,15 +169,13 @@ export function weekSummary(doc: Doc, today: string) {
   const week = monday(today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const trains = days.flatMap((d) => workoutsOn(doc, d)).filter((w) => w.sport !== 'descanso');
-  const past = days.filter((d) => d <= today);
   const hs = habits(doc);
-  const habitTotal = hs.length * past.length;
-  const habitOk = past.reduce((n, d) => n + habitsDone(doc, d).filter((id) => hs.some((h) => h.id === id)).length, 0);
+  const goals = hs.length ? hs.reduce((n, h) => n + habitProgress(doc, h, today).part, 0) / hs.length : undefined;
   const spentIn = (from: string) => total(live(doc.expenses).filter((x) => x.date >= from && x.date <= addDays(from, 6)));
   return {
     trainsDone: trains.filter((w) => w.done).length,
     trains: trains.length,
-    habitOk, habitTotal,
+    goals,
     tasksDone: live(doc.todos).filter((t) => t.personal && t.done && (t.doneOn ?? '') >= week).length,
     tasksLeft: personalTodos(doc).length,
     spent: spentIn(week),
@@ -161,7 +192,11 @@ export function dayRings(doc: Doc, today: string) {
   return {
     focus: { done: f.filter((t) => t.done).length, total: f.length },
     trains: { done: w.trainsDone, total: w.trains },
-    habits: { done: habitsDone(doc, today).filter((id) => hs.some((h) => h.id === id)).length, total: hs.length },
+    habits: {
+      done: hs.filter((h) => habitProgress(doc, h, today).part >= 1).length,
+      total: hs.length,
+      part: hs.length ? hs.reduce((n, h) => n + habitProgress(doc, h, today).part, 0) / hs.length : 0,
+    },
     budget: { done: b.spent, total: b.limit },
   };
 }

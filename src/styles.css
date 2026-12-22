@@ -632,14 +632,14 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .alerts-via label { display: block; margin: 4px 0; }
 
 /* Mi día */
-.midia { max-width: 1000px; }
+.midia { max-width: 1340px; }
 .midia-date { margin: 0 0 8px; color: #5b6773; }
 .midia-date::first-letter { text-transform: uppercase; }
 .midia-capture { display: flex; gap: 8px; margin-bottom: 8px; }
 .midia-capture input { flex: 1; min-width: 0; padding: 12px 14px; font-size: 16px; border-radius: 22px; border: 1px solid var(--line); }
 .midia-msg { margin: 0 0 8px; color: #2f6f5e; font-weight: 600; }
 .midia-cole { display: block; width: 100%; text-align: left; margin-bottom: 10px; background: #eaf1f8; color: #1f4e79; border: 0; border-radius: 8px; padding: 8px 12px; }
-.midia-grid { columns: 290px 3; column-gap: 10px; }
+.midia-grid { columns: 290px 4; column-gap: 10px; }
 .midia-grid .card { margin: 0 0 10px; break-inside: avoid; }
 .midia-grid h3 { display: flex; justify-content: space-between; gap: 8px; }
 .midia-grid h4 { margin: 10px 0 2px; color: #5b6773; }
@@ -704,3 +704,44 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-rest span { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .midia-rest button { padding: 4px 8px; font-size: 13px; }
 .midia-rest.done { background: #2f6f5e; }
+.midia-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.midia-month .wd { font-size: 11px; color: #5b6773; }
+.midia-month .d { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 36px; padding: 2px 0; border: 1px solid transparent; background: none; border-radius: 8px; font-size: 13px; color: inherit; }
+.midia-month .d.out { opacity: .35; }
+.midia-month .d.hoy { background: #1f4e79; color: #fff; }
+.midia-month .d.sel { border-color: #f2a541; border-width: 2px; }
+.midia-month .dots { display: flex; gap: 2px; height: 6px; }
+.midia-month i, .midia-legend i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.midia-cal i.cita { background: #2e7dd1; }
+.midia-cal i.cumple { background: #d1457a; }
+.midia-cal i.entreno { background: #2f9e6e; }
+.midia-legend { font-size: 11px; color: #5b6773; margin: 4px 0; }
+.midia-legend i { margin: 0 3px 0 8px; }
+.midia-cal h4::first-letter, .midia-cal .toolbar b::first-letter { text-transform: uppercase; }
+.midia-cal .toolbar b { display: inline-block; flex: 1; text-align: center; }
+.midia-cal .midia-form input[type=time] { flex: 0 0 90px; }
+/* Cada apartado de «Mi día», con su color: borde arriba y cabecera teñida. */
+.c-focus { --c: #e8890c; --bg: #fff3e0; }
+.c-train { --c: #1f8a5f; --bg: #e3f5ec; }
+.c-agenda { --c: #2667c9; --bg: #e6effc; }
+.c-todo { --c: #6a4fc4; --bg: #efeafc; }
+.c-shop { --c: #0e8a94; --bg: #e0f4f6; }
+.c-money { --c: #b07a00; --bg: #fdf3d6; }
+.c-habit { --c: #5e60b8; --bg: #ecedfa; }
+.c-menu { --c: #c2571a; --bg: #fdeadf; }
+.c-bday { --c: #c2366b; --bg: #fce8ef; }
+.c-run { --c: #c62f3b; --bg: #fde8ea; }
+.c-week { --c: #3f5668; --bg: #e9eef2; }
+.midia-grid .card { border-top: 4px solid var(--c, var(--line)); }
+.midia-grid .card > h3 { background: var(--bg); color: var(--c); margin: -12px -12px 10px; padding: 9px 12px; }
+.midia-grid .card > h3 small { color: var(--c); opacity: .8; }
+.midia-ring { border-radius: 12px; padding: 6px 2px; }
+.panel.panel-wide { max-width: 1340px; }
+.midia-goal { border-top: 1px solid var(--line); padding: 4px 0 8px; }
+.midia-bar { height: 9px; border-radius: 5px; background: #ecedfa; overflow: hidden; }
+.midia-bar i { display: block; height: 100%; background: #5e60b8; border-radius: 5px; transition: width .4s; }
+.midia-bar i.full { background: #2f9e6e; }
+.midia-goal-btns { display: flex; gap: 8px; margin-top: 5px; align-items: center; }
+.midia-goal-btns button { padding: 4px 10px; font-size: 12px; }
+.midia-form input[type=number] { flex: 0 0 64px; }
+.midia-form select { flex: 1; min-width: 0; margin: 0; }

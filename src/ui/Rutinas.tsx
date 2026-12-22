@@ -132,7 +132,7 @@ export function RoutineSheet({ doc, routine, date }: { doc: Doc; routine: Routin
 export function Rutinas({ doc }: { doc: Doc }) {
   const [edit, setEdit] = useState<{ id?: string; name: string; text: string } | null>(null);
   return (
-    <section className="card">
+    <section className="card c-train">
       <h3>🏋️ Mis rutinas</h3>
       {routines(doc).map((r) => (
         <button key={r.id} className="midia-row as-btn" onClick={() => setEdit({ id: r.id, name: r.name, text: exercisesText(r.ex) })}>

@@ -254,7 +254,7 @@ export function App() {
     body = <NotesView />;
   } else if (v.k === 'midia') {
     title = '☀️ Mi día';
-    body = <div className="panel"><MiDia doc={doc} onCole={() => setView({ k: 'home' })} onPlanner={() => setView({ k: 'planner' })} listen={listen} onListened={() => setListen(false)} /></div>;
+    body = <div className="panel panel-wide"><MiDia doc={doc} onCole={() => setView({ k: 'home' })} onPlanner={() => setView({ k: 'planner' })} listen={listen} onListened={() => setListen(false)} /></div>;
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
     body = <PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} />;
