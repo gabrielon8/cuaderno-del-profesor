@@ -32,6 +32,8 @@ export interface WidgetData {
   printCount: number;
   alerts: string[];
   alertCount: number;
+  /** Widget «A vigilar»: alumnos con avisos (de todos los grupos), con su grupo y todos sus avisos. */
+  vigilar: { name: string; group: string; groupId: string; texts: string[]; tutoria?: string }[];
   /** Widget «Agenda»: los eventos del calendario del cuaderno de los próximos días (sin los avisos de tareas). */
   agenda: { date: string; events: { id: string; time: string; title: string; color: string; until?: string }[] }[];
 }
@@ -63,6 +65,8 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
     printCount: prints.length,
     alerts: al.slice(0, 3).map((x) => `${x.student.firstName} ${x.student.lastName?.[0] ?? ''}.: ${x.alerts[0]?.text ?? ''}`),
     alertCount: al.length,
+    vigilar: al.slice(0, 20).map((x) => ({ name: `${x.student.firstName} ${x.student.lastName ?? ''}`.trim(), group: doc.groups[x.groupId]?.name ?? '',
+      groupId: x.groupId, texts: x.alerts.map((a) => a.text), ...(x.tutoria ? { tutoria: x.tutoria } : {}) })),
     agenda: agendaDays(doc, today),
     made: today,
     days: out,
