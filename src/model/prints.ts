@@ -1,4 +1,5 @@
 import { live } from './grading';
+import { meetingStudents } from './reunion';
 import { compose, factsOf, patchReport, suggestProfiles } from './informe';
 import { addDays } from './planner';
 import { getDoc, transact, uid } from './store';
@@ -29,6 +30,9 @@ const isDigest = (id: string) => id.startsWith('ev_dg_');
 export const isJunta = (e: CalEvent) => (e.kind === 'reunion' || e.kind === 'otro') && !isDigest(e.id) && !e.title.startsWith('✅') && !e.title.startsWith('📋')
   && /\bjunta\b|sesi[oó]n de evaluaci[oó]n|\bevaluaci[oó]n\b/i.test(e.title);
 const wants = (e: CalEvent, p: PrintSettings) => (p.tutoria && e.kind === 'tutoria' && !!e.studentId) || (p.junta && isJunta(e));
+/** Reuniones sobre alumnos concretos: el borrador se deja en cuanto se apuntan, para irlo mirando. */
+const MEETING_AHEAD = 60;
+const kindOf = (e: CalEvent): PrintItem['kind'] => (e.kind === 'tutoria' ? 'tutoria' : isJunta(e) ? 'junta' : 'reunion');
 
 /** Periodo de la junta según su fecha: sep–dic 1.ª, ene–mar 2.ª, abr–ago 3.ª. */
 export function periodOfDate(d: string) { const m = Number(d.slice(5, 7)); return m >= 9 ? 'T1' : m <= 3 ? 'T2' : 'T3'; }
@@ -45,6 +49,8 @@ function groupOf(doc: Doc, e: CalEvent): string | undefined {
 }
 
 function titleOf(doc: Doc, e: CalEvent) {
+  const about = meetingStudents(doc, e);
+  if (about.length) return `Borrador: ${e.title} · ${about.map((s) => s.firstName).join(' y ')}`;
   if (e.kind === 'tutoria' && e.studentId) {
     const s = doc.students[e.studentId];
     return `Tutoría con la familia de ${s ? `${s.firstName} ${s.lastName}` : 'un alumno'}`;
@@ -76,22 +82,24 @@ export function fillEmptyReports(doc: Doc, groupId: string, period: string): num
 export function applyPrints(today: string, doc: Doc = getDoc()): number {
   const p = printSettings(doc);
   if (p.clases) { applyClassReports(today, { at: p.clasesAt || '14:00' }, doc); doc = getDoc(); }
-  const events = live(doc.events).filter((e) => wants(e, p) && e.date >= today && e.date <= addDays(today, TODO_AHEAD));
+  const meetings = new Set(live(doc.events).filter((e) => e.date >= today && e.date <= addDays(today, MEETING_AHEAD) && meetingStudents(doc, e).length).map((e) => e.id));
+  const events = live(doc.events).filter((e) => e.date >= today && (meetings.has(e.id) || (wants(e, p) && e.date <= addDays(today, TODO_AHEAD))));
   const created: PrintItem[] = [], todos: Todo[] = [], patches: [string, Partial<PrintItem>][] = [], gone: string[] = [];
   for (const e of events) {
     const id = printId(e.id);
     const cur = doc.prints?.[id];
-    if (e.date <= addDays(today, p.days)) {
+    if (meetings.has(e.id) || e.date <= addDays(today, p.days)) {
       if (!cur) {
         created.push({
-          id, kind: e.kind === 'tutoria' ? 'tutoria' : 'junta', eventId: e.id, date: e.date, title: titleOf(doc, e), created: today,
+          id, kind: kindOf(e), eventId: e.id, date: e.date, title: titleOf(doc, e), created: today,
           ...(e.start ? { time: e.start } : {}), ...(e.studentId ? { studentId: e.studentId } : {}),
-          ...(groupOf(doc, e) ? { groupId: groupOf(doc, e) } : {}), ...(e.kind === 'tutoria' ? {} : { period: periodOfDate(e.date) }),
+          ...(groupOf(doc, e) ? { groupId: groupOf(doc, e) } : {}), ...(kindOf(e) === 'junta' ? { period: periodOfDate(e.date) } : {}),
         } as PrintItem);
       } else if (!cur._del && (cur.date !== e.date || (cur.time ?? '') !== (e.start ?? ''))) {
         patches.push([id, { date: e.date, time: e.start }]);
       }
     }
+    if (e.date > addDays(today, TODO_AHEAD)) continue;
     const eve = addDays(e.date, -1);
     const td = doc.todos[printTodoId(e.id)];
     if (td && !td._del && !td.done && td.due !== (eve >= today ? eve : today)) {
@@ -110,6 +118,7 @@ export function applyPrints(today: string, doc: Doc = getDoc()): number {
     if (!it.eventId || it.printed) continue;
     const e = doc.events[it.eventId];
     if (!e || e._del || isDigest(it.eventId)) gone.push(it.id);
+    else if (it.kind === 'reunion' && !it.text && !meetingStudents(doc, e).length) gone.push(it.id);
   }
   // Tareas «Revisar e imprimir» de eventos que se han borrado (sin hacer): se quitan.
   for (const t of live(doc.todos)) {

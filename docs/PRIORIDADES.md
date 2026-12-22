@@ -198,3 +198,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 22-12-2026: Rutinas: cronómetro de descanso (con aviso en la app), gráfica de progreso y cambiar un ejercicio por otro parecido (solo ese día o siempre).
 
 - 22-12-2026: Mi día: calendario del mes (y widget «Mi calendario», app 2.9), colores por apartado y «Objetivos» (diarios, semanales o mensuales) en lugar de «Hábitos».
+
+- 22-12-2026: reuniones sobre alumnos concretos (orientación, fundaciones…): la app deja un borrador de qué contar en «🖨 Imprimir» y en el propio evento. Las reuniones generales no.

@@ -1,4 +1,6 @@
 import { TutoriaPrepModal } from './TutoriaPrep';
+import { MeetingPrint } from './Prints';
+import { applyPrints, printId } from '../model/prints';
 import { useState } from 'react';
 import {
   defaultRemind, eventsBetween, eventsOn, eventTime, KINDS, kindInfo, REMIND_ALLDAY, REMIND_TIMED, remindLabel,
@@ -219,6 +221,8 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
   const [e, setE] = useState<EventData>(initial);
   const [touchedRemind, setTouchedRemind] = useState(!!initial.id);
   const [prep, setPrep] = useState(false);
+  const [draft, setDraft] = useState(false);
+  const meeting = initial.id ? doc.prints?.[printId(initial.id)] : undefined;
   const [toFile, setToFile] = useState(() => (initial.id ? !!doc.annotations[eventAnnotationId(initial.id)] && !doc.annotations[eventAnnotationId(initial.id)]._del : true));
   const set = (p: Partial<EventData>) => setE((x) => ({ ...x, ...p }));
   const allDay = !e.start;
@@ -294,6 +298,8 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
           </div>
         </label>
       )}
+      {meeting && !meeting._del && meeting.kind === 'reunion' && <button className="ask" type="button" onClick={() => { applyPrints(today()); setDraft(true); }}>🤝 Ver el borrador para esta reunión</button>}
+      {draft && meeting && <MeetingPrint doc={doc} it={meeting} onClose={() => setDraft(false)} />}
       <label className="field"><span>Lugar (opcional)</span><input value={e.place ?? ''} onChange={(x) => set({ place: x.target.value })} placeholder="p. ej. Aula 3.º, sala de profesores, videollamada" /></label>
       <label className="field"><span>📝 Nota del evento (opcional)</span>
         <textarea rows={5} value={e.notes ?? ''} onChange={(x) => set({ notes: x.target.value })} placeholder={NOTE_HINT[e.kind]} />

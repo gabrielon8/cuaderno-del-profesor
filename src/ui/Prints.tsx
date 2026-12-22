@@ -6,6 +6,7 @@ import { addStudentDoc, addUploadedDoc, docTemplates, removeTemplate, saveAsTemp
 import { getDoc, transact } from '../model/store';
 import { STUDENT_DOCS, studentDocText, type StudentDocKind } from '../model/studentDocs';
 import { prepareTutoria, prepText } from '../model/tutoriaPrep';
+import { meetingText } from '../model/reunion';
 import type { Doc, PrintItem } from '../model/types';
 import { today } from './Attendance';
 import { ask, notify } from './dialogs';
@@ -68,6 +69,8 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
         ? <ClassReport doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />
         : doc.prints[open.id].kind === 'tutoria'
         ? <TutoriaPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />
+        : doc.prints[open.id].kind === 'reunion'
+        ? <MeetingPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />
         : <TextPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />)}
       {newDoc && <NewDocModal doc={doc} onClose={() => setNewDoc(false)} onCreated={(id) => { setNewDoc(false); setOpen(getPrint(id)); }} />}
       {settings && <PrintSettingsModal doc={doc} onClose={() => setSettings(false)} />}
@@ -82,7 +85,7 @@ function PrintRow({ doc, it, onOpen, onOpenGroup }: { doc: Doc; it: PrintItem; o
   return (
     <li className="card">
       <div className="row wrap">
-        <b>{it.kind === 'tutoria' ? '👪' : it.kind === 'junta' ? '📋' : it.kind === 'archivo' ? '📎' : it.kind === 'clases' ? '📝' : STUDENT_DOCS.find((d) => d.kind === it.kind)?.icon} {it.title}</b>
+        <b>{it.kind === 'tutoria' ? '👪' : it.kind === 'reunion' ? '🤝' : it.kind === 'junta' ? '📋' : it.kind === 'archivo' ? '📎' : it.kind === 'clases' ? '📝' : STUDENT_DOCS.find((d) => d.kind === it.kind)?.icon} {it.title}</b>
         {(it.eventId || it.kind === 'archivo' || it.kind === 'clases') && <span className="hint">{it.kind === 'archivo' ? `para el ${when({ date: it.date })}` : it.kind === 'clases' ? when({ date: it.date }) : when(it)}</span>}
         {it.kind === 'clases' && (classReportPending(doc, it.date) ? <span className="tag">faltan {classReportPending(doc, it.date)} por rellenar</span> : <span className="tag green">✓ Rellenado</span>)}
         {it.kind === 'archivo' && (it.studentId && doc.students[it.studentId]
@@ -132,6 +135,32 @@ function JuntaButtons({ doc, it, onOpenGroup }: { doc: Doc; it: PrintItem; onOpe
     <button onClick={() => pdf((ex) => ex.exportReportsPdf(doc, it.groupId!, period, label, 'family'))}>🖨 Familias</button>
     <button onClick={() => pdf((ex) => ex.exportActaPdf(doc, it.groupId!, period, label))}>🖨 Acta</button>
   </>;
+}
+
+/** Borrador de una reunión sobre alumnos: se rehace solo con lo último apuntado hasta que lo cambies a mano. */
+export function MeetingPrint({ doc, it, onClose }: { doc: Doc; it: PrintItem; onClose: () => void }) {
+  const e = it.eventId ? doc.events[it.eventId] : undefined;
+  const auto = e && !e._del ? meetingText(doc, e, today()) : '';
+  const [text, setText] = useState(it.text ?? auto);
+  const save = () => { if (text !== (it.text ?? auto)) transact('Borrador de la reunión', (tx) => tx.patch('prints', it.id, { text: text === auto ? undefined : text })); };
+  const pdf = async (toPrinter = true) => {
+    save();
+    const ex = await import('../model/export');
+    await (toPrinter ? ex.printing(run) : run()).catch(fail);
+    function run() { return ex.exportTextPdf(text, it.title); }
+  };
+  return (
+    <Modal wide title={`🤝 ${it.title}`} onClose={() => { save(); onClose(); }} actions={<>
+      {it.text && <button onClick={() => { setText(auto); transact('Borrador de la reunión', (tx) => tx.patch('prints', it.id, { text: undefined })); }}>Volver a generarlo</button>}
+      <span className="spacer" />
+      <button onClick={() => { save(); onClose(); }}>Cerrar</button>
+      <button onClick={() => pdf(false)}>⬇ PDF</button>
+      <button className="primary" onClick={() => pdf()}>🖨 Imprimir</button>
+    </>}>
+      <p className="hint">{when(it)}. Sale de las fichas de los alumnos nombrados en el evento. Puedes añadir o quitar lo que quieras; tus cambios se guardan.</p>
+      <textarea rows={18} value={text} onChange={(x) => setText(x.target.value)} style={{ width: '100%' }} />
+    </Modal>
+  );
 }
 
 /** Guion de la tutoría (editable) y hoja de acta para firmar. */
