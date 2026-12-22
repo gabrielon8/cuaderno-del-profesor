@@ -597,6 +597,10 @@ export interface Expense extends Meta {
   date: string;
   amount: number; // euros
   text: string;
+  /** Categoría puesta a mano (si no, se deduce del concepto). */
+  cat?: string;
+  /** Viene del extracto del banco (o ya se ha cruzado con él). */
+  bank?: boolean;
 }
 
 /** Cosa de la lista de la compra. */

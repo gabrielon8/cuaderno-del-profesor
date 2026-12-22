@@ -3,7 +3,7 @@ import { personalEvents, removeEvent, saveEvent } from '../model/calendar';
 import { dayClasses } from '../model/classReport';
 import { live } from '../model/grading';
 import {
-  addExpense, addShopping, capture, clearShopping, euros, monthExpenses, parseExpense, removeExpense, total, copyWeek, focusCandidates, focusOf, monday, personalTodos, removeWorkout,
+  addShopping, capture, clearShopping, copyWeek, focusCandidates, focusOf, monday, personalTodos, removeWorkout,
   saveWorkout, setFocus, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn,
 } from '../model/midia';
 import { addDays } from '../model/planner';
@@ -12,6 +12,7 @@ import { transact } from '../model/store';
 import type { CalEvent, Doc, Sport, Todo, Workout } from '../model/types';
 import { canDictate, dictate } from '../native';
 import { today } from './Attendance';
+import { Gastos } from './Gastos';
 import { Modal } from './Modal';
 
 const at = (d: string) => new Date(`${d}T12:00:00`);
@@ -30,10 +31,8 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
   const [msg, setMsg] = useState('');
   const [week, setWeek] = useState(() => monday(t));
   const [item, setItem] = useState('');
-  const [spend, setSpend] = useState('');
   const [hearing, setHearing] = useState(false);
   const busy = useRef(false);
-  const month = monthExpenses(doc, t.slice(0, 7));
 
   const classes = dayClasses(doc, t);
   const focus = focusOf(doc, t);
@@ -62,10 +61,6 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
   };
   // El botón 🎤 del widget abre la app escuchando.
   useEffect(() => { if (listen) { onListened?.(); hear(); } }, [listen]);
-  const saveSpend = () => {
-    const x = parseExpense(spend);
-    if (x) { addExpense(x.amount, x.text, t); setSpend(''); } else setMsg('Pon el importe, por ejemplo «12,50 café».');
-  };
 
   return (
     <div className="midia">
@@ -150,18 +145,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           {shop.some((x) => x.done) && <button className="link" onClick={clearShopping}>Quitar lo ya comprado</button>}
         </section>
 
-        <section className="card">
-          <h3>💶 Gastos <small>{euros(total(month))} este mes</small></h3>
-          {month.slice(0, 6).map((x) => (
-            <div key={x.id} className="midia-row">
-              <span className="when">{dayNum(x.date)}/{at(x.date).getMonth() + 1}</span>
-              <span className="grow">{x.text}</span><b>{euros(x.amount)}</b>
-              <button className="link" title="Borrar" onClick={() => removeExpense(x.id)}>✕</button>
-            </div>
-          ))}
-          <input value={spend} placeholder="Gasto: «12,50 café» (Intro)" inputMode="text" onChange={(e) => setSpend(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && spend.trim() && saveSpend()} />
-        </section>
+        <Gastos doc={doc} />
 
         <section className="card midia-week">
           <h3>Entrenos de la semana <small>{planned.filter((w) => w.done).length} de {planned.length} hechos</small></h3>

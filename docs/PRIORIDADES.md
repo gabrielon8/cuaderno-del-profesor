@@ -186,3 +186,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 22-12-2026: «☀️ Mi día» (lo personal, separado del cole): las 3 de hoy, agenda, tareas, compra, entrenos de la semana y apuntar con una frase. Con gastos y voz; widget e icono propios en la app nativa 2.7. Pendiente: «Casa» compartida.
 
 - 22-12-2026: «👫 Casa» (compra, planes y gastos comunes con su pareja, que usa iPhone → web) queda **para más adelante**: primero el maestro pule lo suyo. Diseño hablado: compartir solo un archivo de Casa; ella nunca ve el cole ni lo personal; recomendado que su app acceda solo a ese archivo (Google Picker), sin decidir.
+
+- 22-12-2026: Mi día › Gastos: «Subir extracto» (CSV/Excel del banco, en el dispositivo), categorías que aprenden y sin duplicados. Pendiente de probar con el extracto real de su banco.

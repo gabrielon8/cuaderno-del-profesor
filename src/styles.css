@@ -664,3 +664,11 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-day.hoy { background: #eef6f2; }
 .midia-mic { width: 46px; flex: none; border-radius: 50%; font-size: 20px; padding: 0; }
 .midia-mic.on { background: #c62828; }
+.midia-money .toolbar b { display: inline-block; }
+.midia-money .toolbar b::first-letter { text-transform: uppercase; }
+.midia-money > input { width: 100%; margin-top: 8px; }
+.midia-cat { display: grid; grid-template-columns: 1fr auto; width: 100%; gap: 2px 8px; text-align: left; background: none; border: 0; padding: 4px 6px; font: inherit; color: inherit; }
+.midia-cat i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #2f6f5e; min-width: 3px; }
+.midia-cat.on { background: #eef6f2; }
+.midia-mov .grow { overflow-wrap: anywhere; font-size: 13px; }
+.midia-mov select { display: block; font-size: 12px; margin-top: 2px; max-width: 100%; }
