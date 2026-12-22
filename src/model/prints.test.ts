@@ -12,16 +12,16 @@ describe('🖨 Imprimir', () => {
   beforeEach(() => __reset());
   it('tutoría del lunes: aviso la víspera a las 20:00 y documento 2 días antes; sigue al evento y se quita si se borra', () => {
     const g = createGroup('3.º A');
-    addStudents(g, [{ firstName: 'Baddy', lastName: 'Vega' }]);
+    addStudents(g, [{ firstName: 'Bruno', lastName: 'Vidal' }]);
     const s = live(getDoc().students)[0];
-    const id = saveEvent({ title: 'Tutoría Baddy', date: '2027-01-11', start: '14:00', endTime: '14:30', kind: 'tutoria', studentId: s.id, remind: [] });
+    const id = saveEvent({ title: 'Tutoría Bruno', date: '2027-01-11', start: '14:00', endTime: '14:30', kind: 'tutoria', studentId: s.id, remind: [] });
     // Una semana antes: solo la tarea con aviso, aún sin documento.
     applyPrints('2027-01-04');
     expect(getDoc().prints[printId(id)]).toBeUndefined();
     expect(getDoc().todos[printTodoId(id)]).toMatchObject({ due: '2027-01-10', time: '20:00', phone: true, important: true });
     // El sábado (2 días antes): documento preparado.
     expect(applyPrints('2027-01-09')).toBe(1);
-    expect(getDoc().prints[printId(id)]).toMatchObject({ kind: 'tutoria', studentId: s.id, date: '2027-01-11', time: '14:00', title: 'Tutoría con la familia de Baddy Vega' });
+    expect(getDoc().prints[printId(id)]).toMatchObject({ kind: 'tutoria', studentId: s.id, date: '2027-01-11', time: '14:00', title: 'Tutoría con la familia de Bruno Vidal' });
     expect(applyPrints('2027-01-09')).toBe(0);
     // Se cambia de día: el documento y la tarea le siguen.
     saveEvent({ ...getDoc().events[id], id, date: '2027-01-10' });
@@ -81,7 +81,7 @@ describe('documentos que se piden', () => {
     const { applyAcciones } = await import('./claudeActions');
     const { addStudentDoc, saveAsTemplate } = await import('./prints');
     const g = createGroup('3.º A');
-    addStudents(g, [{ firstName: 'Pepe', lastName: 'Martín' }, { firstName: 'Rosa', lastName: 'Vega' }]);
+    addStudents(g, [{ firstName: 'Pepe', lastName: 'Martín' }, { firstName: 'Rosa', lastName: 'Vidal' }]);
     const [pepe, rosa] = live(getDoc().students).sort((a, b) => a.order - b.order);
     transact('x', (tx) => tx.put('annotations', { id: 'a2', studentId: rosa.id, date: '2027-02-01', kind: 'positivo', text: 'Ayuda en el comedor' } as any));
     const id = addStudentDoc('libre', pepe.id, '2027-01-08', '2027-03-26', '2027-03-26', undefined, { title: 'Informe para Servicios Sociales' });
@@ -92,13 +92,13 @@ describe('documentos que se piden', () => {
     const r = applyAcciones([{ tipo: 'documento', clase: 'libre', plantilla: 'servicios sociales', alumno: 'Rosa', desde: '2027-01-08', hasta: '2027-02-28' }] as any, 'tp');
     expect(r.problemas).toEqual([]);
     const doc2 = live(getDoc().prints).find((x) => x.studentId === rosa.id)!;
-    expect(doc2.text).toBe('Informe de 3.º A\nAlumno: Rosa Vega, del 08/01/2027 al 28/02/2027.\nFaltas: 0\nLo positivo:\n• 01/02 · 👍 Positivo: Ayuda en el comedor');
-    expect(doc2.title).toMatch(/^Servicios Sociales · Rosa Vega/);
+    expect(doc2.text).toBe('Informe de 3.º A\nAlumno: Rosa Vidal, del 08/01/2027 al 28/02/2027.\nFaltas: 0\nLo positivo:\n• 01/02 · 👍 Positivo: Ayuda en el comedor');
+    expect(doc2.title).toMatch(/^Servicios Sociales · Rosa Vidal/);
   });
 
   it('📎 documento subido: queda en Imprimir con su archivo guardado aparte', async () => {
     const g = createGroup('3.º A');
-    addStudents(g, [{ firstName: 'Baddy', lastName: 'Vega' }]);
+    addStudents(g, [{ firstName: 'Bruno', lastName: 'Vidal' }]);
     const s = live(getDoc().students)[0];
     const f = Object.assign(new Blob(['%PDF-1.4 prueba'], { type: 'application/pdf' }), { name: 'Autorización excursión.pdf' });
     const id = await addUploadedDoc(f, '2026-12-21', { date: '2027-01-12', studentId: s.id });

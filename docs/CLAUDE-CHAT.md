@@ -71,7 +71,7 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
   - `gasto`: `{ "tipo": "gasto", "importe": 12.5, "concepto": "café", "fecha": "AAAA-MM-DD" }`.
   - Cuando el maestro pida «mira mi semana», se leen sus actividades de Garmin (conector), se marcan las hechas y se proponen los entrenos que tocan; se cargan con `entreno` cuando los acepte.
 - `restaurar`: recupera tareas borradas por error: `{ "tipo": "restaurar", "tareas": ["<id>", …] }` (ids de cuaderno.json). Vuelven sin hacer.
-- `apoyos`: lo que recibe cada alumno, para las actas y los informes: `{ "tipo": "apoyos", "grupo": "3.º", "alumnos": ["Sara", "Carlos"], "comp": true }`. Campos (true o false; solo se cambian los que vienen): `acnee`, `dea`, `refLengua`, `refMate`, `comp` (compensatoria) y `absentismo` (protocolo abierto).
+- `apoyos`: lo que recibe cada alumno, para las actas y los informes: `{ "tipo": "apoyos", "grupo": "3.º", "alumnos": ["Sonia", "Carlos"], "comp": true }`. Campos (true o false; solo se cambian los que vienen): `acnee`, `dea`, `refLengua`, `refMate`, `comp` (compensatoria) y `absentismo` (protocolo abierto).
 - `evento`: `clase` es `tutoria`, `examen`, `reunion`, `salida`, `formacion` u `otro`.
 - `anotacion`: `clase` es `positivo`, `negativo`, `familia` o `nota`.
 - `alumno`: crea el alumno si no existe en el grupo (por nombre y apellidos) o completa su ficha. Los contactos se juntan
@@ -97,7 +97,7 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
   resumen y, con su visto bueno, deja la orden con la **misma fecha** que la tutoría.
 - `notas`: notas de una columna (examen, control…). Ejemplo:
   `{ "tipo": "notas", "grupo": "4.º A", "asignatura": "Matemáticas", "trimestre": 1, "columna": "Tema 3 > Exámenes > Examen tema 3", "sobre": 8,
-     "notas": [ { "alumno": "Pepe Martín", "nota": "6", "fallos": "divisiones con resto", "fuertes": "cálculo mental" }, { "alumno": "Rosa Vega", "nota": "NP" } ] }`.
+     "notas": [ { "alumno": "Pepe Martín", "nota": "6", "fallos": "divisiones con resto", "fuertes": "cálculo mental" }, { "alumno": "Rosa Vidal", "nota": "NP" } ] }`.
   `nota`: número («7,5»), aciertos sobre el total de la columna («6/8»), «NP» (cuenta 0) o `null` para borrarla; sin `nota`
   solo se añaden comentarios. `columna` es su nombre o la ruta Tema > Categoría > Columna (mira en `cuaderno.json` cómo se
   llaman: `nodes` con `kind` folder/category/column). Si no existe y la ruta lleva carpeta, se crea dentro, sobre `sobre`
@@ -118,7 +118,7 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
   `{ "tipo": "juego", "alumnos": [ { "codigo": "LUNA-4827", "apodo": "…", "stats": { "Matemáticas": { "Dividir": [4, 12] } } } ] }`.
   Se une por el «Usuario juego» de cada alumno; los códigos que no encajan salen en el aviso.
   Para **poner los códigos** en las fichas (de la hoja de códigos del juego): `{ "tipo": "juego", "grupo": "3.º A",
-  "codigos": [ { "alumno": "Alcina Ramirez, Diego", "codigo": "HADA-4529" } ] }`. Con `"renombrar": true` deja además el nombre y los apellidos como en la lista («Apellidos, Nombre»; busca primero por el código y luego por el nombre parecido). En la app: Alumnos › «🎮 Juego…» › pegar la lista (y marcar «Cambiar también los nombres»).
+  "codigos": [ { "alumno": "Almagro Ruiz, Dario", "codigo": "HADA-1001" } ] }`. Con `"renombrar": true` deja además el nombre y los apellidos como en la lista («Apellidos, Nombre»; busca primero por el código y luego por el nombre parecido). En la app: Alumnos › «🎮 Juego…» › pegar la lista (y marcar «Cambiar también los nombres»).
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.
@@ -267,7 +267,7 @@ El móvil del maestro copia el correo de EducaMadrid a la etiqueta **«EducaMadr
   de ese id, así que si Claude lo hace dos veces (chat y tarea programada) no se duplica.
 - `tarea` admite `"fecha": "AAAA-MM-DD"` (fecha límite).
 - En `documento`, el `texto` puede llevar huecos (`{alumno}`, `{grupo}`, `{faltas}`, `{anotaciones}`, `{familia}`…, los mismos de las plantillas propias): la app los rellena con los datos del alumno.
-- Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Baddy Vega", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.
+- Ejemplo: `{ "tipo": "documento", "clase": "absentismo", "alumno": "Bruno Vidal", "desde": "2026-09-01", "hasta": "2027-01-10", "correo": "19a2b3c4d5e6f7a8" }`.
 
 ## Informe de clases del día
 

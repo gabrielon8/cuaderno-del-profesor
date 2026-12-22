@@ -84,7 +84,8 @@ let nameStyle: NameStyle = 'completo';
 export const setNameStyle = (s: string | undefined) => { nameStyle = (NAME_STYLES.some(([k]) => k === s) ? s : 'completo') as NameStyle; };
 const shownName = (s: Student) => {
   const first = s.firstName.trim().split(/\s+/)[0] ?? '';
-  const sur = s.lastName.trim()[0] ?? '';
+  // «de la Rosa» → «R.», no «d.».
+  const sur = (s.lastName.trim().replace(/^((de|del|la|las|los|el|y)\s+)+/i, '')[0] ?? '').toUpperCase();
   if (nameStyle === 'corto') return `${first}${sur ? ` ${sur}.` : ''}`;
   if (nameStyle === 'nombre') return first;
   if (nameStyle === 'inicial') return `${first[0] ?? ''}.`;
