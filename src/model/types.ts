@@ -446,6 +446,8 @@ export interface CalEvent extends Meta {
   remind?: number[];
   /** Id en Google Calendar de los eventos que se crearon allí (los creados en la app usan un id derivado del suyo). */
   gcalId?: string;
+  /** Cosa de «Mi día»: no sale en el calendario del cole. */
+  personal?: boolean;
 }
 
 /** Estado posible de una casilla de una lista de control (✓ Sí, ✗ No, ⏳ Pendiente…). Editables por lista. */
@@ -488,6 +490,8 @@ export interface Sanction extends Meta {
 }
 
 export interface Collections {
+  workouts: Record<string, Workout>;
+  shopping: Record<string, ShopItem>;
   groups: Record<string, Group>;
   students: Record<string, Student>;
   notebooks: Record<string, Notebook>;
@@ -522,7 +526,7 @@ export interface Collections {
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings', 'prints',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings', 'prints', 'workouts', 'shopping',
 ];
 
 export interface Doc extends Collections {
@@ -533,7 +537,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {}, prints: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {}, prints: {}, workouts: {}, shopping: {},
   };
 }
 
@@ -567,6 +571,30 @@ export interface Todo extends Meta {
   /** Crear un evento con aviso en Google Calendar para que salte en el móvil. */
   phone?: boolean;
   gtaskId?: string;  // id de la tarea en Google Tasks (lista «Cuaderno»)
+  order: number;
+  /** Cosa de «Mi día», no del cole: no sale en las pantallas, widgets ni resúmenes del cuaderno. */
+  personal?: boolean;
+  /** Elegida como una de «las 3» de ese día (AAAA-MM-DD). */
+  focus?: string;
+}
+
+export type Sport = 'series' | 'carrera' | 'larga' | 'gym' | 'futbol' | 'descanso' | 'otro';
+
+/** Un entreno planificado (o hecho) de un día. */
+export interface Workout extends Meta {
+  id: string;
+  date: string;
+  sport: Sport;
+  title?: string;   // «Full body A», «5 × 1 km»
+  detail?: string;  // cómo hacerlo, en varias líneas
+  done?: boolean;
+}
+
+/** Cosa de la lista de la compra. */
+export interface ShopItem extends Meta {
+  id: string;
+  text: string;
+  done?: boolean;
   order: number;
 }
 

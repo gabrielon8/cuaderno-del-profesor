@@ -27,16 +27,19 @@ import { mailSettings, markMail } from './mail';
 import { fillDocTemplate, studentData } from './studentDocs';
 import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
 import { COLLECTIONS } from './types';
+import { addShopping, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
 export type Accion = AccionBase & { correo?: string };
 type AccionBase =
   | { tipo: 'asistencia'; grupo: string; fecha: string; faltan?: string[]; justificadas?: string[]; retrasos?: string[]; restoPresentes?: boolean }
   | { tipo: 'familia'; grupo: string; tabla: string }
-  | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string }
+  | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string; personal?: boolean }
+  | { tipo: 'entreno'; fecha?: string; deporte?: string; titulo?: string; detalle?: string; hecho?: boolean; borrar?: boolean }
+  | { tipo: 'compra'; cosas: string[] }
   | { tipo: 'restaurar'; tareas: string[] }
   | { tipo: 'apoyos'; grupo: string; alumnos: string[]; acnee?: boolean; dea?: boolean; refLengua?: boolean; refMate?: boolean; comp?: boolean; absentismo?: boolean }
-  | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string }
+  | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string; personal?: boolean }
   | { tipo: 'anotacion'; grupo: string; alumno: string; clase?: 'positivo' | 'negativo' | 'familia' | 'nota' | 'fuerte' | 'mejora'; texto: string; fecha?: string }
   | AccionAlumno
   | { tipo: 'tutoria'; grupo?: string; alumno: string; fecha: string; con?: string; resumen?: string; via?: string; motivo?: string; noAcudio?: boolean }
@@ -343,10 +346,31 @@ function one(a: Accion, out: Informe, key: string) {
         return;
       }
       if (getDoc().todos[`td_c_${key}`]) return; // ya aplicada en otro dispositivo
-      if (addTodo(a.texto, today(), { id: `td_c_${key}` })) {
+      if (addTodo(a.texto, today(), { id: `td_c_${key}`, ...(a.personal ? { personal: true } : {}) })) {
         if (a.fecha) transact('Fecha de la tarea', (tx) => tx.patch('todos', `td_c_${key}`, { due: fecha(a.fecha) }), { auto: true });
         out.hecho.push(`Tarea: «${a.texto}»${a.fecha ? ` para el ${fecha(a.fecha).split('-').reverse().join('/')}` : ''}.`);
       }
+      return;
+    }
+    case 'entreno': {
+      // Un entreno por día y deporte: si ya está, se cambia.
+      const date = fecha(a.fecha);
+      const sport = sportOf(a.deporte ?? a.titulo ?? '');
+      const cur = workoutsOn(getDoc(), date).find((w) => w.sport === sport);
+      const d = `${date.slice(8)}/${date.slice(5, 7)}`;
+      if (a.borrar) {
+        if (cur) { removeWorkout(cur.id); out.hecho.push(`Entreno del ${d} quitado.`); }
+        return;
+      }
+      saveWorkout({
+        id: cur?.id ?? `wo_c_${key}`, date, sport, title: a.titulo ?? cur?.title, detail: a.detalle ?? cur?.detail, done: a.hecho ?? cur?.done,
+      });
+      out.hecho.push(`Entreno del ${d}: ${sportInfo(sport).label}${a.titulo ? ` · ${a.titulo}` : ''}${a.hecho ? ' (hecho)' : ''}.`);
+      return;
+    }
+    case 'compra': {
+      const n = addShopping(a.cosas ?? []);
+      out.hecho.push(n ? `A la compra: ${a.cosas.join(', ')}.` : 'Eso ya estaba en la lista de la compra.');
       return;
     }
     case 'evento': {
@@ -365,7 +389,7 @@ function one(a: Accion, out: Informe, key: string) {
           id, title: a.titulo, date: fecha(a.fecha), kind: a.clase ?? 'otro',
           ...(a.inicio ? { start: a.inicio } : {}), ...(a.fin ? { endTime: a.fin } : {}), ...(groupId ? { groupId } : {}),
           ...(studentId ? { studentId } : {}), ...(a.nota ? { notes: a.nota } : {}), ...(a.lugar ? { place: a.lugar } : {}),
-          ...(a.inicio ? { remind: [60] } : { remind: [1440] }),
+          ...(a.inicio ? { remind: [60] } : { remind: [1440] }), ...(a.personal ? { personal: true } : {}),
         } as any;
         tx.put('events', ev);
         syncEventTutoria(tx, ev, id);

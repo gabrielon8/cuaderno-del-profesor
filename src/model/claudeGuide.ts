@@ -25,6 +25,9 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
 - tarea: {"tipo":"tarea","texto":"Fotocopias mañana a las 8 !"} («!» = importante).
   Con fecha límite: {"tipo":"tarea","texto":"Enviar informe","fecha":"2027-01-15"}.
 - Si la orden sale de un correo que te ha pegado el maestro (con su «Id del correo»), pon en cada orden "correo":"<ese id>": así no se duplica si la app ya lo había hecho.
+- Cosas personales (no del cole): añade "personal":true a una tarea o a un evento.
+- entreno: {"tipo":"entreno","fecha":"…","deporte":"gym|series|carrera|carrera larga|fútbol|descanso","titulo":"Full body A","detalle":"…"}. Hecho: añade "hecho":true. Quitar: "borrar":true.
+- compra: {"tipo":"compra","cosas":["patatas","leche"]}.
 - evento del calendario: {"tipo":"evento","titulo":"…","fecha":"…","inicio":"16:00","fin":"16:30","clase":"tutoria|examen|reunion|salida|formacion|otro","grupo":"…","alumno":"…","nota":"…"}.
 - apunte (📒 Anotaciones del maestro): {"tipo":"apunte","carpeta":"Reuniones de ciclo","titulo":"…","texto":"…","fecha":"…","grupo":"…","alumnos":["…"]}.
 - castigo: {"tipo":"castigo","grupo":"…","alumnos":["…"],"que":"Sin recreo","motivo":"…","fecha":"…","dias":1}; cumplido: {"tipo":"castigo","grupo":"…","alumnos":["…"],"fecha":"hoy","cumplido":true}.

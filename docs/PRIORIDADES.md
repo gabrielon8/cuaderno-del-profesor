@@ -182,3 +182,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 21-12-2026: **App nativa (Capacitor)** en `cuaderno-apk/nativa/` (Actions › «Crear app nativa»): paquete `io.github.gabrielon8.cuaderno.nativa`, carga la web publicada y se actualiza sola. Plugin propio «Cuaderno»: token de Google con AuthorizationClient de Android (`nativeTokenProvider` en `src/sync/drive.ts`), guardar en Descargas y abrir, e imprimir (`src/native.ts`). Falta: cliente OAuth de tipo Android en Google Cloud (huella SHA-1 en el README de `cuaderno-apk`) y probarla en el móvil. Después: avisos propios del móvil.
 
 - 21-12-2026: app nativa 2.1 con widget «Hoy» para el escritorio (clases del día, tareas urgentes, botón «Pasar lista»). Arreglado: un dispositivo nuevo volvía a aplicar las órdenes antiguas de Claude (ahora la lista de aplicadas va en el cuaderno).
+
+- 22-12-2026: «☀️ Mi día» (lo personal, separado del cole): las 3 de hoy, agenda, tareas, compra, entrenos de la semana y apuntar con una frase. Pendiente: widget e icono propios (app nativa), voz, «Casa» compartida y gastos.

@@ -105,8 +105,8 @@ export function TodoBoard({ doc, compact, onOpenAll }: { doc: Doc; compact?: boo
   const pend = pendingTodos(doc);
   const by = new Map<Bucket, Todo[]>();
   for (const x of pend) { const b = bucketOf(x, t); by.set(b, [...(by.get(b) ?? []), x]); }
-  const doneToday = live(doc.todos).filter((x) => x.done && x.doneOn === t);
-  const doneOld = live(doc.todos).filter((x) => x.done && (x.doneOn ?? '') < t);
+  const doneToday = live(doc.todos).filter((x) => !x.personal && x.done && x.doneOn === t);
+  const doneOld = live(doc.todos).filter((x) => !x.personal && x.done && (x.doneOn ?? '') < t);
   const shown = BUCKETS.filter((b) => (compact ? b.k !== 'later' && b.k !== 'someday' : true));
   const hidden = compact ? (by.get('later')?.length ?? 0) + (by.get('someday')?.length ?? 0) : 0;
   const empty = !pend.length && !doneToday.length;

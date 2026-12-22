@@ -24,6 +24,7 @@ import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
 import { TodoBoard, TodoChip } from './Todos';
 import { pendingTodos, toggleTodo } from '../model/todos';
+import { MiDia } from './MiDia';
 import { NotesView } from './Notes';
 import { ResourcesView } from './Resources';
 import { ChecklistsView } from './Checklists';
@@ -66,6 +67,7 @@ type View =
   | { k: 'planner' }
   | { k: 'calendar'; eventId?: string }
   | { k: 'todos' }
+  | { k: 'midia' }
   | { k: 'prints' }
   | { k: 'notes' }
   | { k: 'resources' }
@@ -120,7 +122,8 @@ export function App() {
   useEffect(() => {
     if (!isNativeApp()) return;
     const openTo = (o: string) => {
-      if (o.startsWith('lista:')) setView({ k: 'group', groupId: o.slice(6), tab: 'attendance', date: today() });
+      if (o === 'midia') setView({ k: 'midia' });
+      else if (o.startsWith('lista:')) setView({ k: 'group', groupId: o.slice(6), tab: 'attendance', date: today() });
       else if (o.startsWith('nb:')) setView({ k: 'notebook', notebookId: o.slice(3) });
       else if (o === 'tareas') setView({ k: 'todos' });
       else if (o === 'planificador') setView({ k: 'planner' });
@@ -244,6 +247,9 @@ export function App() {
   } else if (v.k === 'notes') {
     title = 'Anotaciones';
     body = <NotesView />;
+  } else if (v.k === 'midia') {
+    title = '☀️ Mi día';
+    body = <div className="panel"><MiDia doc={doc} onCole={() => setView({ k: 'home' })} onPlanner={() => setView({ k: 'planner' })} /></div>;
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
     body = <PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} />;
@@ -305,6 +311,7 @@ export function App() {
       </header>
       <div className="main">
         <nav className={menu ? 'side open' : 'side'}>
+          <button className={v.k === 'midia' ? 'on' : ''} onClick={() => setView({ k: 'midia' })}>☀️ Mi día</button>
           <button onClick={() => setView({ k: 'home' })}>🏠 Inicio</button>
           {groups.map((g) => (
             <div key={g.id} className="side-group">

@@ -630,3 +630,35 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .grid tbody tr:nth-child(even) > td:not([style*="background"]) { background: #f6f9fc; }
 .alerts-via { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
 .alerts-via label { display: block; margin: 4px 0; }
+
+/* Mi día */
+.midia { max-width: 1000px; }
+.midia-date { margin: 0 0 8px; color: #5b6773; }
+.midia-date::first-letter { text-transform: uppercase; }
+.midia-capture { display: flex; gap: 8px; margin-bottom: 8px; }
+.midia-capture input { flex: 1; min-width: 0; padding: 12px 14px; font-size: 16px; border-radius: 22px; border: 1px solid var(--line); }
+.midia-msg { margin: 0 0 8px; color: #2f6f5e; font-weight: 600; }
+.midia-cole { display: block; width: 100%; text-align: left; margin-bottom: 10px; background: #eaf1f8; color: #1f4e79; border: 0; border-radius: 8px; padding: 8px 12px; }
+.midia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
+.midia-grid .card { margin: 0; }
+.midia-grid h3 { display: flex; justify-content: space-between; gap: 8px; }
+.midia-grid h4 { margin: 10px 0 2px; color: #5b6773; }
+.midia-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.midia .grow { flex: 1; min-width: 0; }
+.midia .struck { text-decoration: line-through; color: #8a94a1; }
+.midia .as-btn { background: none; border: 0; padding: 4px 0; text-align: left; font: inherit; color: inherit; }
+.midia-row.as-btn { width: 100%; }
+.midia .when { min-width: 52px; color: #2f6f5e; text-transform: capitalize; }
+.midia .num { width: 26px; height: 26px; border-radius: 8px; border: 0; background: #f2a541; color: #fff; font-weight: 700; padding: 0; flex: none; }
+.midia .num.done { background: #2f6f5e; }
+.midia .tick { box-sizing: border-box; width: 28px; height: 28px; min-width: 28px; min-height: 28px; max-height: 28px; border-radius: 50%; border: 2px solid #2f6f5e; background: #fff; color: #fff; padding: 0; flex: none; line-height: 1; }
+.midia .tick.on { background: #2f6f5e; }
+.midia-grid select, .midia-grid .card > input { width: 100%; margin-top: 6px; }
+.midia-train p { white-space: pre-line; margin: 4px 0; }
+.midia-train button { margin-right: 6px; }
+.midia-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.midia .chip { border: 0; border-radius: 16px; background: #f1efe9; padding: 6px 12px; }
+.midia .chip.done { text-decoration: line-through; color: #8a94a1; }
+.midia-day { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 4px 0; }
+.midia-day .dn { width: 56px; white-space: nowrap; flex: none; color: #5b6773; font-weight: 600; text-transform: capitalize; }
+.midia-day.hoy { background: #eef6f2; }

@@ -84,7 +84,8 @@ export function bucketOf(t: Todo, today: string): Bucket {
   return 'later';
 }
 
-export const pendingTodos = (doc: Doc) => live(doc.todos).filter((t) => !t.done);
+/** Tareas pendientes del cole (las de «Mi día» van aparte). */
+export const pendingTodos = (doc: Doc) => live(doc.todos).filter((t) => !t.done && !t.personal);
 
 /** Orden dentro de un grupo: importantes primero, luego por fecha y hora, luego por orden de alta. */
 export function sortTodos(list: Todo[]): Todo[] {
@@ -122,7 +123,7 @@ export function syncPhoneEvent(tx: Tx, t: Todo) {
 
 // ---------- Acciones ----------
 
-export function addTodo(input: string, today: string, extra: Partial<Pick<Todo, 'notebookId' | 'groupId' | 'phone' | 'id'>> = {}): string | null {
+export function addTodo(input: string, today: string, extra: Partial<Pick<Todo, 'notebookId' | 'groupId' | 'phone' | 'id' | 'personal' | 'focus'>> = {}): string | null {
   const p = parseTodo(input, today);
   if (!p.text) return null;
   const id = extra.id ?? uid('td_');

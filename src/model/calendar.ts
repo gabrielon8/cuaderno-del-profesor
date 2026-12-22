@@ -109,6 +109,11 @@ export function dueReminders(doc: Doc, now: number, done: Set<string>, window = 
 
 // ---------- Lectura ----------
 
+/** Citas de «Mi día» que tocan algún día entre from y to. */
+export function personalEvents(doc: Doc, from: string, to: string): CalEvent[] {
+  return live(doc.events).filter((e) => e.personal && !isTaskEvent(e.id) && e.date <= to && (e.end ?? e.date) >= from).sort(byTime);
+}
+
 /**
  * Las tareas no son eventos: sus avisos (`ev_t_…`) y los resúmenes de pendientes (`ev_dg_…`) solo sirven para
  * avisar. No salen en el calendario del cuaderno ni se suben a Google Calendar.
@@ -120,12 +125,12 @@ const byTime = (a: CalEvent, b: CalEvent) =>
 
 /** Eventos que ocupan ese día (incluidos los de varios días). Primero los de todo el día. */
 export function eventsOn(doc: Doc, date: string): CalEvent[] {
-  return live(doc.events).filter((e) => !isTaskEvent(e.id) && e.date <= date && date <= (e.end ?? e.date)).sort(byTime);
+  return live(doc.events).filter((e) => !e.personal && !isTaskEvent(e.id) && e.date <= date && date <= (e.end ?? e.date)).sort(byTime);
 }
 
 /** Eventos que tocan algún día entre from y to (ambos incluidos), por fecha y hora. */
 export function eventsBetween(doc: Doc, from: string, to: string): CalEvent[] {
-  return live(doc.events).filter((e) => !isTaskEvent(e.id) && e.date <= to && (e.end ?? e.date) >= from).sort(byTime);
+  return live(doc.events).filter((e) => !e.personal && !isTaskEvent(e.id) && e.date <= to && (e.end ?? e.date) >= from).sort(byTime);
 }
 
 export function eventTime(e: CalEvent): string {
@@ -237,7 +242,7 @@ const plusHour = (t: string) => {
 
 /** Cuerpo para crear o actualizar el evento en Google Calendar. */
 export function toGoogle(e: CalEvent, tz = localTz(), silent = false): Omit<GEvent, 'id' | 'updated'> & { id: string } {
-  const priv: Record<string, string> = { cuadernoId: e.id, kind: e.kind };
+  const priv: Record<string, string> = { cuadernoId: e.id, kind: e.kind, ...(e.personal ? { personal: '1' } : {}) };
   if (e.groupId) priv.groupId = e.groupId;
   if (e.notebookId) priv.notebookId = e.notebookId;
   if (e.studentId) priv.studentId = e.studentId;
@@ -298,6 +303,7 @@ export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz(), silen
     ...(end ? { end } : {}), ...(start ? { start } : {}), ...(endTime ? { endTime } : {}),
     ...(g.location ? { place: g.location } : {}), ...(g.description ? { notes: g.description } : {}),
     remind: [...new Set(remind)],
+    ...((existing ? existing.personal : priv.personal === '1' || !priv.cuadernoId) ? { personal: true } : {}),
   };
   const groupId = priv.groupId ?? existing?.groupId;
   const notebookId = priv.notebookId ?? existing?.notebookId;
