@@ -183,4 +183,4 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 
 - 21-12-2026: app nativa 2.1 con widget «Hoy» para el escritorio (clases del día, tareas urgentes, botón «Pasar lista»). Arreglado: un dispositivo nuevo volvía a aplicar las órdenes antiguas de Claude (ahora la lista de aplicadas va en el cuaderno).
 
-- 22-12-2026: «☀️ Mi día» (lo personal, separado del cole): las 3 de hoy, agenda, tareas, compra, entrenos de la semana y apuntar con una frase. Pendiente: widget e icono propios (app nativa), voz, «Casa» compartida y gastos.
+- 22-12-2026: «☀️ Mi día» (lo personal, separado del cole): las 3 de hoy, agenda, tareas, compra, entrenos de la semana y apuntar con una frase. Con gastos y voz; widget e icono propios en la app nativa 2.7. Pendiente: «Casa» compartida.

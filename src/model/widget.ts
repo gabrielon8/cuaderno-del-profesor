@@ -1,8 +1,9 @@
 import { alertsOverview } from './alerts';
-import { eventsOn, kindInfo } from './calendar';
+import { eventsOn, kindInfo, personalEvents } from './calendar';
 import { dayClasses } from './classReport';
 import { live } from './grading';
 import { addDays } from './planner';
+import { focusOf, personalTodos, shopList, sportInfo } from './midia';
 import { pendingTodos, sortTodos } from './todos';
 import type { Doc } from './types';
 
@@ -34,6 +35,14 @@ export interface WidgetData {
   alertCount: number;
   /** Widget «A vigilar»: alumnos con avisos (de todos los grupos), con su grupo y todos sus avisos. */
   vigilar: { name: string; group: string; groupId: string; texts: string[]; tutoria?: string }[];
+  /** Widget «Mi día» (lo personal). */
+  mio: {
+    focus: { id: string; text: string; done: boolean }[];
+    tasks: { id: string; text: string; star: boolean; due?: string }[];
+    workouts: { date: string; text: string; done: boolean }[];
+    agenda: { id: string; date: string; time: string; title: string }[];
+    shop: string[];
+  };
   /** Widget «Agenda»: los eventos del calendario del cuaderno de los próximos días (sin los avisos de tareas). */
   agenda: { date: string; events: { id: string; time: string; title: string; color: string; until?: string }[] }[];
 }
@@ -68,12 +77,25 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
     vigilar: al.slice(0, 20).map((x) => ({ name: `${x.student.firstName} ${x.student.lastName ?? ''}`.trim(), group: doc.groups[x.groupId]?.name ?? '',
       groupId: x.groupId, texts: x.alerts.map((a) => a.text), ...(x.tutoria ? { tutoria: x.tutoria } : {}) })),
     agenda: agendaDays(doc, today),
+    mio: mine(doc, today),
     made: today,
     days: out,
     tasks: urgent.slice(0, 5).map((t) => ({ id: t.id, text: t.text, star: !!t.important, late: !!t.due && t.due < today })),
     pending: pend.length,
     listGroupId: g?.id,
     listGroupName: g?.name,
+  };
+}
+
+function mine(doc: Doc, today: string): WidgetData['mio'] {
+  const until = addDays(today, 14);
+  return {
+    focus: focusOf(doc, today).map((t) => ({ id: t.id, text: t.text, done: !!t.done })),
+    tasks: personalTodos(doc).filter((t) => t.focus !== today).slice(0, 10).map((t) => ({ id: t.id, text: t.text, star: !!t.important, due: t.due })),
+    workouts: live(doc.workouts).filter((w) => w.date >= today && w.date <= until).sort((a, b) => a.date.localeCompare(b.date))
+      .map((w) => ({ date: w.date, text: `${sportInfo(w.sport).icon} ${sportInfo(w.sport).label}${w.title ? ` · ${w.title}` : ''}`, done: !!w.done })),
+    agenda: personalEvents(doc, today, until).slice(0, 12).map((e) => ({ id: e.id, date: e.date < today ? today : e.date, time: e.start ?? '', title: e.title })),
+    shop: shopList(doc).filter((x) => !x.done).map((x) => x.text),
   };
 }
 

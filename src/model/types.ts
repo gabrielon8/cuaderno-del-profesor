@@ -492,6 +492,7 @@ export interface Sanction extends Meta {
 export interface Collections {
   workouts: Record<string, Workout>;
   shopping: Record<string, ShopItem>;
+  expenses: Record<string, Expense>;
   groups: Record<string, Group>;
   students: Record<string, Student>;
   notebooks: Record<string, Notebook>;
@@ -526,7 +527,7 @@ export interface Collections {
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings', 'prints', 'workouts', 'shopping',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings', 'prints', 'workouts', 'shopping', 'expenses',
 ];
 
 export interface Doc extends Collections {
@@ -537,7 +538,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {}, prints: {}, workouts: {}, shopping: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {}, prints: {}, workouts: {}, shopping: {}, expenses: {},
   };
 }
 
@@ -588,6 +589,14 @@ export interface Workout extends Meta {
   title?: string;   // «Full body A», «5 × 1 km»
   detail?: string;  // cómo hacerlo, en varias líneas
   done?: boolean;
+}
+
+/** Un gasto apuntado en «Mi día». */
+export interface Expense extends Meta {
+  id: string;
+  date: string;
+  amount: number; // euros
+  text: string;
 }
 
 /** Cosa de la lista de la compra. */

@@ -662,3 +662,5 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-day { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 4px 0; }
 .midia-day .dn { width: 56px; white-space: nowrap; flex: none; color: #5b6773; font-weight: 600; text-transform: capitalize; }
 .midia-day.hoy { background: #eef6f2; }
+.midia-mic { width: 46px; flex: none; border-radius: 50%; font-size: 20px; padding: 0; }
+.midia-mic.on { background: #c62828; }

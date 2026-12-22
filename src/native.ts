@@ -103,3 +103,26 @@ export function nativeNotifySetup(onOpen: (open: string) => void): () => void {
 export async function nativeTakeDone(): Promise<string[]> {
   try { return (((await plugin().takeDone()) as { ids?: string[] })?.ids ?? []).filter(Boolean); } catch { return []; }
 }
+
+// ---------- Voz ----------
+
+/** Si se puede dictar: en la app nativa (2.7 o posterior) o en un navegador con reconocimiento de voz. */
+export function canDictate(): boolean {
+  if (isNativeApp()) return true;
+  return typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+}
+
+/** Escucha una frase en español y la devuelve ('' si se cancela). Lanza un error si no se puede. */
+export async function dictate(): Promise<string> {
+  if (isNativeApp()) return ((await plugin().dictate()) as { text?: string })?.text ?? '';
+  const R = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  return new Promise((resolve, reject) => {
+    const r = new R();
+    r.lang = 'es-ES';
+    let text = '';
+    r.onresult = (e: any) => { text = e.results[0]?.[0]?.transcript ?? ''; };
+    r.onerror = (e: any) => (e.error === 'no-speech' || e.error === 'aborted' ? resolve('') : reject(new Error(e.error)));
+    r.onend = () => resolve(text);
+    r.start();
+  });
+}

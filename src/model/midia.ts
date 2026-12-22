@@ -4,7 +4,7 @@ import { live } from './grading';
 import { addDays, weekday } from './planner';
 import { getDoc, transact, uid } from './store';
 import { addTodo, parseTodo, pendingTodos, sortTodos, updateTodo } from './todos';
-import type { Doc, ShopItem, Sport, Todo, Workout } from './types';
+import type { Doc, Expense, ShopItem, Sport, Todo, Workout } from './types';
 
 export const SPORTS: { k: Sport; icon: string; label: string; re: RegExp }[] = [
   { k: 'series', icon: '🏃', label: 'Series', re: /series/ },
@@ -83,6 +83,36 @@ export function clearShopping() {
   transact('Quitar lo ya comprado', (tx) => live(getDoc().shopping).filter((x) => x.done).forEach((x) => tx.remove('shopping', x.id)));
 }
 
+// ---------- Gastos ----------
+
+export const euros = (n: number) => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+
+/** Gastos de un mes (AAAA-MM), los últimos primero. */
+export const monthExpenses = (doc: Doc, month: string): Expense[] =>
+  live(doc.expenses).filter((x) => x.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date) || b._ts - a._ts);
+
+export const total = (list: Expense[]) => Math.round(list.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+
+export function addExpense(amount: number, text: string, date: string, id = uid('ex_')): string {
+  transact('Apuntar gasto', (tx) => tx.put('expenses', { id, date, amount: Math.round(amount * 100) / 100, text: text || 'Gasto' } as Expense));
+  return id;
+}
+
+export function removeExpense(id: string) {
+  transact('Borrar gasto', (tx) => tx.remove('expenses', id));
+}
+
+/** «gasolina 40», «40 en gasolina», «12,50€ café» → importe y concepto. */
+export function parseExpense(s: string): { amount: number; text: string } | null {
+  const m = s.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?)?/i);
+  if (!m) return null;
+  const amount = Number(m[1].replace(',', '.'));
+  if (!(amount > 0)) return null;
+  const rest = (s.slice(0, m.index) + ' ' + s.slice(m.index! + m[0].length)).replace(/\s+/g, ' ').trim()
+    .replace(/^(?:en|de|para|por)\s+/i, '').replace(/\s+(?:en|de|para|por)$/i, '');
+  return { amount, text: rest.charAt(0).toUpperCase() + rest.slice(1) };
+}
+
 // ---------- Tareas y «las 3» ----------
 
 export const personalTodos = (doc: Doc): Todo[] => sortTodos(live(doc.todos).filter((t) => t.personal && !t.done));
@@ -103,7 +133,7 @@ export const focusCandidates = (doc: Doc, today: string): Todo[] =>
 
 // ---------- Apuntar lo que sea ----------
 
-export interface Captured { kind: 'compra' | 'entreno' | 'cita' | 'tarea'; msg: string }
+export interface Captured { kind: 'compra' | 'entreno' | 'gasto' | 'cita' | 'tarea'; msg: string }
 
 const list = (s: string) => s.split(/\s*,\s*|\s+y\s+/).map((x) => x.trim()).filter(Boolean);
 const when = (date: string, today: string) => date === today ? 'hoy' : date === addDays(today, 1) ? 'mañana'
@@ -122,6 +152,15 @@ export function capture(input: string, today: string): Captured | null {
     return { kind: 'compra', msg: `🛒 A la compra: ${items.join(', ')}` };
   }
   const text = raw.replace(/^(?:recu[eé]rdame|apunta(?:me)?|a[ñn]ade)\s+(?:que\s+)?/i, '');
+  // Gasto.
+  const spent = text.match(/^(?:(?:apunta\s+)?(?:un\s+)?gasto(?:\s+de)?|(?:me\s+)?he\s+gastado|gast[eé]|he\s+pagado)\s*:?\s+(.+)$/i);
+  const ex = spent && parseExpense(spent[1]);
+  if (ex) {
+    const p = parseTodo(ex.text || 'Gasto', today);
+    const date = p.due && p.due <= today ? p.due : today;
+    addExpense(ex.amount, p.text, date);
+    return { kind: 'gasto', msg: `💶 Gasto: ${euros(ex.amount)}${p.text && p.text !== 'Gasto' ? ` en ${p.text.toLowerCase()}` : ''}` };
+  }
   // Entreno.
   const train = text.match(/^entren(?:o|amiento)\s*:?\s+(.+)$/i);
   if (train) {

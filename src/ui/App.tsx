@@ -107,6 +107,8 @@ export function App() {
     const t = setTimeout(() => nativeWidget(widgetData(doc, today())), 1500); return () => clearTimeout(t);
   }, [doc]);
   // Avisos propios del móvil (app nativa 2.3+): si se ha elegido, la app programa los avisos de los próximos días.
+  // El widget ha pedido dictar.
+  const [listen, setListen] = useState(false);
   const via = alertsVia(doc);
   useEffect(() => {
     if (!nativeCanNotify()) return;
@@ -123,6 +125,9 @@ export function App() {
     if (!isNativeApp()) return;
     const openTo = (o: string) => {
       if (o === 'midia') setView({ k: 'midia' });
+      else if (o === 'dictar') { setView({ k: 'midia' }); setListen(true); }
+      // El icono «Cuaderno» sale de «Mi día» y vuelve al cole.
+      else if (o === 'cuaderno') setViewRaw((cur) => (cur.k === 'midia' ? { k: 'home' } : cur));
       else if (o.startsWith('lista:')) setView({ k: 'group', groupId: o.slice(6), tab: 'attendance', date: today() });
       else if (o.startsWith('nb:')) setView({ k: 'notebook', notebookId: o.slice(3) });
       else if (o === 'tareas') setView({ k: 'todos' });
@@ -249,7 +254,7 @@ export function App() {
     body = <NotesView />;
   } else if (v.k === 'midia') {
     title = '☀️ Mi día';
-    body = <div className="panel"><MiDia doc={doc} onCole={() => setView({ k: 'home' })} onPlanner={() => setView({ k: 'planner' })} /></div>;
+    body = <div className="panel"><MiDia doc={doc} onCole={() => setView({ k: 'home' })} onPlanner={() => setView({ k: 'planner' })} listen={listen} onListened={() => setListen(false)} /></div>;
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
     body = <PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} />;

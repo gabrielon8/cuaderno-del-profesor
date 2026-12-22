@@ -27,7 +27,7 @@ import { mailSettings, markMail } from './mail';
 import { fillDocTemplate, studentData } from './studentDocs';
 import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
 import { COLLECTIONS } from './types';
-import { addShopping, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
+import { addExpense, addShopping, euros, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
 export type Accion = AccionBase & { correo?: string };
@@ -37,6 +37,7 @@ type AccionBase =
   | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string; personal?: boolean }
   | { tipo: 'entreno'; fecha?: string; deporte?: string; titulo?: string; detalle?: string; hecho?: boolean; borrar?: boolean }
   | { tipo: 'compra'; cosas: string[] }
+  | { tipo: 'gasto'; importe: number; concepto?: string; fecha?: string }
   | { tipo: 'restaurar'; tareas: string[] }
   | { tipo: 'apoyos'; grupo: string; alumnos: string[]; acnee?: boolean; dea?: boolean; refLengua?: boolean; refMate?: boolean; comp?: boolean; absentismo?: boolean }
   | { tipo: 'evento'; titulo: string; fecha: string; inicio?: string; fin?: string; clase?: EventKind; grupo?: string; alumno?: string; nota?: string; lugar?: string; personal?: boolean }
@@ -371,6 +372,14 @@ function one(a: Accion, out: Informe, key: string) {
     case 'compra': {
       const n = addShopping(a.cosas ?? []);
       out.hecho.push(n ? `A la compra: ${a.cosas.join(', ')}.` : 'Eso ya estaba en la lista de la compra.');
+      return;
+    }
+    case 'gasto': {
+      const n = Number(a.importe);
+      if (!(n > 0)) { out.problemas.push('Gasto sin importe.'); return; }
+      if (getDoc().expenses[`ex_c_${key}`]) return;
+      addExpense(n, a.concepto ?? '', fecha(a.fecha), `ex_c_${key}`);
+      out.hecho.push(`Gasto: ${euros(n)}${a.concepto ? ` en ${a.concepto}` : ''}.`);
       return;
     }
     case 'evento': {
