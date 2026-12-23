@@ -113,7 +113,6 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
               <div>
                 <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
                 <button onClick={() => setEdit({ w })}>Cambiar</button>
-                <button onClick={() => setEdit({ m: w })}>Mover</button>
               </div>
             </div>
           ))}
@@ -136,12 +135,11 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
                 {workoutsOn(doc, d).map((w) => (
                   <div key={w.id} className="midia-row">
                     <button className="grow as-btn" onClick={() => setEdit({ w })}>{sportInfo(w.sport).icon} <b>{workoutText(w).label}</b>{workoutText(w).extra ? ` · ${workoutText(w).extra}` : ''}</button>
-                    {!w.done && <button className="midia-ico" aria-label={`Mover ${workoutText(w).label} a otro día`} title="Mover a otro día" onClick={() => setEdit({ m: w })}>⇄</button>}
                     {w.sport !== 'descanso' && <button className={w.done ? 'tick on' : 'tick'} title="Hecho" onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓' : ''}</button>}
                   </div>
                 ))}
               </div>
-              <button className="midia-ico" aria-label={`Añadir entreno el ${long(d)}`} onClick={() => setEdit({ w: { date: d, sport: 'gym' } })}>+</button>
+              {!workoutsOn(doc, d).length && <button className="midia-ico" aria-label={`Añadir entreno el ${long(d)}`} onClick={() => setEdit({ w: { date: d, sport: 'gym' } })}>+</button>}
             </div>
           ))}
         </section>
@@ -198,7 +196,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
       <RestBar />
       <p className="hint">Aquí solo sale lo tuyo. <button className="link" onClick={onCole}>Ir al cuaderno del cole ›</button></p>
 
-      {edit && 'w' in edit && <WorkoutEditor names={routines(doc).map((r) => r.name)} w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onClose={() => setEdit(null)} />}
+      {edit && 'w' in edit && <WorkoutEditor names={routines(doc).map((r) => r.name)} w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onMove={() => setEdit({ m: edit.w as Workout })} onClose={() => setEdit(null)} />}
       {edit && 'm' in edit && <MoveWorkout doc={doc} w={edit.m} onMsg={setMsg} onClose={() => setEdit(null)} />}
       {edit && 't' in edit && <PersonalTodo todo={edit.t} onClose={() => setEdit(null)} />}
       {edit && 'e' in edit && <PersonalEvent ev={edit.e} onClose={() => setEdit(null)} />}
@@ -206,7 +204,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
   );
 }
 
-function WorkoutEditor({ w, names, exists, onClose }: { w: Partial<Workout> & { date: string }; names: string[]; exists: boolean; onClose: () => void }) {
+function WorkoutEditor({ w, names, exists, onMove, onClose }: { w: Partial<Workout> & { date: string }; names: string[]; exists: boolean; onMove: () => void; onClose: () => void }) {
   const [sport, setSport] = useState<Sport>(w.sport ?? 'gym');
   const [date, setDate] = useState(w.date);
   const [title, setTitle] = useState(w.title ?? '');
@@ -218,6 +216,7 @@ function WorkoutEditor({ w, names, exists, onClose }: { w: Partial<Workout> & { 
       <button className="primary" onClick={() => { saveWorkout({ id: w.id, date, sport, title: title.trim(), detail: detail.trim(), done: w.done }); onClose(); }}>Guardar</button>
     </>}>
       <label>Qué toca <select value={sport} onChange={(e) => setSport(e.target.value as Sport)}>{SPORTS.filter((s) => !s.old || s.k === w.sport).map((s) => <option key={s.k} value={s.k}>{s.icon} {s.label}</option>)}</select></label>
+      {exists && !w.done && <button type="button" onClick={onMove}>⇄ Cambiar de día</button>}
       {sport === 'abierto' && <p className="hint">Haz lo que te apetezca. Cuando le pidas a Claude que mire tu Garmin, apuntará aquí lo que hiciste.</p>}
       <label>Día <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
       <label>Nombre <input value={title} placeholder="Full body A, 5 × 1 km…" onChange={(e) => setTitle(e.target.value)} /></label>
