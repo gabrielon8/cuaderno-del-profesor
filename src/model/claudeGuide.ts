@@ -27,7 +27,7 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
   Con fecha límite: {"tipo":"tarea","texto":"Enviar informe","fecha":"2027-01-15"}.
 - Si la orden sale de un correo que te ha pegado el maestro (con su «Id del correo»), pon en cada orden "correo":"<ese id>": así no se duplica si la app ya lo había hecho.
 - Cosas personales (no del cole): añade "personal":true a una tarea o a un evento.
-- entreno: {"tipo":"entreno","fecha":"…","deporte":"gym|series|carrera|carrera larga|fútbol|descanso","titulo":"Full body A","detalle":"…"}. Hecho: añade "hecho":true. Quitar: "borrar":true.
+- entreno: {"tipo":"entreno","fecha":"…","deporte":"gym|series|carrera|carrera larga|boxeo|comba|bici|abierto|descanso","titulo":"Full body A","detalle":"…"}. Hecho: añade "hecho":true (si ese día había uno «abierto», lo rellena). Quitar: "borrar":true. Pasar a otro día: "mover":"AAAA-MM-DD" (con "cambiar":true, los de ese día se vienen a este).
 - compra: {"tipo":"compra","cosas":["patatas","leche"]}.
 - gasto: {"tipo":"gasto","importe":12.5,"concepto":"café","fecha":"…"}.
 - cumple: {"tipo":"cumple","nombre":"Mamá","fecha":"2027-03-14"}. marca de 5K: {"tipo":"marca","tiempo":"31:20","fecha":"…"}.

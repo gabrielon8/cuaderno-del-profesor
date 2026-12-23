@@ -7,14 +7,19 @@ import { getDoc, transact, uid } from './store';
 import { addTodo, parseTodo, pendingTodos, sortTodos, updateTodo } from './todos';
 import type { Doc, Expense, ShopItem, Sport, Todo, Workout } from './types';
 
-export const SPORTS: { k: Sport; icon: string; label: string; re: RegExp }[] = [
+/** `old`: ya no se ofrece al elegir, pero los entrenos antiguos lo siguen enseñando. */
+export const SPORTS: { k: Sport; icon: string; label: string; re: RegExp; old?: boolean }[] = [
+  { k: 'boxeo', icon: '🥊', label: 'Boxeo', re: /\bbox(?:eo|ing|ear)?\b/ },
+  { k: 'comba', icon: '🪢', label: 'Comba', re: /\bcomba\b|jump ?rope/ },
+  { k: 'bici', icon: '🚴', label: 'Bici', re: /\bbici(?:cleta)?\b|ciclismo|cycling/ },
   { k: 'series', icon: '🏃', label: 'Series', re: /series/ },
   { k: 'larga', icon: '🏃', label: 'Carrera larga', re: /carrera larga|tirada larga|rodaje largo/ },
   { k: 'carrera', icon: '🏃', label: 'Carrera', re: /carrera|correr|rodaje|trote/ },
   { k: 'gym', icon: '🏋️', label: 'Gym', re: /gym|gimnasio|pesas|fuerza|full ?body|pierna|tiron|empuje/ },
-  { k: 'futbol', icon: '⚽', label: 'Fútbol', re: /futbol|partido/ },
+  { k: 'futbol', icon: '⚽', label: 'Fútbol', re: /futbol|partido/, old: true },
   { k: 'descanso', icon: '😴', label: 'Descanso', re: /descanso|descansar/ },
-  { k: 'otro', icon: '🤸', label: 'Otro', re: /comba|boxeo|bici|nadar|natacion|yoga/ },
+  { k: 'abierto', icon: '❓', label: 'Abierto', re: /\babierto\b|\blibre\b/ },
+  { k: 'otro', icon: '🤸', label: 'Otro', re: /nadar|natacion|yoga/ },
 ];
 export const sportInfo = (k: Sport) => SPORTS.find((s) => s.k === k) ?? SPORTS[SPORTS.length - 1];
 
@@ -47,6 +52,35 @@ export function saveWorkout(w: Omit<Workout, '_ts' | '_dev' | '_del' | 'id'> & {
 
 export function removeWorkout(id: string) {
   transact('Borrar entreno', (tx) => tx.remove('workouts', id));
+}
+
+/**
+ * Pasa un entreno a otro día. Con `swap`, los que hubiera ese día sin hacer se vienen al día que queda libre.
+ * Los ya hechos no se tocan nunca: son lo que pasó de verdad.
+ */
+export function moveWorkout(id: string, to: string, swap = false) {
+  const w = live(getDoc().workouts).find((x) => x.id === id);
+  if (!w || w.date === to) return;
+  const there = swap ? workoutsOn(getDoc(), to).filter((x) => !x.done) : [];
+  transact(swap ? 'Cambiar entrenos de día' : 'Mover entreno', (tx) => {
+    tx.put('workouts', { ...w, date: to });
+    for (const x of there) tx.put('workouts', { ...x, date: w.date });
+  });
+}
+
+/** Lo que se mueve al retrasar: ese entreno y los de después de esa semana, sin los ya hechos. */
+export function pendingFrom(doc: Doc, w: Workout): Workout[] {
+  const end = addDays(monday(w.date), 6);
+  return live(doc.workouts).filter((x) => x.id === w.id || (!x.done && x.date > w.date && x.date <= end));
+}
+
+/** Retrasa un día ese entreno y todos los que quedan de su semana (el del domingo pasa al lunes). */
+export function delayWorkouts(id: string): number {
+  const w = live(getDoc().workouts).find((x) => x.id === id);
+  if (!w) return 0;
+  const all = pendingFrom(getDoc(), w);
+  transact('Retrasar entrenos un día', (tx) => all.forEach((x) => tx.put('workouts', { ...x, date: addDays(x.date, 1) })));
+  return all.length;
 }
 
 /** Copia a la semana que empieza en `to` los entrenos de la anterior (sin marcar), solo en los días vacíos. */

@@ -3,7 +3,7 @@ import { personalEvents, removeEvent, saveEvent } from '../model/calendar';
 import { dayClasses } from '../model/classReport';
 import { live } from '../model/grading';
 import {
-  addShopping, capture, clearShopping, copyWeek, focusCandidates, focusOf, monday, personalTodos, removeWorkout,
+  addShopping, capture, clearShopping, copyWeek, delayWorkouts, focusCandidates, focusOf, monday, moveWorkout, pendingFrom, personalTodos, removeWorkout,
   saveWorkout, setFocus, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn, workoutText,
 } from '../model/midia';
 import { addDays } from '../model/planner';
@@ -24,7 +24,7 @@ const dayName = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'sho
 const dayNum = (d: string) => at(d).getDate();
 const long = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
-type Edit = { w: Partial<Workout> & { date: string } } | { t: Todo } | { e: CalEvent } | null;
+type Edit = { w: Partial<Workout> & { date: string } } | { m: Workout } | { t: Todo } | { e: CalEvent } | null;
 
 export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
   doc: Doc; onCole: () => void; onPlanner: () => void; listen?: boolean; onListened?: () => void;
@@ -111,6 +111,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
               <div>
                 <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
                 <button onClick={() => setEdit({ w })}>Cambiar</button>
+                <button onClick={() => setEdit({ m: w })}>Mover</button>
               </div>
             </div>
           ))}
@@ -133,11 +134,12 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
                 {workoutsOn(doc, d).map((w) => (
                   <div key={w.id} className="midia-row">
                     <button className="grow as-btn" onClick={() => setEdit({ w })}>{sportInfo(w.sport).icon} <b>{workoutText(w).label}</b>{workoutText(w).extra ? ` · ${workoutText(w).extra}` : ''}</button>
+                    {!w.done && <button className="midia-ico" aria-label={`Mover ${workoutText(w).label} a otro día`} title="Mover a otro día" onClick={() => setEdit({ m: w })}>⇄</button>}
                     {w.sport !== 'descanso' && <button className={w.done ? 'tick on' : 'tick'} title="Hecho" onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓' : ''}</button>}
                   </div>
                 ))}
               </div>
-              <button className="link" aria-label={`Añadir entreno el ${long(d)}`} onClick={() => setEdit({ w: { date: d, sport: 'gym' } })}>+</button>
+              <button className="midia-ico" aria-label={`Añadir entreno el ${long(d)}`} onClick={() => setEdit({ w: { date: d, sport: 'gym' } })}>+</button>
             </div>
           ))}
         </section>
@@ -193,6 +195,7 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
       <p className="hint">Aquí solo sale lo tuyo. <button className="link" onClick={onCole}>Ir al cuaderno del cole ›</button></p>
 
       {edit && 'w' in edit && <WorkoutEditor names={routines(doc).map((r) => r.name)} w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onClose={() => setEdit(null)} />}
+      {edit && 'm' in edit && <MoveWorkout doc={doc} w={edit.m} onMsg={setMsg} onClose={() => setEdit(null)} />}
       {edit && 't' in edit && <PersonalTodo todo={edit.t} onClose={() => setEdit(null)} />}
       {edit && 'e' in edit && <PersonalEvent ev={edit.e} onClose={() => setEdit(null)} />}
     </div>
@@ -210,11 +213,44 @@ function WorkoutEditor({ w, names, exists, onClose }: { w: Partial<Workout> & { 
       <button onClick={onClose}>Cancelar</button>
       <button className="primary" onClick={() => { saveWorkout({ id: w.id, date, sport, title: title.trim(), detail: detail.trim(), done: w.done }); onClose(); }}>Guardar</button>
     </>}>
-      <label>Qué toca <select value={sport} onChange={(e) => setSport(e.target.value as Sport)}>{SPORTS.map((s) => <option key={s.k} value={s.k}>{s.icon} {s.label}</option>)}</select></label>
+      <label>Qué toca <select value={sport} onChange={(e) => setSport(e.target.value as Sport)}>{SPORTS.filter((s) => !s.old || s.k === w.sport).map((s) => <option key={s.k} value={s.k}>{s.icon} {s.label}</option>)}</select></label>
+      {sport === 'abierto' && <p className="hint">Haz lo que te apetezca. Cuando le pidas a Claude que mire tu Garmin, apuntará aquí lo que hiciste.</p>}
       <label>Día <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
       <label>Nombre <input value={title} placeholder="Full body A, 5 × 1 km…" onChange={(e) => setTitle(e.target.value)} /></label>
       {sport === 'gym' && names.length > 0 && <div className="midia-chips">{names.map((n) => <button key={n} type="button" className="chip" onClick={() => setTitle(n)}>{n}</button>)}</div>}
       <label>Cómo hacerlo <textarea rows={6} value={detail} placeholder={'Calentar 10 min\n5 × 1 km a 6:45\nEnfriar 10 min'} onChange={(e) => setDetail(e.target.value)} /></label>
+    </Modal>
+  );
+}
+
+/** Pasar un entreno a otro día: tocar el día y, si ya hay algo, elegir entre cambiarlos o hacer los dos. */
+function MoveWorkout({ doc, w, onMsg, onClose }: { doc: Doc; w: Workout; onMsg: (m: string) => void; onClose: () => void }) {
+  const [to, setTo] = useState('');
+  const names = (l: Workout[]) => l.map((x) => workoutText(x).extra || workoutText(x).label).join(' y ');
+  const pending = (d: string) => workoutsOn(doc, d).filter((x) => !x.done);
+  const go = (d: string, swap = false) => { moveWorkout(w.id, d, swap); onMsg(`${names([w])}: ahora el ${long(d)}.`); onClose(); };
+  const pick = (d: string) => (pending(d).length ? setTo(d) : go(d));
+  const start = monday(w.date);
+  const later = pendingFrom(doc, w);
+  return (
+    <Modal title={`Mover: ${names([w])}`} onClose={onClose}>
+      {to ? <>
+        <p>El {long(to)} ya tienes {names(pending(to))}.</p>
+        <div className="midia-options">
+          <button className="primary" onClick={() => go(to, true)}>Cambiarlos: {names(pending(to))} pasa al {dayName(w.date)} {dayNum(w.date)}</button>
+          <button onClick={() => go(to)}>Hacer los dos el {dayName(to)} {dayNum(to)}</button>
+          <button onClick={() => setTo('')}>‹ Elegir otro día</button>
+        </div>
+      </> : <>
+        <div className="midia-options">
+          {Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => d !== w.date).map((d) => {
+            const has = workoutsOn(doc, d);
+            return <button key={d} onClick={() => pick(d)}><b className="cap">{dayName(d)} {dayNum(d)}</b> · {has.length ? names(has) : 'libre'}</button>;
+          })}
+          {later.length > 1 && <button onClick={() => { const n = delayWorkouts(w.id); onMsg(`Retrasados un día ${n} entrenos.`); onClose(); }}>⏩ Retrasar un día este y los {later.length - 1} que quedan</button>}
+        </div>
+        <label>Otro día <input type="date" onChange={(e) => e.target.value >= '2000' && e.target.value !== w.date && pick(e.target.value)} /></label>
+      </>}
     </Modal>
   );
 }

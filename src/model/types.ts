@@ -579,7 +579,7 @@ export interface Todo extends Meta {
   focus?: string;
 }
 
-export type Sport = 'series' | 'carrera' | 'larga' | 'gym' | 'futbol' | 'descanso' | 'otro';
+export type Sport = 'series' | 'carrera' | 'larga' | 'gym' | 'boxeo' | 'comba' | 'bici' | 'abierto' | 'futbol' | 'descanso' | 'otro';
 
 /** Un entreno planificado (o hecho) de un día. */
 export interface Workout extends Meta {

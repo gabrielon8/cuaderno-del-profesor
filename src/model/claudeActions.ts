@@ -29,7 +29,7 @@ import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule 
 import { COLLECTIONS } from './types';
 import { addCategory, categories } from './bank';
 import { addBirthday, addMark, birthdays, parseRaceTime, setBudget, setMeal } from './vida';
-import { addExpense, addShopping, euros, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
+import { addExpense, addShopping, euros, moveWorkout, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
 export type Accion = AccionBase & { correo?: string };
@@ -37,7 +37,7 @@ type AccionBase =
   | { tipo: 'asistencia'; grupo: string; fecha: string; faltan?: string[]; justificadas?: string[]; retrasos?: string[]; restoPresentes?: boolean }
   | { tipo: 'familia'; grupo: string; tabla: string }
   | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string; personal?: boolean }
-  | { tipo: 'entreno'; fecha?: string; deporte?: string; titulo?: string; detalle?: string; hecho?: boolean; borrar?: boolean }
+  | { tipo: 'entreno'; fecha?: string; deporte?: string; titulo?: string; detalle?: string; hecho?: boolean; borrar?: boolean; mover?: string; cambiar?: boolean }
   | { tipo: 'compra'; cosas: string[] }
   | { tipo: 'cumple'; nombre: string; fecha: string }
   | { tipo: 'marca'; tiempo: string; fecha?: string }
@@ -363,10 +363,23 @@ function one(a: Accion, out: Informe, key: string) {
       // Un entreno por día y deporte: si ya está, se cambia.
       const date = fecha(a.fecha);
       const sport = sportOf(a.deporte ?? a.titulo ?? '');
-      const cur = workoutsOn(getDoc(), date).find((w) => w.sport === sport);
+      const that = workoutsOn(getDoc(), date);
+      // Lo hecho (Garmin) rellena el «Abierto» de ese día, si no estaba previsto ese deporte.
+      const cur = that.find((w) => w.sport === sport) ?? (a.hecho ? that.find((w) => w.sport === 'abierto' && !w.done) : undefined);
       const d = `${date.slice(8)}/${date.slice(5, 7)}`;
       if (a.borrar) {
         if (cur) { removeWorkout(cur.id); out.hecho.push(`Entreno del ${d} quitado.`); }
+        return;
+      }
+      if (a.mover) {
+        const to = fecha(a.mover);
+        if (!cur) {
+          // Ya movido (la misma orden en otro dispositivo): nada que hacer.
+          if (!workoutsOn(getDoc(), to).some((w) => w.sport === sport)) out.problemas.push(`No hay ${sportInfo(sport).label.toLowerCase()} el ${d} para mover.`);
+          return;
+        }
+        moveWorkout(cur.id, to, !!a.cambiar);
+        out.hecho.push(`${sportInfo(sport).label} del ${d} pasa al ${to.slice(8)}/${to.slice(5, 7)}.`);
         return;
       }
       saveWorkout({

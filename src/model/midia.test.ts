@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eventsOn, personalEvents } from './calendar';
-import { capture, copyWeek, monthExpenses, personalTodos, shopList, total, workoutsOn } from './midia';
+import { applyAcciones } from './claudeActions';
+import { capture, copyWeek, delayWorkouts, monthExpenses, moveWorkout, personalTodos, saveWorkout, shopList, sportOf, total, workoutsOn } from './midia';
 import { __reset, getDoc } from './store';
 import { pendingTodos } from './todos';
 
@@ -32,5 +33,40 @@ describe('Mi día: gastos', () => {
     const m = monthExpenses(getDoc(), '2026-12');
     expect(total(m)).toBe(55.5);
     expect(m.map((x) => x.text).sort()).toEqual(['Café', 'Gasolina', 'Pan']);
+  });
+});
+
+describe('Mi día: mover entrenos y rellenar con Garmin', () => {
+  beforeEach(() => __reset());
+  const on = (d: string) => workoutsOn(getDoc(), d).map((w) => w.sport);
+  it('reconoce boxeo, comba, bici y abierto', () => {
+    expect(['Boxeo', 'comba 15 min', 'bici', 'abierto', 'Ciclismo', 'combate'].map(sportOf)).toEqual(['boxeo', 'comba', 'bici', 'abierto', 'bici', 'otro']);
+  });
+  it('mueve, cambia por lo del otro día y no toca lo hecho', () => {
+    const gym = saveWorkout({ date: '2026-12-24', sport: 'gym' });
+    saveWorkout({ date: '2026-12-25', sport: 'series' });
+    saveWorkout({ date: '2026-12-25', sport: 'bici', done: true });
+    moveWorkout(gym, '2026-12-25', true);
+    expect(on('2026-12-24')).toEqual(['series']);
+    expect(on('2026-12-25').sort()).toEqual(['bici', 'gym']);
+  });
+  it('retrasa un día lo que queda de la semana', () => {
+    const a = saveWorkout({ date: '2026-12-24', sport: 'gym' });
+    saveWorkout({ date: '2026-12-27', sport: 'larga' });
+    saveWorkout({ date: '2026-12-28', sport: 'comba' });
+    expect(delayWorkouts(a)).toBe(2);
+    expect(on('2026-12-25')).toEqual(['gym']);
+    expect(on('2026-12-28').sort()).toEqual(['comba', 'larga']);
+  });
+  it('Claude rellena el abierto con lo hecho y mueve días sin duplicar', () => {
+    saveWorkout({ date: '2026-12-23', sport: 'abierto' });
+    const hecho = { tipo: 'entreno', fecha: '2026-12-23', deporte: 'bici', titulo: '20 km', hecho: true } as const;
+    applyAcciones([hecho], 'x'); applyAcciones([hecho], 'x');
+    expect(workoutsOn(getDoc(), '2026-12-23').map((w) => [w.sport, w.title, w.done])).toEqual([['bici', '20 km', true]]);
+    saveWorkout({ date: '2026-12-24', sport: 'gym' });
+    const mover = { tipo: 'entreno', fecha: '2026-12-24', deporte: 'gym', mover: '2026-12-26' } as const;
+    applyAcciones([mover], 'y');
+    expect(applyAcciones([mover], 'y').problemas).toEqual([]);
+    expect(on('2026-12-26')).toEqual(['gym']);
   });
 });
