@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mis tickets</title>
+<meta name="description" content="Haz una foto del ticket y se guarda solo en tu Google Drive, ordenado por año, trimestre, mes y categoría.">
+<meta name="theme-color" content="#ffd60a">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-180.png"><meta name="apple-mobile-web-app-title" content="Mis tickets">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@88,500;88,800;100,400;100,600&family=DM+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17150c);--ink:light-dark(#16140a,#f8f3dc);--soft:light-dark(#625d48,#b8b092);--line:light-dark(#dcd7c2,#3d3824);--field:light-dark(#ffd60a,#3a3000);--key:#ffd60a;--red:light-dark(#c8102e,#ff7a85);--paper:light-dark(#fffef8,#26220f);--btn:light-dark(#16140a,#ffd60a);--btnink:light-dark(#fff,#16140a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2,h3{font-weight:800;font-stretch:88%;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,8vw,48px)}h2{font-size:24px}h3{font-size:18px}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.b{min-height:46px;padding:9px 18px;border:2px solid var(--btn);border-radius:6px;background:transparent;color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.main{background:var(--btn);color:var(--btnink)}
+.red{border-color:var(--red);color:var(--red)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{width:100%;min-height:46px;padding:9px 12px;border:1.5px solid var(--soft);border-radius:6px;background:var(--bg)}
+input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:var(--red);flex:none;margin:0}
+label{display:block;font-weight:600;font-size:15px}label>input,label>textarea,label>select{margin-top:4px;font-weight:400;font-size:16px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}.check input{margin:0}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.in{max-width:760px;margin:0 auto;padding:22px 18px}
+.top{background:var(--field)}
+.top .in{padding-top:26px}
+.head{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.head button{flex:none;border-color:currentColor;padding:6px 14px}
+#aviso{background:var(--red);color:light-dark(#fff,#17150c);padding:10px 18px;font-weight:600}
+.slot{height:14px;border-radius:7px;background:#16140a;margin:24px auto 0;max-width:470px}
+.tk{position:relative;background:var(--paper);padding:22px 20px 34px;font-family:"DM Mono",ui-monospace,monospace;font-size:15px;
+ --z:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;-webkit-mask:var(--z);mask:var(--z)}
+#maq{max-width:438px;margin:-7px auto 0;display:grid;gap:12px}
+#maq button{font-family:Archivo,sans-serif;width:100%}#maq .main{min-height:64px;font-size:20px}
+#maq .check{font-family:Archivo,sans-serif}
+.dash{border-top:2px dashed var(--line);padding-top:12px}
+.ruta{color:var(--soft);overflow-wrap:anywhere}
+.cola{display:grid;gap:14px;margin-top:14px}
+.it{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1.5px solid var(--line)}
+.it img,.pdf{width:72px;height:92px;object-fit:cover;border-radius:4px;background:var(--line)}
+.pdf{display:grid;place-items:center;font-weight:800}
+.it p{overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}
+.bad{color:var(--red);font-weight:600}.soft{color:var(--soft)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;width:40%;background:var(--key);animation:m 1.3s infinite ease-in-out}
+@keyframes m{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
+.li{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;width:100%;padding:13px 0;border-bottom:1.5px solid var(--line)}
+.li:focus-visible{outline:3px solid var(--red)}
+.li b{font-size:17px;overflow-wrap:anywhere}.li .n{font:500 17px "DM Mono",monospace;white-space:nowrap;text-align:right}.li span{color:var(--soft);font-size:14.5px}.li span:last-child{text-align:right}
+.mes{margin:22px 0 2px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.vacio{padding:34px 0;color:var(--soft);max-width:52ch}
+.big{font:500 clamp(36px,11vw,58px)/1.1 "DM Mono",monospace;margin-top:8px}
+.br{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:13px 0}.br div{grid-column:1/-1;height:16px;background:var(--line)}.br i{display:block;height:100%;background:var(--key)}.br b{font:500 15px "DM Mono",monospace}
+.cols{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;height:150px;align-items:end;margin-top:12px}
+.cols div{display:flex;flex-direction:column;justify-content:end;height:100%;text-align:center;font-size:13px}.cols i{background:var(--key);display:block}
+section>.in>h2{margin:26px 0 6px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
+nav a{padding:15px 2px;text-align:center;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+nav a[aria-current]{background:var(--key);color:#16140a}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:94%;margin:auto auto 0;border-radius:12px 12px 0 0}
+@media(min-width:620px){dialog{margin:auto;border-radius:12px}}
+dialog::backdrop{background:#000a}
+dialog form,dialog .f{padding:20px 18px 26px;display:grid;gap:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#toast{position:fixed;left:16px;right:16px;bottom:84px;margin:auto;max-width:460px;background:#16140a;color:#fff;padding:13px 16px;border-radius:6px;border:1px solid #ffd60a;z-index:9}
+#resp{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="aviso" role="alert" hidden></div>
+<main>
+<section id="v-subir">
+ <div class="top"><div class="in">
+  <div class="head"><h1>Guardar un ticket</h1><button id="ajustes" type="button">Ajustes</button></div>
+  <div class="slot"></div>
+  <div class="tk" id="maq">
+   <button class="main" id="bentrar" type="button" hidden>Entrar con Google</button>
+   <button class="main" id="bfoto" type="button">Hacer foto</button>
+   <button id="bfile" type="button">Elegir fotos o PDF</button>
+   <label class="check" id="lunir"><input type="checkbox" id="unir">Varias fotos del mismo ticket</label>
+   <p class="ruta dash" id="ruta"></p>
+  </div>
+  <input class="vh" tabindex="-1" aria-hidden="true" type="file" id="ffoto" accept="image/*" capture="environment">
+  <input class="vh" tabindex="-1" aria-hidden="true" type="file" id="ffile" accept="image/*,application/pdf" multiple>
+ </div></div>
+ <div class="in"><h2 id="hcola">Últimos guardados</h2><div class="cola" id="cola" aria-live="polite"></div><div id="ultimos"></div></div>
+</section>
+<section id="v-tickets" hidden>
+ <div class="top"><div class="in"><h1>Mis tickets</h1>
+  <input id="q" type="search" style="margin-top:16px" placeholder="Lavadora, Ikea, zapatillas…" aria-label="Buscar en mis tickets" autocomplete="off">
+  <div class="two" style="margin-top:10px"><select id="fcat" aria-label="Categoría"></select><select id="fano" aria-label="Año"></select></div></div></div>
+ <div class="in"><p class="soft" id="cuenta"></p><div id="lista"></div>
+ <div class="row"><a class="b" id="endrive" target="_blank" rel="noopener" href="https://drive.google.com/drive/my-drive">Buscar en Google Drive</a></div></div>
+</section>
+<section id="v-garantias" hidden>
+ <div class="top"><div class="in"><h1>Garantías y devoluciones</h1></div></div>
+ <div class="in"><div id="gar"></div><p class="soft" style="margin-top:20px">Si el ticket no dice otra cosa, a los productos duraderos nuevos se les ponen los 3 años de garantía legal de España. Puedes cambiarlo en cada ticket.</p></div>
+</section>
+<section id="v-gastos" hidden>
+ <div class="top"><div class="in"><div class="head"><h1>Gastos</h1><select id="gano" aria-label="Año" style="width:auto"></select></div><p class="big" id="gtotal"></p><p id="gsub"></p></div></div>
+ <div class="in"><div id="gdet"></div>
+ <h2 id="hpreg">Pregunta por tus compras</h2>
+ <form id="fpreg" class="row"><input id="preg" style="flex:1 1 220px" aria-label="Pregunta" placeholder="¿Cuánto llevo gastado en ropa?"><button class="main">Preguntar</button></form>
+ <p id="resp" style="margin-top:12px" aria-live="polite"></p>
+ <div class="row"><button id="csv" type="button">Descargar para Excel</button></div></div>
+</section>
+</main>
+<nav aria-label="Secciones"><a href="#subir">Subir</a><a href="#tickets">Tickets</a><a href="#garantias">Garantías</a><a href="#gastos">Gastos</a></nav>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="dficha" aria-labelledby="dtit"><form id="ficha">
+ <h2 id="dtit">Ticket</h2><p class="bad" id="dduda" hidden></p>
+ <label>Qué es<input id="d-producto" required></label>
+ <label>Palabras para encontrarlo<input id="d-etiquetas" placeholder="separadas por comas"></label>
+ <div class="two"><label>Categoría<input id="d-categoria" list="cats" required></label><label>Tienda<input id="d-tienda"></label></div>
+ <datalist id="cats"></datalist>
+ <div class="two"><label>Fecha de compra<input id="d-fecha" type="date" required></label><label>Total<input id="d-total" inputmode="decimal"></label></div>
+ <div class="two"><label>Garantía (meses)<input id="d-garantia" type="number" min="0" max="600"></label><label>Devolver antes del<input id="d-devolucion" type="date"></label></div>
+ <label>Notas<textarea id="d-notas" rows="2"></textarea></label>
+ <div id="dart" class="soft"></div>
+ <p class="ruta" id="druta"></p>
+ <div class="row"><button class="main" id="dok">Guardar</button><button type="button" id="dcerrar">Cerrar</button></div>
+ <div class="row" id="dmas"><span id="dlinks" class="row" style="margin:0"></span><a class="b" id="dcal" target="_blank" rel="noopener">Avisarme antes de que acabe la garantía</a><button type="button" class="red" id="ddel">Borrar</button></div>
+</form></dialog>
+
+<dialog id="daj" aria-labelledby="ajt"><div class="f">
+ <h2 id="ajt">Ajustes</h2>
+ <label>Enlace de tu carpeta de Google Drive<input id="a-carpeta" placeholder="https://drive.google.com/drive/folders/…"></label>
+ <p class="soft">Abre la carpeta en Drive, copia su enlace y pégalo aquí. Si lo dejas vacío, se usa una carpeta llamada «Tickets y facturas».</p>
+ <p id="a-actual"></p>
+ <label class="check"><input type="checkbox" id="a-revisar">Enseñarme siempre los datos antes de guardar</label>
+ <label>Lector inteligente: clave de Gemini<input id="a-clave" type="password" autocomplete="off" placeholder="Pega aquí la clave"></label>
+ <p class="soft">Con ella, la app entiende cualquier foto, también la del producto sin ticket. Se crea en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> con «Crear clave de API». Las fotos se envían a Gemini, de Google, para leerlas. La clave se guarda solo en este dispositivo: ponla también en tu otro móvil. Sin clave, los tickets se leen con el lector de texto de Drive, que acierta menos.</p>
+ <p class="bad" id="a-err" hidden></p>
+ <div class="row"><button class="main" id="a-ok" type="button">Guardar ajustes</button><button id="a-cerrar" type="button">Cerrar</button><button id="a-salir" type="button" class="red">Salir de Google</button></div>
+</div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
