@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { personalEvents, removeEvent, saveEvent } from '../model/calendar';
 import { live } from '../model/grading';
 import {
-  addShopping, capture, clearShopping, copyWeek, delayWorkouts, monday, moveWorkout, pendingFrom, personalTodos, removeWorkout,
+  addShopping, capture, clearShopping, copyWeek, delayWorkouts, monday, moveWorkout, pendingFrom, personalTodos, removeWorkout, startRoutine,
   saveWorkout, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn, workoutText,
 } from '../model/midia';
 import { addDays } from '../model/planner';
@@ -52,6 +52,30 @@ export function MiDia({ doc, listen, onListened }: {
   const planned = days.flatMap((d) => workoutsOn(doc, d)).filter((w) => w.sport !== 'descanso');
   const [tab, setTab] = useState<Tab>(() => (TABS.find(([k]) => k === localStorage.getItem('midia-tab'))?.[0]) ?? 'hoy');
   const pickTab = (k: Tab) => { setTab(k); localStorage.setItem('midia-tab', k); };
+
+  const startable = todayW.some((w) => routineFor(doc, w)) ? [] : routines(doc);
+  const trainCard = (
+    <section className="card c-train">
+      <h3>Entreno de hoy</h3>
+      {!todayW.length && <p className="hint">Nada apuntado.</p>}
+      {todayW.map((w) => (
+        <div key={w.id} className="midia-train">
+          <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
+          {w.detail && <p>{w.detail}</p>}
+          {routineFor(doc, w) && <RoutineSheet doc={doc} routine={routineFor(doc, w)!} date={t} />}
+          <div>
+            <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
+            <button onClick={() => setEdit({ w })}>Cambiar</button>
+          </div>
+        </div>
+      ))}
+      {startable.length > 0 && <>
+        <p className="hint">Empezar ahora y apuntar los pesos:</p>
+        <div className="midia-chips">{startable.map((r) => <button key={r.id} className="chip" onClick={() => startRoutine(r.name, t)}>▶ {r.name}</button>)}</div>
+      </>}
+      <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
+    </section>
+  );
 
   const send = () => {
     const r = capture(text, t);
@@ -122,40 +146,10 @@ export function MiDia({ doc, listen, onListened }: {
             onKeyDown={(e) => { if (e.key === 'Enter' && item.trim()) { addShopping(item.split(',')); setItem(''); } }} />
           {shop.some((x) => x.done) && <button className="link" onClick={clearShopping}>Quitar lo ya comprado</button>}
         </section>
-        <section className="card c-train">
-          <h3>Entreno de hoy</h3>
-          {!todayW.length && <p className="hint">Nada apuntado.</p>}
-          {todayW.map((w) => (
-            <div key={w.id} className="midia-train">
-              <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
-              {w.detail && <p>{w.detail}</p>}
-              {routineFor(doc, w) && <RoutineSheet doc={doc} routine={routineFor(doc, w)!} date={t} />}
-              <div>
-                <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
-                <button onClick={() => setEdit({ w })}>Cambiar</button>
-              </div>
-            </div>
-          ))}
-          <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
-        </section>
+        {trainCard}
         </>}
         {tab === 'entreno' && <>
-        <section className="card c-train">
-          <h3>Entreno de hoy</h3>
-          {!todayW.length && <p className="hint">Nada apuntado.</p>}
-          {todayW.map((w) => (
-            <div key={w.id} className="midia-train">
-              <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
-              {w.detail && <p>{w.detail}</p>}
-              {routineFor(doc, w) && <RoutineSheet doc={doc} routine={routineFor(doc, w)!} date={t} />}
-              <div>
-                <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
-                <button onClick={() => setEdit({ w })}>Cambiar</button>
-              </div>
-            </div>
-          ))}
-          <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
-        </section>
+        {trainCard}
         <section className="card midia-week c-train">
           <h3>Entrenos de la semana <small>{planned.filter((w) => w.done).length} de {planned.length} hechos</small></h3>
           <div className="toolbar">

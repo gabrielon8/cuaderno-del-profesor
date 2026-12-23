@@ -1,5 +1,6 @@
 // «Mi día»: lo personal (no del cole). Entrenos, lista de la compra, citas, tareas y «apuntar lo que sea».
 import { saveEvent } from './calendar';
+import { routineFor } from './rutinas';
 import { parseDato, saveDato } from './datos';
 import { addBirthday, addMark, parseRaceTime, raceTime } from './vida';
 import { live } from './grading';
@@ -82,6 +83,17 @@ export function delayWorkouts(id: string): number {
   const all = pendingFrom(getDoc(), w);
   transact('Retrasar entrenos un día', (tx) => all.forEach((x) => tx.put('workouts', { ...x, date: addDays(x.date, 1) })));
   return all.length;
+}
+
+/** «Empezar ahora»: deja esa rutina en el día de hoy (trae la pendiente de la semana, o la crea). */
+export function startRoutine(name: string, date: string) {
+  const same = (w: Workout) => w.sport === 'gym' && routineFor(getDoc(), w)?.name === name;
+  if (workoutsOn(getDoc(), date).some(same)) return;
+  const end = addDays(monday(date), 6);
+  const pending = live(getDoc().workouts).filter((w) => !w.done && w.date >= monday(date) && w.date <= end && same(w))
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (pending) moveWorkout(pending.id, date);
+  else saveWorkout({ date, sport: 'gym', title: name });
 }
 
 /** Copia a la semana que empieza en `to` los entrenos de la anterior (sin marcar), solo en los días vacíos. */

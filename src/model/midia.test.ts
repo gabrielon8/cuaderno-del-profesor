@@ -2,8 +2,9 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eventsOn, personalEvents } from './calendar';
 import { applyAcciones } from './claudeActions';
-import { capture, copyWeek, delayWorkouts, monthExpenses, moveWorkout, personalTodos, saveWorkout, shopList, sportOf, total, workoutsOn } from './midia';
+import { capture, copyWeek, delayWorkouts, monthExpenses, moveWorkout, personalTodos, saveWorkout, startRoutine, shopList, sportOf, total, workoutsOn } from './midia';
 import { __reset, getDoc } from './store';
+import { saveRoutine } from './rutinas';
 import { pendingTodos } from './todos';
 
 const HOY = '2026-12-22'; // martes
@@ -68,5 +69,19 @@ describe('Mi día: mover entrenos y rellenar con Garmin', () => {
     applyAcciones([mover], 'y');
     expect(applyAcciones([mover], 'y').problemas).toEqual([]);
     expect(on('2026-12-26')).toEqual(['gym']);
+  });
+});
+
+describe('empezar una rutina ahora', () => {
+  it('trae la pendiente de la semana o la crea, sin duplicar', () => {
+    __reset();
+    saveRoutine('Full body B', [{ n: 'Prensa', series: 2, reps: '8' }]);
+    saveWorkout({ date: '2027-01-14', sport: 'gym', title: 'Full body B' });
+    startRoutine('Full body B', '2027-01-13');
+    startRoutine('Full body B', '2027-01-13');
+    expect(workoutsOn(getDoc(), '2027-01-13')).toHaveLength(1);
+    expect(workoutsOn(getDoc(), '2027-01-14')).toHaveLength(0);
+    startRoutine('Full body B', '2027-01-20');
+    expect(workoutsOn(getDoc(), '2027-01-20')).toHaveLength(1);
   });
 });
