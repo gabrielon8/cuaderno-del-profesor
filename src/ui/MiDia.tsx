@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { personalEvents, removeEvent, saveEvent } from '../model/calendar';
-import { dayClasses } from '../model/classReport';
 import { live } from '../model/grading';
 import {
-  addShopping, capture, clearShopping, copyWeek, delayWorkouts, focusCandidates, focusOf, monday, moveWorkout, pendingFrom, personalTodos, removeWorkout,
-  saveWorkout, setFocus, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn, workoutText,
+  addShopping, capture, clearShopping, copyWeek, delayWorkouts, monday, moveWorkout, pendingFrom, personalTodos, removeWorkout,
+  saveWorkout, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn, workoutText,
 } from '../model/midia';
 import { addDays } from '../model/planner';
 import { routineFor, routines } from '../model/rutinas';
@@ -16,7 +15,8 @@ import { today } from './Attendance';
 import { Gastos } from './Gastos';
 import { MesCal } from './MesCal';
 import { RestBar, RoutineSheet, Rutinas } from './Rutinas';
-import { CincoK, Cumples, Menu, Objetivos, Panel, Resumen } from './Vida';
+import { Cumples, Objetivos, Panel } from './Vida';
+import { birthdays } from '../model/vida';
 import { Modal } from './Modal';
 
 const at = (d: string) => new Date(`${d}T12:00:00`);
@@ -26,10 +26,13 @@ const long = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'long',
 
 import { Datos } from './Datos';
 
+type Tab = 'hoy' | 'entreno' | 'vida' | 'dinero';
+const TABS: [Tab, string][] = [['hoy', 'Hoy'], ['entreno', 'Entreno'], ['vida', 'Vida'], ['dinero', 'Dinero']];
+
 type Edit = { w: Partial<Workout> & { date: string } } | { m: Workout } | { t: Todo } | { e: CalEvent } | null;
 
-export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
-  doc: Doc; onCole: () => void; onPlanner: () => void; listen?: boolean; onListened?: () => void;
+export function MiDia({ doc, listen, onListened }: {
+  doc: Doc; listen?: boolean; onListened?: () => void;
 }) {
   const t = today();
   const [edit, setEdit] = useState<Edit>(null);
@@ -40,16 +43,15 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
   const [hearing, setHearing] = useState(false);
   const busy = useRef(false);
 
-  const classes = dayClasses(doc, t);
-  const focus = focusOf(doc, t);
-  const todos = personalTodos(doc).filter((x) => x.focus !== t);
+  const todos = personalTodos(doc);
   const agenda = personalEvents(doc, t, t);
   const next = personalEvents(doc, addDays(t, 1), addDays(t, 30)).slice(0, 8);
   const shop = shopList(doc);
   const todayW = workoutsOn(doc, t);
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const planned = days.flatMap((d) => workoutsOn(doc, d)).filter((w) => w.sport !== 'descanso');
-  const candidates = focusCandidates(doc, t);
+  const [tab, setTab] = useState<Tab>(() => (TABS.find(([k]) => k === localStorage.getItem('midia-tab'))?.[0]) ?? 'hoy');
+  const pickTab = (k: Tab) => { setTab(k); localStorage.setItem('midia-tab', k); };
 
   const send = () => {
     const r = capture(text, t);
@@ -78,30 +80,48 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
         {canDictate() && <button className={hearing ? 'midia-mic on' : 'midia-mic'} aria-label="Dictar" title="Dictar" onClick={hear}>🎤</button>}
       </div>
       {msg && <p className="midia-msg">{msg}</p>}
-      {classes.length > 0 && <button className="midia-cole" onClick={onPlanner}>🏫 Cole de {classes[0].time.split('–')[0]} a {classes[classes.length - 1].time.split('–')[1]} · {classes.length} clases ›</button>}
+      <nav className="midia-tabs">
+        {TABS.map(([k, label]) => <button key={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => pickTab(k)}>{label}</button>)}
+      </nav>
 
-      <Panel doc={doc} />
+      {tab === 'hoy' && <Panel doc={doc} />}
 
       <div className="midia-grid">
-        <MesCal doc={doc} onEvent={(e) => setEdit({ e })} />
-
-        <section className="card c-focus">
-          <h3>Las 3 de hoy <small>{focus.filter((x) => x.done).length} de {focus.length || 3}</small></h3>
-          {focus.map((x, i) => (
+        {tab === 'hoy' && <>
+        <section className="card c-agenda">
+          <h3>Tu agenda de hoy</h3>
+          {!agenda.length && <p className="hint">Sin citas.</p>}
+          {agenda.map((e) => (
+            <button key={e.id} className="midia-row as-btn" onClick={() => setEdit({ e })}>
+              <b className="when">{e.start ?? 'Hoy'}</b><span className="grow">{e.title}</span>
+            </button>
+          ))}
+          {next.length > 0 && <h4>Próximos días</h4>}
+          {next.map((e) => (
+            <button key={e.id} className="midia-row as-btn" onClick={() => setEdit({ e })}>
+              <b className="when">{dayName(e.date)} {dayNum(e.date)}</b><span className="grow">{e.title}{e.start ? ` · ${e.start}` : ''}</span>
+            </button>
+          ))}
+        </section>
+        <section className="card c-todo">
+          <h3>Tareas y recados</h3>
+          {!todos.length && <p className="hint">Nada pendiente.</p>}
+          {todos.map((x) => (
             <div key={x.id} className="midia-row">
-              <button className={x.done ? 'num done' : 'num'} title="Hecha" onClick={() => toggleTodo(x.id, t)}>{x.done ? '✓' : i + 1}</button>
-              <span className={x.done ? 'grow struck' : 'grow'}>{x.personal ? '' : '🏫 '}{x.text}</span>
-              <button className="link" title="Quitar de las 3" onClick={() => setFocus(x.id, t, false)}>✕</button>
+              <button className="tick" title="Hecha" onClick={() => toggleTodo(x.id, t)} />
+              <button className="grow as-btn" onClick={() => setEdit({ t: x })}>{x.important ? '⭐ ' : ''}{x.text}{x.due ? <small> · {x.due === t ? 'hoy' : `${dayName(x.due)} ${dayNum(x.due)}`}</small> : null}</button>
             </div>
           ))}
-          {focus.length < 3 && (candidates.length ? (
-            <select value="" onChange={(e) => e.target.value && setFocus(e.target.value, t, true)}>
-              <option value="">+ Elegir de mis tareas…</option>
-              {candidates.map((x) => <option key={x.id} value={x.id}>{x.personal ? '' : '🏫 '}{x.text}</option>)}
-            </select>
-          ) : !focus.length && <p className="hint">Apunta arriba alguna tarea y podrás elegirla aquí.</p>)}
         </section>
-
+        <section className="card c-shop">
+          <h3>🛒 Compra <small>{shop.filter((x) => !x.done).length || ''}</small></h3>
+          <div className="midia-chips">
+            {shop.map((x) => <button key={x.id} className={x.done ? 'chip done' : 'chip'} onClick={() => toggleShopping(x.id)}>{x.text}</button>)}
+          </div>
+          <input value={item} placeholder="Añadir (Intro)" onChange={(e) => setItem(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && item.trim()) { addShopping(item.split(',')); setItem(''); } }} />
+          {shop.some((x) => x.done) && <button className="link" onClick={clearShopping}>Quitar lo ya comprado</button>}
+        </section>
         <section className="card c-train">
           <h3>Entreno de hoy</h3>
           {!todayW.length && <p className="hint">Nada apuntado.</p>}
@@ -118,7 +138,24 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
           ))}
           <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
         </section>
-
+        </>}
+        {tab === 'entreno' && <>
+        <section className="card c-train">
+          <h3>Entreno de hoy</h3>
+          {!todayW.length && <p className="hint">Nada apuntado.</p>}
+          {todayW.map((w) => (
+            <div key={w.id} className="midia-train">
+              <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
+              {w.detail && <p>{w.detail}</p>}
+              {routineFor(doc, w) && <RoutineSheet doc={doc} routine={routineFor(doc, w)!} date={t} />}
+              <div>
+                <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
+                <button onClick={() => setEdit({ w })}>Cambiar</button>
+              </div>
+            </div>
+          ))}
+          <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
+        </section>
         <section className="card midia-week c-train">
           <h3>Entrenos de la semana <small>{planned.filter((w) => w.done).length} de {planned.length} hechos</small></h3>
           <div className="toolbar">
@@ -143,58 +180,19 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
             </div>
           ))}
         </section>
-
-        <section className="card c-agenda">
-          <h3>Tu agenda de hoy</h3>
-          {!agenda.length && <p className="hint">Sin citas.</p>}
-          {agenda.map((e) => (
-            <button key={e.id} className="midia-row as-btn" onClick={() => setEdit({ e })}>
-              <b className="when">{e.start ?? 'Hoy'}</b><span className="grow">{e.title}</span>
-            </button>
-          ))}
-          {next.length > 0 && <h4>Próximos días</h4>}
-          {next.map((e) => (
-            <button key={e.id} className="midia-row as-btn" onClick={() => setEdit({ e })}>
-              <b className="when">{dayName(e.date)} {dayNum(e.date)}</b><span className="grow">{e.title}{e.start ? ` · ${e.start}` : ''}</span>
-            </button>
-          ))}
-        </section>
-
-        <section className="card c-todo">
-          <h3>Tareas y recados</h3>
-          {!todos.length && <p className="hint">Nada pendiente.</p>}
-          {todos.map((x) => (
-            <div key={x.id} className="midia-row">
-              <button className="tick" title="Hecha" onClick={() => toggleTodo(x.id, t)} />
-              <button className="grow as-btn" onClick={() => setEdit({ t: x })}>{x.important ? '⭐ ' : ''}{x.text}{x.due ? <small> · {x.due === t ? 'hoy' : `${dayName(x.due)} ${dayNum(x.due)}`}</small> : null}</button>
-            </div>
-          ))}
-        </section>
-
-        <section className="card c-shop">
-          <h3>🛒 Compra <small>{shop.filter((x) => !x.done).length || ''}</small></h3>
-          <div className="midia-chips">
-            {shop.map((x) => <button key={x.id} className={x.done ? 'chip done' : 'chip'} onClick={() => toggleShopping(x.id)}>{x.text}</button>)}
-          </div>
-          <input value={item} placeholder="Añadir (Intro)" onChange={(e) => setItem(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && item.trim()) { addShopping(item.split(',')); setItem(''); } }} />
-          {shop.some((x) => x.done) && <button className="link" onClick={clearShopping}>Quitar lo ya comprado</button>}
-        </section>
-
-        <Datos doc={doc} />
-
-        <Gastos doc={doc} />
-
-        <Objetivos doc={doc} />
-        <Menu doc={doc} onMsg={setMsg} />
-        <Cumples doc={doc} />
         <Rutinas doc={doc} />
-        <CincoK doc={doc} />
-        <Resumen doc={doc} />
-
+        </>}
+        {tab === 'vida' && <>
+        <Datos doc={doc} />
+        <Objetivos doc={doc} />
+        <MesCal doc={doc} onEvent={(e) => setEdit({ e })} />
+        {birthdays(doc, t).length > 0 && <Cumples doc={doc} />}
+        </>}
+        {tab === 'dinero' && <>
+        <Gastos doc={doc} />
+        </>}
       </div>
       <RestBar />
-      <p className="hint">Aquí solo sale lo tuyo. <button className="link" onClick={onCole}>Ir al cuaderno del cole ›</button></p>
 
       {edit && 'w' in edit && <WorkoutEditor names={routines(doc).map((r) => r.name)} w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onMove={() => setEdit({ m: edit.w as Workout })} onClose={() => setEdit(null)} />}
       {edit && 'm' in edit && <MoveWorkout doc={doc} w={edit.m} onMsg={setMsg} onClose={() => setEdit(null)} />}

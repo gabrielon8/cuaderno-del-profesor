@@ -747,3 +747,6 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-goal-btns button { padding: 4px 10px; font-size: 12px; }
 .midia-form input[type=number] { flex: 0 0 64px; }
 .midia-form select { flex: 1; min-width: 0; margin: 0; }
+.midia-tabs { display: flex; gap: 6px; margin: 8px 0; }
+.midia-tabs button { flex: 1; padding: 8px 4px; }
+.midia-tabs button.on { background: #1f4e79; border-color: #1f4e79; color: #fff; }

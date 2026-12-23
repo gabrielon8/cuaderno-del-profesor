@@ -147,6 +147,8 @@ const set = (p: Partial<SyncState>) => { state = { ...state, ...p }; subs.forEac
 export const useSync = () => useSyncExternalStore((l) => (subs.add(l), () => subs.delete(l)), () => state);
 
 let api: DriveApi | null = null;
+/** El Drive conectado, o null. */
+export const driveNow = () => api;
 let extraStep: (() => Promise<void>) | undefined;
 /** Paso que se ejecuta en cada sincronización, después de bajar y antes de subir (Google Calendar). */
 export function setExtraStep(fn: (() => Promise<void>) | undefined) { extraStep = fn; }

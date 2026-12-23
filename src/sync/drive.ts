@@ -32,6 +32,8 @@ export interface DriveApi {
   /** Archivos (fotos de tutorías). Opcionales para que las pruebas no los necesiten. */
   uploadBlob?(name: string, parentId: string, blob: Blob): Promise<DriveFile>;
   readBlob?(id: string): Promise<Blob>;
+  /** Archivo de otra app propia, por su marca (la lista de «Mis tickets»). */
+  findByProp?(key: string, value: string): Promise<DriveFile | null>;
 }
 
 export class DriveError extends Error {
@@ -83,6 +85,7 @@ export function restDrive(getToken: () => Promise<string>): DriveApi {
     async findFile(name, parentId) {
       return (await list(`name = '${q(name)}' and '${q(parentId)}' in parents`))[0] ?? null;
     },
+    async findByProp(key, value) { return (await list(`appProperties has { key = '${q(key)}' and value = '${q(value)}' }`)).at(-1) ?? null; },
     listFiles(parentId) { return list(`'${q(parentId)}' in parents`); },
     async readJson(id) { return (await call(`${API}/files/${id}?alt=media`)).json(); },
     createJson(name, parentId, data) {

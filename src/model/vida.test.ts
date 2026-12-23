@@ -36,6 +36,5 @@ describe('Mi día: lo demás', () => {
     expect(marks(getDoc()).map((m) => m.secs)).toEqual([1880]);
     const titles = localAlerts(getDoc(), Date.parse('2026-12-22T08:00:00'), 8, 60, true).map((a) => a.title);
     expect(titles).toContain('🎂 Mañana es el cumple de Mamá');
-    expect(titles).toContain('📊 Tu resumen de la semana');
   });
 });

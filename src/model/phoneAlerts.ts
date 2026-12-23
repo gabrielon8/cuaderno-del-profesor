@@ -1,9 +1,9 @@
 import { eventStartMs, isTaskEvent } from './calendar';
 import { live } from './grading';
-import { euros, monday } from './midia';
+import { euros } from './midia';
 import { addDays } from './planner';
 import { datos } from './datos';
-import { birthdays, fixedExpenses, habits } from './vida';
+import { birthdays, fixedExpenses } from './vida';
 import { getDoc, transact } from './store';
 import type { Doc } from './types';
 
@@ -56,7 +56,7 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
       });
     }
   }
-  // «Mi día»: cumpleaños, gastos fijos y el resumen del domingo. No son eventos del calendario.
+  // «Mi día»: cumpleaños y gastos fijos. No son eventos del calendario.
   const at10 = (date: string, h: string) => Date.parse(`${date}T${h}:00`);
   const today = new Date(now - new Date(now).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const mine = (key: string, when: number, title: string, body: string) => { if (when > now && when <= until) out.push({ id: hashId(`${key}|${when}|${title}`), at: when, title, body, open: 'midia' }); };
@@ -72,7 +72,6 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
   }
   for (const f of fixedExpenses(doc, today)) mine(`fijo_${f.key}`, at10(addDays(f.next, -1), '10:00'), `💶 Mañana cobran ${euros(f.amount)}`, f.text);
   // Solo si usas «Mi día».
-  if (live(doc.workouts).length || live(doc.expenses).length || habits(doc).length) mine('resumen', at10(addDays(monday(today), 6), '20:00'), '📊 Tu resumen de la semana', 'Entrenos, hábitos, gastos y lo que viene.');
   return out.sort((a, b) => a.at - b.at).slice(0, max);
 }
 

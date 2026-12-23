@@ -255,7 +255,7 @@ export function App() {
     body = <NotesView />;
   } else if (v.k === 'midia' && hasMiDia(doc)) {
     title = '☀️ Mi día';
-    body = <div className="panel panel-wide"><MiDia doc={doc} onCole={() => setView({ k: 'home' })} onPlanner={() => setView({ k: 'planner' })} listen={listen} onListened={() => setListen(false)} /></div>;
+    body = <div className="panel panel-wide"><MiDia doc={doc} listen={listen} onListened={() => setListen(false)} /></div>;
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
     body = <PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} />;
@@ -310,7 +310,7 @@ export function App() {
         <h1>{v.k === 'notebook' && doc.notebooks[v.notebookId] && <span className="dot big hdr" style={{ background: notebookColor(doc, v.notebookId) }} />}{title}</h1>
         <span className="spacer" />
         <SanctionChip doc={doc} />
-        <TodoChip doc={doc} onOpen={() => setView({ k: 'todos' })} />
+        {v.k !== 'midia' && <TodoChip doc={doc} onOpen={() => setView({ k: 'todos' })} />}
         <SyncBadge onOpen={() => setView({ k: 'backups' })} />
         <button className="icon" disabled={!canUndo} title={`Deshacer ${undoLabel}`} onClick={undo}>↶</button>
         <button className="icon" disabled={!canRedo} title={`Rehacer ${redoLabel}`} onClick={redo}>↷</button>

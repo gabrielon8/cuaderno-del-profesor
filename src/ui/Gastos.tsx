@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { driveNow } from '../sync/sync';
+import { importTickets, type Ticket } from '../model/tickets';
 import { addCategory, categories, categoryOf, importMovements, readBankFile, setCategory, type Movement } from '../model/bank';
 import { live } from '../model/grading';
 import { addExpense, euros, monthExpenses, parseExpense, removeExpense, total } from '../model/midia';
@@ -60,6 +62,19 @@ export function Gastos({ doc }: { doc: Doc }) {
   const spent = preview?.filter((x) => x.amount < 0) ?? [];
   const dates = spent.map((x) => x.date).sort();
 
+  const tickets = async () => {
+    const api = driveNow();
+    if (!api?.findByProp) { setMsg('Conecta Google Drive en «Copias y datos».'); return; }
+    setMsg('Buscando en «Mis tickets»…');
+    try {
+      const f = await api.findByProp('tickets', 'indice');
+      if (!f) { setMsg('No encuentro la lista de «Mis tickets». Tiene que usar la misma cuenta de Google y tener algún ticket guardado.'); return; }
+      const d = await api.readJson(f.id) as { tickets?: Ticket[] };
+      const n = importTickets(d.tickets ?? []);
+      setMsg(n ? `Traídos ${n} gastos.` : 'No hay tickets nuevos.');
+    } catch (e) { setMsg(`No he podido leerlo: ${(e as Error).message}`); }
+  };
+
   return (
     <section className="card midia-money c-money">
       <h3>💶 Gastos <small>{euros(sum)}</small></h3>
@@ -73,6 +88,7 @@ export function Gastos({ doc }: { doc: Doc }) {
           <button onClick={() => move(1)}>▶</button>
         </>}
         <button onClick={() => file.current?.click()}>📄 Subir extracto</button>
+        <button onClick={tickets}>🧾 Traer de Mis tickets</button>
         <input ref={file} type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) open(f); e.target.value = ''; }} />
       </div>
       {msg && <p className="midia-msg">{msg}</p>}
