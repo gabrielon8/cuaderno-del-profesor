@@ -64,11 +64,11 @@ export function Gastos({ doc }: { doc: Doc }) {
 
   const tickets = async () => {
     const api = driveNow();
-    if (!api?.findByProp) { setMsg('Conecta Google Drive en «Copias y datos».'); return; }
+    if (!api?.findByName) { setMsg('Conecta Google Drive en «Copias y datos».'); return; }
     setMsg('Buscando en «Mis tickets»…');
     try {
-      const f = await api.findByProp('tickets', 'indice');
-      if (!f) { setMsg('No encuentro la lista de «Mis tickets». Tiene que usar la misma cuenta de Google y tener algún ticket guardado.'); return; }
+      const f = await api.findByName('Lista de Mis tickets (no borrar).json');
+      if (!f) { setMsg('No encuentro la lista de «Mis tickets». Si usa otro correo, comparte ese archivo con la cuenta del cuaderno.'); return; }
       const d = await api.readJson(f.id) as { tickets?: Ticket[] };
       const n = importTickets(d.tickets ?? []);
       setMsg(n ? `Traídos ${n} gastos.` : 'No hay tickets nuevos.');
