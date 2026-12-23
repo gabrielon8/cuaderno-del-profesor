@@ -1,4 +1,5 @@
 import { childrenOf, live } from './grading';
+import { hasMiDia } from './midia';
 import type { Doc, Node } from './types';
 
 /**
@@ -72,7 +73,9 @@ export function claudeGuide(doc: Doc, opts: { students: boolean; columns: boolea
   const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   const wd = dias[new Date(`${today}T12:00:00`).getDay()];
   const period = PERIODS(today);
-  const lines: string[] = [RULES, '', `HOY ES ${wd} ${today} (trimestre ${period}).`, '', ORDERS, '', 'MIS GRUPOS:'];
+  // Las órdenes de «Mi día» solo van en las instrucciones de quien lo usa.
+  const orders = hasMiDia(doc) ? ORDERS : ORDERS.replace(/\n- Cosas personales[\s\S]*?(?=\n- evento del calendario)/, '');
+  const lines: string[] = [RULES, '', `HOY ES ${wd} ${today} (trimestre ${period}).`, '', orders, '', 'MIS GRUPOS:'];
   const groups = live(doc.groups).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   for (const g of groups) {
     const nbs = live(doc.notebooks).filter((n) => n.groupId === g.id).sort((a, b) => a.subject.localeCompare(b.subject, 'es'));

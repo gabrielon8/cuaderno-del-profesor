@@ -200,3 +200,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 22-12-2026: Mi día: calendario del mes (y widget «Mi calendario», app 2.9), colores por apartado y «Objetivos» (diarios, semanales o mensuales) en lugar de «Hábitos».
 
 - 22-12-2026: reuniones sobre alumnos concretos (orientación, fundaciones…): la app deja un borrador de qué contar en «🖨 Imprimir» y en el propio evento. Las reuniones generales no.
+
+- 23-12-2026: «Mi día» solo se enseña a quien ya lo usa (tiene datos propios). A quien reciba la app para el cole no le sale. La APK nativa sí lleva el icono y los widgets «Mi día»: a compañeros, pasarles la web.

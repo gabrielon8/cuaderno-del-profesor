@@ -275,7 +275,7 @@ function localParts(dateTime: string, tz: string): { date: string; time: string 
  * Evento de la app a partir de uno de Google. Conserva lo que Google no guarda
  * (grupo, alumno) si ya existía. Devuelve null si está cancelado o no tiene fecha.
  */
-export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz(), silent = false): Omit<CalEvent, '_ts' | '_dev' | '_del'> | null {
+export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz(), silent = false, mine = true): Omit<CalEvent, '_ts' | '_dev' | '_del'> | null {
   if (g.status === 'cancelled' || !g.start) return null;
   const priv = g.extendedProperties?.private ?? {};
   const title = (g.summary ?? '').trim() || '(sin título)';
@@ -303,7 +303,8 @@ export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz(), silen
     ...(end ? { end } : {}), ...(start ? { start } : {}), ...(endTime ? { endTime } : {}),
     ...(g.location ? { place: g.location } : {}), ...(g.description ? { notes: g.description } : {}),
     remind: [...new Set(remind)],
-    ...((existing ? existing.personal : priv.personal === '1' || !priv.cuadernoId) ? { personal: true } : {}),
+    // Sin «Mi día», lo que venga de Google Calendar se ve en el calendario del cole.
+    ...((existing ? existing.personal : priv.personal === '1' || (mine && !priv.cuadernoId)) ? { personal: true } : {}),
   };
   const groupId = priv.groupId ?? existing?.groupId;
   const notebookId = priv.notebookId ?? existing?.notebookId;

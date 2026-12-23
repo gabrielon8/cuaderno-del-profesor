@@ -25,6 +25,7 @@ import { Modal, PromptModal } from './Modal';
 import { TodoBoard, TodoChip } from './Todos';
 import { pendingTodos, toggleTodo } from '../model/todos';
 import { MiDia } from './MiDia';
+import { hasMiDia } from '../model/midia';
 import { NotesView } from './Notes';
 import { ResourcesView } from './Resources';
 import { ChecklistsView } from './Checklists';
@@ -252,7 +253,7 @@ export function App() {
   } else if (v.k === 'notes') {
     title = 'Anotaciones';
     body = <NotesView />;
-  } else if (v.k === 'midia') {
+  } else if (v.k === 'midia' && hasMiDia(doc)) {
     title = '☀️ Mi día';
     body = <div className="panel panel-wide"><MiDia doc={doc} onCole={() => setView({ k: 'home' })} onPlanner={() => setView({ k: 'planner' })} listen={listen} onListened={() => setListen(false)} /></div>;
   } else if (v.k === 'prints') {
@@ -316,7 +317,7 @@ export function App() {
       </header>
       <div className="main">
         <nav className={menu ? 'side open' : 'side'}>
-          <button className={v.k === 'midia' ? 'on' : ''} onClick={() => setView({ k: 'midia' })}>☀️ Mi día</button>
+          {hasMiDia(doc) && <button className={v.k === 'midia' ? 'on' : ''} onClick={() => setView({ k: 'midia' })}>☀️ Mi día</button>}
           <button onClick={() => setView({ k: 'home' })}>🏠 Inicio</button>
           {groups.map((g) => (
             <div key={g.id} className="side-group">

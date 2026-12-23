@@ -207,3 +207,12 @@ export function capture(input: string, today: string): Captured | null {
   addTodo(text, today, { personal: true });
   return { kind: 'tarea', msg: `✅ Tarea${p.due ? ` para ${when(p.due, today)}` : ''}: ${p.text}` };
 }
+
+/**
+ * «Mi día» solo sale en el cuaderno que ya lo usa (el de su dueño): quien recibe la app para el cole no lo ve.
+ * Se reconoce por sus datos propios, que solo se pueden crear desde «Mi día».
+ */
+export function hasMiDia(doc: Doc): boolean {
+  return [doc.workouts, doc.expenses, doc.shopping].some((c) => Object.keys(c ?? {}).length > 0)
+    || Object.keys(doc.settings ?? {}).some((id) => /^(habito_|cumple_|marca5k_|rutina_|menu-|presupuestos)/.test(id));
+}
