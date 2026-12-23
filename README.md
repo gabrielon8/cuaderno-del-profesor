@@ -6,9 +6,6 @@ después se empaqueta como APK con Capacitor.
 - Esquema de datos (para Claude y para la sincronización): [docs/ESQUEMA.md](docs/ESQUEMA.md)
 - Brief original: [docs/BRIEF.md](docs/BRIEF.md)
 
-- **Mis tickets** (`public/tickets/`): app aparte, en `/tickets/` de la misma web. Se hace una foto de un ticket y se guarda en
-  Google Drive por año, trimestre, mes y categoría. Usa el mismo ID de cliente de Google, pero no toca los datos del cuaderno.
-
 ## Uso en desarrollo
 
 ```bash

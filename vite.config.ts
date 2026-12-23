@@ -10,8 +10,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: null, // se registra a mano en main.tsx (y sin fallar donde no se permite)
       manifest: false, // se usa public/manifest.webmanifest
-      // «Mis tickets» (public/tickets) es otra app con su propio service worker: el del cuaderno no la toca.
-      workbox: { globPatterns: ['**/*.{js,mjs,css,html,webmanifest}'], globIgnores: ['tickets/**'], navigateFallbackDenylist: [/\/tickets(\/|$)/], maximumFileSizeToCacheInBytes: 3 * 1024 * 1024 },
+      workbox: { globPatterns: ['**/*.{js,mjs,css,html,webmanifest}'], maximumFileSizeToCacheInBytes: 3 * 1024 * 1024 },
     }),
   ],
   base: './',
