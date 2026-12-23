@@ -2,6 +2,7 @@ import { eventStartMs, isTaskEvent } from './calendar';
 import { live } from './grading';
 import { euros, monday } from './midia';
 import { addDays } from './planner';
+import { datos } from './datos';
 import { birthdays, fixedExpenses, habits } from './vida';
 import { getDoc, transact } from './store';
 import type { Doc } from './types';
@@ -62,6 +63,12 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
   for (const b of birthdays(doc, today)) {
     mine(b.id, at10(addDays(b.date, -1), '19:00'), `🎂 Mañana es el cumple de ${b.name}`, '¿Regalo, mensaje, llamada?');
     mine(b.id, at10(b.date, '09:00'), `🎂 Hoy es el cumple de ${b.name}`, 'Felicítale.');
+  }
+  for (const x of datos(doc)) {
+    if (!x.next) continue;
+    mine(x.id, at10(addDays(x.next, -30), '10:05'), `🔖 En un mes: ${x.title}`, 'Ve pidiendo cita si hace falta.');
+    mine(x.id, at10(addDays(x.next, -7), '10:05'), `🔖 En una semana: ${x.title}`, 'Que no se pase.');
+    mine(x.id, at10(x.next, '09:05'), `🔖 Hoy toca: ${x.title}`, x.note ?? '');
   }
   for (const f of fixedExpenses(doc, today)) mine(`fijo_${f.key}`, at10(addDays(f.next, -1), '10:00'), `💶 Mañana cobran ${euros(f.amount)}`, f.text);
   // Solo si usas «Mi día».

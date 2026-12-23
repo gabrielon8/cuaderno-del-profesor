@@ -69,6 +69,7 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
     `deporte`: gym, series, carrera, carrera larga, boxeo, comba, bici, abierto, descanso u otro. Hay uno por día y deporte (se actualiza). `"hecho": true` lo marca; `"borrar": true` lo quita.
     `"mover": "AAAA-MM-DD"` lo pasa a otro día (con `"cambiar": true`, lo que hubiera ese día sin hacer se viene a este).
     **`abierto`** = «ese día haré algo, ya veremos qué»: al mirar Garmin, manda lo que hizo de verdad con `"hecho": true` y rellena el abierto.
+  - `dato` («🔖 Para no olvidar»): `{ "tipo": "dato", "titulo": "Revisión del taller", "categoria": "coche", "fecha": "…", "km": 45000, "proxima": "…", "proximosKm": 60000, "nota": "…" }`. `categoria`: coche, salud, casa, papeles, deporte u otros. Con el mismo título es «lo ha vuelto a hacer».
   - `compra`: `{ "tipo": "compra", "cosas": ["patatas", "leche"] }`.
   - `gasto`: `{ "tipo": "gasto", "importe": 12.5, "concepto": "café", "fecha": "AAAA-MM-DD" }`.
   - `cumple` (`nombre`, `fecha`), `marca` (5K: `tiempo` «31:20», `fecha`), `tope` (`seccion`, `importe` al mes; 0 lo quita) y `menu` (`fecha`, `comida`, `cena`; lo que va tras «:» se puede mandar a la compra).

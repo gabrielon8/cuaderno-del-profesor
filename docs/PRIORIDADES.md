@@ -203,3 +203,4 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 
 - 23-12-2026: «Mi día» solo se enseña a quien ya lo usa (tiene datos propios). A quien reciba la app para el cole no le sale. La APK nativa sí lleva el icono y los widgets «Mi día»: a compañeros, pasarles la web.
 - 23-12-2026: Mi día › entrenos: boxeo, comba, bici y «Abierto» (se rellena con lo que diga Garmin); fuera fútbol. Botón ⇄ para pasar un entreno a otro día, cambiarlo por el de ese día o retrasar lo que queda de la semana. Órdenes `entreno` con `mover` y `cambiar`.
+- 23-12-2026: «🔖 Para no olvidar» en Mi día: revisiones, caducidades y cosas propias, con aviso.

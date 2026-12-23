@@ -24,6 +24,8 @@ const dayName = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'sho
 const dayNum = (d: string) => at(d).getDate();
 const long = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
+import { Datos } from './Datos';
+
 type Edit = { w: Partial<Workout> & { date: string } } | { m: Workout } | { t: Todo } | { e: CalEvent } | null;
 
 export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
@@ -180,6 +182,8 @@ export function MiDia({ doc, onCole, onPlanner, listen, onListened }: {
             onKeyDown={(e) => { if (e.key === 'Enter' && item.trim()) { addShopping(item.split(',')); setItem(''); } }} />
           {shop.some((x) => x.done) && <button className="link" onClick={clearShopping}>Quitar lo ya comprado</button>}
         </section>
+
+        <Datos doc={doc} />
 
         <Gastos doc={doc} />
 

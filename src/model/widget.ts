@@ -1,6 +1,7 @@
 import { itemsBetween } from './mescal';
 import { routineFor } from './rutinas';
 import { birthdays, dayRings, fixedExpenses, weekSummary } from './vida';
+import { datosDue } from './datos';
 import { euros, monthExpenses, total } from './midia';
 import { alertsOverview } from './alerts';
 import { eventsOn, kindInfo, personalEvents } from './calendar';
@@ -132,6 +133,7 @@ function mine(doc: Doc, today: string): WidgetData['mio'] {
     agenda: [
       ...personalEvents(doc, today, until).map((e) => ({ id: e.id, date: e.date < today ? today : e.date, time: e.start ?? '', title: e.title })),
       ...birthdays(doc, today).filter((b) => b.date <= until).map((b) => ({ id: b.id, date: b.date, time: '', title: `🎂 ${b.name}` })),
+      ...datosDue(doc, today, 14).map((x) => ({ id: x.id, date: x.next! < today ? today : x.next!, time: '', title: `🔖 ${x.title}` })),
     ].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)).slice(0, 12),
     shop: shopList(doc).filter((x) => !x.done).map((x) => x.text),
     rings: rings(doc, today),

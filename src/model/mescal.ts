@@ -1,5 +1,6 @@
 // El calendario personal del mes: tus citas, cumpleaños y entrenos, día a día.
 import { personalEvents } from './calendar';
+import { datos } from './datos';
 import { live } from './grading';
 import { sportInfo, workoutText } from './midia';
 import { addDays } from './planner';
@@ -15,6 +16,7 @@ export function itemsBetween(doc: Doc, from: string, to: string): Record<string,
     for (let d = e.date < from ? from : e.date; d <= (e.end ?? e.date) && d <= to; d = addDays(d, 1)) add(d, { kind: 'cita', time: e.start ?? '', title: e.title, event: e });
   }
   for (const b of birthdays(doc, from)) add(b.date, { kind: 'cumple', time: '', title: b.name });
+  for (const x of datos(doc)) if (x.next) add(x.next, { kind: 'cita', time: '', title: `🔖 ${x.title}` });
   for (const w of live(doc.workouts)) {
     if (w.sport !== 'descanso') add(w.date, { kind: 'entreno', time: '', title: `${sportInfo(w.sport).icon} ${Object.values(workoutText(w)).filter(Boolean).join(' · ')}`, done: !!w.done });
   }

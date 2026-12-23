@@ -29,6 +29,7 @@ import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule 
 import { COLLECTIONS } from './types';
 import { addCategory, categories } from './bank';
 import { addBirthday, addMark, birthdays, parseRaceTime, setBudget, setMeal } from './vida';
+import { saveDato } from './datos';
 import { addExpense, addShopping, euros, moveWorkout, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
@@ -38,6 +39,7 @@ type AccionBase =
   | { tipo: 'familia'; grupo: string; tabla: string }
   | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string; personal?: boolean }
   | { tipo: 'entreno'; fecha?: string; deporte?: string; titulo?: string; detalle?: string; hecho?: boolean; borrar?: boolean; mover?: string; cambiar?: boolean }
+  | { tipo: 'dato'; titulo: string; categoria?: any; fecha?: string; km?: number; nota?: string; proxima?: string; proximosKm?: number }
   | { tipo: 'compra'; cosas: string[] }
   | { tipo: 'cumple'; nombre: string; fecha: string }
   | { tipo: 'marca'; tiempo: string; fecha?: string }
@@ -386,6 +388,14 @@ function one(a: Accion, out: Informe, key: string) {
         id: cur?.id ?? `wo_c_${key}`, date, sport, title: a.titulo ?? cur?.title, detail: a.detalle ?? cur?.detail, done: a.hecho ?? cur?.done,
       });
       out.hecho.push(`Entreno del ${d}: ${sportInfo(sport).label}${a.titulo ? ` · ${a.titulo}` : ''}${a.hecho ? ' (hecho)' : ''}.`);
+      return;
+    }
+    case 'dato': {
+      saveDato({
+        cat: a.categoria ?? 'otros', title: String(a.titulo ?? '').trim() || 'Apunte', date: fecha(a.fecha),
+        km: a.km, note: a.nota, next: a.proxima ? fecha(a.proxima) : undefined, nextKm: a.proximosKm,
+      });
+      out.hecho.push(`Para no olvidar: ${a.titulo}.`);
       return;
     }
     case 'compra': {

@@ -1,5 +1,6 @@
 // «Mi día»: lo personal (no del cole). Entrenos, lista de la compra, citas, tareas y «apuntar lo que sea».
 import { saveEvent } from './calendar';
+import { parseDato, saveDato } from './datos';
 import { addBirthday, addMark, parseRaceTime, raceTime } from './vida';
 import { live } from './grading';
 import { addDays, weekday } from './planner';
@@ -176,7 +177,7 @@ export const focusCandidates = (doc: Doc, today: string): Todo[] =>
 
 // ---------- Apuntar lo que sea ----------
 
-export interface Captured { kind: 'compra' | 'entreno' | 'gasto' | 'cita' | 'tarea' | 'cumple' | 'marca'; msg: string }
+export interface Captured { kind: 'dato' | 'compra' | 'entreno' | 'gasto' | 'cita' | 'tarea' | 'cumple' | 'marca'; msg: string }
 
 const list = (s: string) => s.split(/\s*,\s*|\s+y\s+/).map((x) => x.trim()).filter(Boolean);
 const when = (date: string, today: string) => date === today ? 'hoy' : date === addDays(today, 1) ? 'mañana'
@@ -208,6 +209,12 @@ export function capture(input: string, today: string): Captured | null {
   const race = text.match(/^(?:he\s+hecho\s+)?(?:los\s+)?5\s*k(?:m)?\s+(?:en\s+)?(\S+)$/i);
   const secs = race ? parseRaceTime(race[1]) : null;
   if (secs) { addMark(today, secs); return { kind: 'marca', msg: `🏁 5K en ${raceTime(secs)}` }; }
+  // Para no olvidar: «he sacado el coche del taller con 45000 km».
+  const d = parseDato(text, today);
+  if (d) {
+    saveDato(d);
+    return { kind: 'dato', msg: `🔖 Apuntado: ${d.title}${d.km ? ` · ${d.km.toLocaleString('es-ES')} km` : ''}. Revísalo en «Para no olvidar».` };
+  }
   // Gasto.
   const spent = text.match(/^(?:(?:apunta\s+)?(?:un\s+)?gasto(?:\s+de)?|(?:me\s+)?he\s+gastado|gast[eé]|he\s+pagado)\s*:?\s+(.+)$/i);
   const ex = spent && parseExpense(spent[1]);
@@ -248,5 +255,5 @@ export function capture(input: string, today: string): Captured | null {
  */
 export function hasMiDia(doc: Doc): boolean {
   return [doc.workouts, doc.expenses, doc.shopping].some((c) => Object.keys(c ?? {}).length > 0)
-    || Object.keys(doc.settings ?? {}).some((id) => /^(habito_|cumple_|marca5k_|rutina_|menu-|presupuestos)/.test(id));
+    || Object.keys(doc.settings ?? {}).some((id) => /^(habito_|cumple_|marca5k_|rutina_|menu-|presupuestos|dato_)/.test(id));
 }
