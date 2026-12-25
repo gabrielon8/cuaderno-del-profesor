@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { profileOf } from '../model/profile';
-import { assignGameCodes, DEFAULT_GAME_URL, fetchGame, gameConn, parseCodeList, setGameConn } from '../model/game';
+import { assignGameCodes, DEFAULT_GAME_URL, fetchGame, gameConn, gamePanelUrl, parseCodeList, setGameConn } from '../model/game';
 import { todayISO } from '../model/familyLog';
 import {
   actaOf, addMeasure, compose, DEFAULT_TPLS, factsOf, MARKERS, noteOf, patchReport, reviewMeasure, saveTemplates, setActa,
@@ -409,6 +409,7 @@ export function GameDialog({ doc, groupId, onClose }: { doc: Doc; groupId: strin
       <button onClick={onClose}>Cerrar</button>
       <button className="primary" disabled={busy || !url.trim() || !key.trim()} onClick={bring}>{busy ? 'Trayendo…' : 'Traer los datos ahora'}</button>
     </>}>
+      {url.trim() && <p><a className="btn" href={gamePanelUrl(url)} target="_blank" rel="noopener noreferrer">🎮 Abrir el panel del juego ↗</a></p>}
       <div className="card">
         <h3>1. Códigos de los alumnos</h3>
         <p className="hint">Pega la lista de la hoja de códigos del juego (del PDF o del CSV): en cada línea, el alumno y su código. La app pone cada código en el «Usuario juego» de su ficha.</p>

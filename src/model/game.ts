@@ -65,6 +65,9 @@ export function gameConn(): GameConn | null {
     return c?.url && c?.key ? c : null;
   } catch { return null; }
 }
+/** Dirección del panel del profe del juego: la conectada en este dispositivo o, si no hay, la de siempre. Nunca lleva la clave. */
+export const gamePanelUrl = (base = gameConn()?.url ?? DEFAULT_GAME_URL) =>
+  `${base.trim().replace(/\/+$/, '').replace(/\/(profe|index)\.html$/, '')}/profe.html`;
 export function setGameConn(c: GameConn | null) {
   try { if (c) localStorage.setItem(LS, JSON.stringify(c)); else localStorage.removeItem(LS); } catch { /* sin almacenamiento */ }
 }
