@@ -94,3 +94,11 @@ describe('códigos del juego en las fichas', () => {
     expect(st.map((s) => `${s.lastName}, ${s.firstName}`).sort()).toEqual(['Cano Lozano, Marina', 'Espinosa Luna, Karen Sonia', 'Soler Mora, Andres Nil']);
   });
 });
+
+describe('panel del juego', () => {
+  it('lleva al panel del profe, sin la clave', async () => {
+    const { gamePanelUrl } = await import('./game');
+    expect(gamePanelUrl('https://juego.ejemplo.dev/')).toBe('https://juego.ejemplo.dev/profe.html');
+    expect(gamePanelUrl(' https://juego.ejemplo.dev/profe.html ')).toBe('https://juego.ejemplo.dev/profe.html');
+  });
+});

@@ -1,4 +1,6 @@
 import { applyWatchRules } from '../model/watch';
+import { gameConn, gamePanelUrl } from '../model/game';
+import { profileOf } from '../model/profile';
 import { AlertsCard, WatchRules } from './Alerts';
 import { alertsOverview } from '../model/alerts';
 import { useEffect, useRef, useState } from 'react';
@@ -340,6 +342,7 @@ export function App() {
           <button className={v.k === 'planner' ? 'on' : ''} onClick={() => setView({ k: 'planner' })}>🗓 Planificador</button>
           <button className={v.k === 'rubrics' ? 'on' : ''} onClick={() => setView({ k: 'rubrics' })}>▦ Rúbricas</button>
           <button className={v.k === 'curriculum' ? 'on' : ''} onClick={() => setView({ k: 'curriculum' })}>📚 Currículo</button>
+          {(gameConn() || !profileOf(doc).fresh) && <a className="btn" href={gamePanelUrl()} target="_blank" rel="noopener noreferrer" title="Se abre en otra pestaña">🎮 Panel del juego ↗</a>}
           <button className={v.k === 'backups' ? 'on' : ''} onClick={() => setView({ k: 'backups' })}>💾 Copias y datos</button>
         </nav>
         <main className="content"><ReminderBar onOpen={() => setView({ k: 'calendar' })} />{body}</main>
