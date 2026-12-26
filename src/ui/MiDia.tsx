@@ -14,7 +14,7 @@ import { canDictate, dictate } from '../native';
 import { today } from './Attendance';
 import { Gastos } from './Gastos';
 import { MesCal } from './MesCal';
-import { RestBar, RoutineSheet, Rutinas } from './Rutinas';
+import { RestBar, RoutineBox, Rutinas } from './Rutinas';
 import { Cumples, Objetivos, Panel } from './Vida';
 import { birthdays } from '../model/vida';
 import { Modal } from './Modal';
@@ -62,7 +62,7 @@ export function MiDia({ doc, listen, onListened }: {
         <div key={w.id} className="midia-train">
           <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
           {w.detail && <p>{w.detail}</p>}
-          {routineFor(doc, w) && <RoutineSheet doc={doc} routine={routineFor(doc, w)!} date={t} />}
+          {routineFor(doc, w) && <RoutineBox doc={doc} routine={routineFor(doc, w)!} date={t} done={w.done} />}
           <div>
             <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
             <button onClick={() => setEdit({ w })}>Cambiar</button>

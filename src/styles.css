@@ -750,3 +750,4 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-tabs { display: flex; gap: 6px; margin: 8px 0; }
 .midia-tabs button { flex: 1; padding: 8px 4px; }
 .midia-tabs button.on { background: #1f4e79; border-color: #1f4e79; color: #fff; }
+.midia-fold { display: block; width: 100%; margin: 8px 0; }

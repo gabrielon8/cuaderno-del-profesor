@@ -129,6 +129,19 @@ export function RoutineSheet({ doc, routine, date }: { doc: Doc; routine: Routin
   );
 }
 
+/** La hoja plegable: se cierra con un botón (y sola al marcar el entreno como hecho). Se recuerda en este móvil. */
+export function RoutineBox({ doc, routine, date, done }: { doc: Doc; routine: Routine; date: string; done?: boolean }) {
+  const key = `rutina-${date}-${routine.id}-${done ? 'hecha' : ''}`;
+  const [, redraw] = useState(0);
+  const saved = localStorage.getItem('rutina-abierta');
+  const [savedKey, savedValue] = saved?.split('=') ?? [];
+  const open = savedKey === key ? savedValue === '1' : !done;
+  const toggle = () => { localStorage.setItem('rutina-abierta', `${key}=${open ? 0 : 1}`); redraw((n) => n + 1); };
+  if (!open) return <button type="button" className="midia-fold" aria-expanded="false" onClick={toggle}>▼ Ver ejercicios ({routine.ex.length})</button>;
+  const close = <button type="button" className="midia-fold" aria-expanded="true" onClick={toggle}>▲ Cerrar ejercicios</button>;
+  return <>{close}<RoutineSheet doc={doc} routine={routine} date={date} />{close}</>;
+}
+
 export function Rutinas({ doc }: { doc: Doc }) {
   const [edit, setEdit] = useState<{ id?: string; name: string; text: string } | null>(null);
   return (
