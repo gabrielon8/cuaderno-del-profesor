@@ -125,6 +125,7 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
   Para **poner los códigos** en las fichas (de la hoja de códigos del juego): `{ "tipo": "juego", "grupo": "3.º A",
   "codigos": [ { "alumno": "Almagro Ruiz, Dario", "codigo": "HADA-1001" } ] }`. Con `"renombrar": true` deja además el nombre y los apellidos como en la lista («Apellidos, Nombre»; busca primero por el código y luego por el nombre parecido). En la app: Alumnos › «🎮 Juego…» › pegar la lista (y marcar «Cambiar también los nombres»).
 - `reunion`: lo tratado en una reunión del cole: `{ "tipo": "reunion", "titulo": "Claustro", "fecha": "2027-01-14", "hora": "14:00", "acuerdos": "…" }`. Si ese día ya está en el calendario, se añade a ella; si no, se crea. Sale en «📁 Documentación › Cuaderno de reuniones». Para el diario de una clase, `sesion` con `diario`.
+- `hora`: cambia **una** hora del horario semanal sin tocar el resto: `{ "tipo": "hora", "dia": "lunes", "inicio": "12:30", "texto": "MAE" }` (o `grupo` + `asignatura`; `"quitar": true` la deja libre). Úsala en vez de `horario`, que lo sustituye entero.
 - `sesion`: planificador: `{ "tipo": "sesion", "grupo": "3.º A", "asignatura": "Inglés", "fecha": "2027-10-04", "hora": "10:30",
   "titulo": "Pág. 52", "detalle": "…", "deberes": "…", "diario": "lo que se hizo", "hecha": true }`. Sin `hora`, la primera
   sesión de esa asignatura ese día según el horario.

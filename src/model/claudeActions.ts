@@ -14,7 +14,7 @@ import { addSanction, nextSchoolDays, sanctionsOn, setSanctionDone } from './san
 import { NP, childrenOf, colMax, parseGradeInput } from './grading';
 import { addNode, createGroup, createNotebook, removeNotebook, fitSiblingsTo100, removeGroup, renameGroup, setGrade, sortGroupAlpha, suggestedPercent } from './actions';
 import { periodsOf as termPeriods, setGroupObs, setJuntaObs } from './junta';
-import { notebookAt, periodsOf as dayPeriods, replaceTimetable, saveHoliday, saveSession, termRanges } from './planner';
+import { notebookAt, periodsOf as dayPeriods, replaceTimetable, setSlot, saveHoliday, saveSession, termRanges } from './planner';
 import { addActa, syncEventTutoria } from './familyLog';
 import { STEPS, addItem, createChecklist, findItem, findList, findState, markOf, patchChecklist, removeChecklist, setMark, stepKey } from './checklists';
 import { normalizeUrl } from './planner';
@@ -66,6 +66,7 @@ type AccionBase =
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
   | { tipo: 'documento'; clase: 'absentismo' | 'dia' | 'seguimiento' | 'libre'; titulo?: string; plantilla?: string; grupo?: string; alumno: string; fecha?: string; desde?: string; hasta?: string; texto?: string }
   | { tipo: 'cuaderno'; grupo: string; asignatura: string; color?: string; temas?: number; borrar?: boolean }
+  | { tipo: 'hora'; dia: string | number; inicio: string; grupo?: string; asignatura?: string; texto?: string; quitar?: boolean }
   | { tipo: 'horario'; franjas: { inicio: string; fin: string; nombre?: string }[]; clases: { dia: string | number; inicio: string; grupo?: string; asignatura?: string; texto?: string }[] }
   | { tipo: 'grupo'; grupo: string; id?: string; crear?: boolean; curso?: string; nombre?: string; borrar?: boolean }
   | { tipo: 'vigilancia'; nombre: string; grupo?: string; alumno?: string; que: string; cuantas: number; periodo: 'mes' | 'seguidas' | 'dias' | number; tarea?: string; importante?: boolean; aviso?: boolean; quitar?: boolean; activa?: boolean }
@@ -750,6 +751,24 @@ function one(a: Accion, out: Informe, key: string) {
       const id = ex?.id ?? createNotebook(g.id, a.asignatura.trim(), a.temas ?? 0, undefined, `nb_c_${key}`);
       if (a.color) transact('Color del cuaderno', (tx) => tx.patch('notebooks', id, { color: a.color }));
       if (!ex) out.hecho.push(`Cuaderno creado: ${g.name} · ${a.asignatura.trim()}.`);
+      return;
+    }
+    case 'hora': {
+      // Cambia una sola hora del horario semanal, sin tocar lo demás.
+      const names = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'];
+      const day = typeof a.dia === 'number' ? a.dia : names.indexOf(norm(a.dia)) + 1;
+      const p = dayPeriods(getDoc()).find((x) => !x.label && x.start === a.inicio.trim().padStart(5, '0'));
+      if (day < 1 || day > 5 || !p) { out.problemas.push(`Horario: no hay ninguna clase el ${a.dia} a las ${a.inicio}.`); return; }
+      const when = `${['lunes', 'martes', 'miércoles', 'jueves', 'viernes'][day - 1]} ${p.start}`;
+      if (a.quitar) { setSlot(day, p.id, null); out.hecho.push(`Horario: ${when}, libre.`); return; }
+      if (a.grupo && a.asignatura) {
+        const g = findGroup(getDoc(), a.grupo);
+        const nb = g && live(getDoc().notebooks).find((n) => n.groupId === g.id && norm(n.subject) === norm(a.asignatura!));
+        if (!nb) { out.problemas.push(`Horario: no encuentro ${a.grupo} · ${a.asignatura}.`); return; }
+        setSlot(day, p.id, { notebookId: nb.id });
+      } else if (a.texto?.trim()) setSlot(day, p.id, { text: a.texto });
+      else { out.problemas.push(`Horario: falta qué poner el ${when}.`); return; }
+      out.hecho.push(`Horario: ${when}, ${a.texto?.trim() || `${a.asignatura} ${a.grupo}`}.`);
       return;
     }
     case 'horario': {

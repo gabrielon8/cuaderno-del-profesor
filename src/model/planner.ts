@@ -259,10 +259,13 @@ export function replaceTimetable(key: string, periods: { start: string; end: str
   const doc = getDoc();
   transact('Horario semanal', (tx) => {
     for (const s of live(doc.slots)) tx.remove('slots', s.id);
-    for (const p of live(doc.periods)) tx.remove('periods', p.id);
+    // Las franjas que siguen (misma hora de inicio) conservan su id: de él cuelgan las sesiones planificadas.
+    const old = new Map(live(doc.periods).map((p) => [p.start, p.id]));
+    const keep = new Set(periods.map((p) => old.get(p.start)));
+    for (const p of live(doc.periods)) if (!keep.has(p.id)) tx.remove('periods', p.id);
     const ids: Record<string, string> = {};
     periods.sort((a, b) => a.start.localeCompare(b.start)).forEach((p, i) => {
-      const id = `p_c_${key}_${i}`; ids[p.start] = id;
+      const id = old.get(p.start) ?? `p_c_${key}_${i}`; ids[p.start] = id;
       tx.put('periods', { id, start: p.start, end: p.end, ...(p.label ? { label: p.label } : {}), order: i });
     });
     for (const s of slots) {

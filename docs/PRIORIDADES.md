@@ -209,3 +209,4 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 27-12-2026: **Fotos en las clases** (📷 Foto en el planificador, vista de día y ventana de la sesión; JPG, PNG o PDF; se abren a pantalla completa). Van como enlaces `foto:<id>` de la sesión (`src/model/photos.ts`, `src/ui/Photos.tsx`).
 - 27-12-2026: **🙈 Modo privacidad** (botón arriba): solo la clase, sin notas, o un solo alumno. Es una pantalla aparte (`src/ui/Privacy.tsx`): solo lo que se añada ahí lo ven los alumnos.
 - 27-12-2026: modo privacidad **🌫 Notas borrosas**: la app normal con las notas desenfocadas y sin poder tocarlas. Si se añade otro sitio que enseñe notas, ponerle la clase `pv-nota` (o usar una tabla `.grid`, que ya se tapa).
+- 27-12-2026: **MAE** vuelve al horario (lunes 12:30 y jueves 9:00) solo como hora con texto, sin cuaderno ni notas.
