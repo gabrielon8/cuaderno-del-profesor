@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePrivacy } from './privacyState';
 import { ALERT_ICONS, alertsOverview, DEFAULT_RULES, markAlertsSeen, rulesOf, setAlertRules, type AlertRules } from '../model/alerts';
 import { live } from '../model/grading';
 import type { Doc, WatchRule } from '../model/types';
@@ -13,7 +14,10 @@ export function AlertsCard({ doc, groupId, compact, onOpenGroup }: { doc: Doc; g
   const [all, setAll] = useState(false);
   const [rules, setRules] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const list = alertsOverview(doc, today(), groupId);
+  const blur = usePrivacy() === 'blur';
+  const all0 = alertsOverview(doc, today(), groupId);
+  // Con las notas borrosas no se dice quién lleva suspensos.
+  const list = blur ? all0.map((x) => ({ ...x, alerts: x.alerts.filter((a) => a.kind !== 'notas') })).filter((x) => x.alerts.length) : all0;
   if (compact && !list.length) return null;
   const shown = compact && !all ? list.slice(0, 5) : list;
   return (

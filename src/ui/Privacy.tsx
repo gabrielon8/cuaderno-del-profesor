@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { setAttendance } from '../model/actions';
 import { notebookLabel } from '../model/export';
 import { childrenOf, courseValue, fmt, live, nodeValue, termValue } from '../model/grading';
@@ -7,6 +7,7 @@ import { addDays, isDayOff, longDate, notebookAt, periodsOf, sessionAt, slotAt, 
 import type { AttendanceStatus, Doc, Node, Student } from '../model/types';
 import { today } from './Attendance';
 import { DialogHost } from './dialogs';
+import { PRIVACY_MODES, setPrivacy, usePrivacy, type PrivacyMode } from './privacyState';
 import { FileViewerHost } from './FileViewer';
 import { Modal } from './Modal';
 import { PhotoHost, PhotoStrip } from './Photos';
@@ -18,28 +19,6 @@ import { RandomPicker, Teams } from './Seating';
 // pantalla aparte que solo contiene lo que pueden ver. Así, lo que se añada a la app en el futuro
 // no se escapa por olvido. Se recuerda en este dispositivo (si se recarga en clase, sigue puesto).
 
-export type PrivacyMode = 'clase' | 'notas' | 'alumno';
-export const PRIVACY_MODES: { k: PrivacyMode; label: string; help: string }[] = [
-  { k: 'clase', label: '📺 Solo la clase', help: 'Para proyectar: las clases de hoy con sus fotos, enlaces y deberes. Ningún dato de alumnos, salvo el nombre al sacar a uno al azar o hacer equipos.' },
-  { k: 'notas', label: '🙈 Sin notas', help: 'La clase, pasar lista y el cuaderno con los nombres, pero con todas las notas tapadas.' },
-  { k: 'alumno', label: '👤 Un solo alumno', help: 'Para enseñarle sus notas a un alumno en tu mesa sin que vea las de los demás.' },
-];
-const KEY = 'cuaderno-privacidad';
-const read = (): PrivacyMode | null => { try { const v = localStorage.getItem(KEY); return PRIVACY_MODES.some((m) => m.k === v) ? (v as PrivacyMode) : null; } catch { return null; } };
-let mode: PrivacyMode | null = read();
-let held: (() => void)[] = [];
-const subs = new Set<() => void>();
-export const isPrivate = () => mode !== null;
-export function setPrivacy(m: PrivacyMode | null) {
-  mode = m;
-  try { if (m) localStorage.setItem(KEY, m); else localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
-  subs.forEach((s) => s());
-  if (!m) { const h = held; held = []; h.forEach((f) => f()); }
-}
-/** Avisos que pueden llevar datos de alumnos: con la privacidad puesta esperan a que se quite. */
-export function whenPublic(f: () => void) { if (mode) held.push(f); else f(); }
-export const usePrivacy = () => useSyncExternalStore((l) => (subs.add(l), () => subs.delete(l)), () => mode);
-
 function Modes({ cur, onPick }: { cur?: PrivacyMode; onPick: (m: PrivacyMode) => void }) {
   return <div className="pv-modes">{PRIVACY_MODES.map((m) => (
     <button key={m.k} className={m.k === cur ? 'primary' : ''} onClick={() => onPick(m.k)}><b>{m.label}</b><small>{m.help}</small></button>))}</div>;
@@ -47,10 +26,13 @@ function Modes({ cur, onPick }: { cur?: PrivacyMode; onPick: (m: PrivacyMode) =>
 
 export function PrivacyButton() {
   const [open, setOpen] = useState(false);
+  const cur = usePrivacy();
+  // Con las notas borrosas, el mismo botón las vuelve a enseñar.
+  if (cur === 'blur') return <button className="pv-exit" title="Quitar el modo privacidad y volver a ver las notas" onClick={() => setPrivacy(null)}>👁 Ver notas</button>;
   return <>
     <button className="icon" title="Modo privacidad: abrir el cuaderno delante de los alumnos" aria-label="Modo privacidad" onClick={() => setOpen(true)}>🙈</button>
     {open && <Modal title="🙈 Modo privacidad" onClose={() => setOpen(false)} actions={<button onClick={() => setOpen(false)}>Cancelar</button>}>
-      <p>Elige qué se ve en la pantalla. Para volver, pulsa «Salir» arriba a la derecha.</p>
+      <p>Elige qué se ve en la pantalla. Se quita con el botón de arriba a la derecha.</p>
       <Modes onPick={(m) => { setOpen(false); setPrivacy(m); }} />
     </Modal>}
   </>;

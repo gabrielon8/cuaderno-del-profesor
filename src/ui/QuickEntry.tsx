@@ -162,7 +162,7 @@ export function QuickEntry({ doc, col, students, start, notebook, onClose }: {
         <div className="qe-who">
           <div className="qe-name">{s.firstName} <b>{s.lastName}</b></div>
           <div className="qe-tags">
-            {s.dea && <span className="tag">DEA</span>}
+            {s.dea && <span className="tag dea">DEA</span>}
             {s.compensatoria?.includes(notebook.id) && <span className="tag comp">Compensatoria</span>}
             {hasValue(g) ? <span className="hint">Ahora: <b>{shownValue(g)}</b>{current10 !== null && max !== 10 ? ` (${fmt(current10)} sobre 10)` : ''}</span> : <span className="hint">Sin nota</span>}
           </div>

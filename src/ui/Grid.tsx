@@ -1,3 +1,4 @@
+import { isBlurred, usePrivacy } from './privacyState';
 import { bandFor, bandsOf } from '../model/colors';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setComment, setGrade, updateNotebook, updateTerm } from '../model/actions';
@@ -97,6 +98,8 @@ type SortMode = 'list' | 'name' | 'grade';
 const SORT_LABEL: Record<SortMode, string> = { list: 'Orden de lista', name: 'Apellidos A-Z', grade: 'Nota (de mayor a menor)' };
 
 function useStudents(doc: Doc, groupId: string, sort: SortMode, gradeOf: (s: Student) => number | null) {
+  // Con las notas borrosas, el orden por nota las delataría.
+  if (usePrivacy() === 'blur' && sort === 'grade') sort = 'list';
   const base = live(doc.students).filter((s) => s.groupId === groupId);
   if (sort === 'name') return base.sort((a, b) => a.lastName.localeCompare(b.lastName, 'es') || a.firstName.localeCompare(b.firstName, 'es'));
   if (sort === 'grade') return base.sort((a, b) => (gradeOf(b) ?? -1) - (gradeOf(a) ?? -1));
@@ -108,7 +111,7 @@ function NameCell({ s, notebook }: { s: Student; notebook: Notebook }) {
     <th className="sticky-col name-cell clickable" title="Ver ficha del alumno" onClick={() => openStudent(s.id, notebook.id)}>
       {s.photo && <img src={s.photo} alt="" className="avatar" />}
       <span>{listName(s)}</span>
-      {s.dea && <span className="tag" title="DEA">DEA</span>}
+      {s.dea && <span className="tag dea" title="DEA">DEA</span>}
       {s.compensatoria?.includes(notebook.id) && <span className="tag comp" title="Compensatoria">C</span>}
     </th>
   );
@@ -163,6 +166,9 @@ export function Grid({ doc, notebook, termId, onEditNode, onAddInside, onEditFin
   useLayoutEffect(() => {
     const t = tableRef.current;
     if (!t) return;
+    // Notas borrosas: las casillas no se pueden tocar, ni con el ratón ni con el tabulador.
+    const off = isBlurred();
+    t.querySelectorAll<HTMLElement>('tbody td').forEach((td) => td.toggleAttribute('inert', off));
     const place = () => t.querySelectorAll<HTMLTableRowElement>('thead tr').forEach((tr) =>
       tr.querySelectorAll<HTMLElement>(':scope > th').forEach((th) => { th.style.top = `${tr.offsetTop}px`; }));
     place();

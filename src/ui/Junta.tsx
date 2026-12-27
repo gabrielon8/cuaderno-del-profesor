@@ -81,7 +81,7 @@ export function NotebookJunta({ doc, nb }: { doc: Doc; nb: Notebook }) {
             {rows.map((r, i) => (
               <tr key={r.s.id}>
                 <td>{i + 1}</td>
-                <td>{fullName(r.s)}{r.comp && <span className="tag comp" title="Compensatoria">C</span>}{r.s.dea && <span className="tag">DEA</span>}</td>
+                <td>{fullName(r.s)}{r.comp && <span className="tag comp" title="Compensatoria">C</span>}{r.s.dea && <span className="tag dea">DEA</span>}</td>
                 <td className="num">{fmt(r.decimal, 2)}</td>
                 <td className="num">{fmt(r.rounded)}</td>
                 <td className="num jcell">

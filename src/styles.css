@@ -352,6 +352,12 @@ ul.links li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
 .ph-stage img { display: inline-block; vertical-align: top; }
 .ph-stage.fit { overflow: hidden; }
 .ph-stage.fit img { width: 100%; height: 100%; object-fit: contain; }
+/* Modo «Notas borrosas»: se tapa el contenido, sus colores, los avisos al pasar el ratón y la edición */
+.pv-blur .grid td, .pv-blur .pv-nota, .pv-blur .pv-textos textarea { filter: blur(8px) grayscale(1); pointer-events: none; user-select: none; -webkit-user-select: none; }
+.pv-blur .grid td { background: #fff !important; overflow: hidden; }
+.pv-blur .grid td, .pv-blur .grid td * { color: #555 !important; }
+.pv-blur .tag.dea, .pv-blur .tag.comp, .pv-blur .grid .h-quick, .pv-blur .alert-chip.k-notas, .pv-blur .grid .comment-mark { display: none; }
+.pv-exit { background: #ffd54f; color: #222; border-color: #ffd54f; font-weight: 600; white-space: nowrap; }
 /* Modo privacidad */
 .pv-class { font-size: 18px; }
 .pv-class .card { border-left: 10px solid #1f4e79; }

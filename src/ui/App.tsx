@@ -45,7 +45,8 @@ import { Students } from './Students';
 import { DialogHost } from './dialogs';
 import { FileViewerHost } from './FileViewer';
 import { PhotoHost } from './Photos';
-import { PrivacyButton, PrivateShell, usePrivacy, whenPublic } from './Privacy';
+import { PrivacyButton, PrivateShell } from './Privacy';
+import { usePrivacy, whenPublic } from './privacyState';
 import { StudentFileHost } from './StudentFile';
 import { ClassroomPlan } from './Seating';
 import { loadDemo } from '../model/demo';
@@ -179,7 +180,7 @@ export function App() {
   }, []);
 
   // Modo privacidad: se pinta otra pantalla aparte, que solo tiene lo que pueden ver los alumnos.
-  if (privacy) return <PrivateShell doc={doc} mode={privacy} />;
+  if (privacy && privacy !== 'blur') return <PrivateShell doc={doc} mode={privacy} />;
 
   const groups = live(doc.groups).sort((a, b) => a.order - b.order);
   const notebooksOf = (gid: string) => live(doc.notebooks).filter((n) => n.groupId === gid).sort((a, b) => a.order - b.order);
@@ -225,7 +226,7 @@ export function App() {
         </div>
         {termId === 'final' ? <FinalGrid doc={doc} notebook={nb} onEditFinal={setEditFinal} />
           : termId === 'criterios' ? <CriteriaGrid doc={doc} nb={nb} />
-          : termId === 'junta' ? <NotebookJunta doc={doc} nb={nb} />
+          : termId === 'junta' ? <div className="pv-nota"><NotebookJunta doc={doc} nb={nb} /></div>
           : termId === 'diario' ? <Diary doc={doc} nb={nb} onOpenPlanner={() => setView({ k: 'planner' })} {...nav} />
           : termId && <><WeightWarnings doc={doc} termId={termId} /><Grid doc={doc} notebook={nb} termId={termId} onEditNode={setEditNode} onAddInside={setAddInside} onEditFinal={() => setEditFinal(termId)} /></>}
         {isTerm && <p className="hint">Toca una cabecera para editarla o añadir columnas dentro. Mantén pulsada una celda (o clic derecho) para añadir un comentario.</p>}
@@ -249,7 +250,7 @@ export function App() {
           <button onClick={() => setDialog({ groupSettings: g.id })}>⚙ Grupo</button>
           <button className="ask" onClick={() => setDialog({ requests: { groupId: g.id } })}>✦ Pedir a Claude</button>
         </div>
-        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'castigos' ? <SanctionsView doc={doc} groupId={g.id} /> : v.tab === 'vigilar' ? <div className="panel"><AlertsCard doc={doc} groupId={g.id} /><WatchRules doc={doc} groupId={g.id} /></div> : v.tab === 'junta' ? <GroupJunta doc={doc} groupId={g.id} /> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
+        {v.tab === 'students' ? <Students doc={doc} groupId={g.id} /> : v.tab === 'plano' ? <ClassroomPlan doc={doc} groupId={g.id} /> : v.tab === 'listas' ? <ChecklistsView doc={doc} groupId={g.id} /> : v.tab === 'familias' ? <FamiliesView doc={doc} groupId={g.id} /> : v.tab === 'castigos' ? <SanctionsView doc={doc} groupId={g.id} /> : v.tab === 'vigilar' ? <div className="panel"><AlertsCard doc={doc} groupId={g.id} /><WatchRules doc={doc} groupId={g.id} /></div> : v.tab === 'junta' ? <div className="pv-nota"><GroupJunta doc={doc} groupId={g.id} /></div> : <Attendance key={v.date ?? ''} doc={doc} groupId={g.id} initialDate={v.date} />}
       </>
     );
   } else if (v.k === 'planner') {
@@ -274,7 +275,7 @@ export function App() {
     body = <div className="panel panel-wide"><MiDia doc={doc} listen={listen} onListened={() => setListen(false)} /></div>;
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
-    body = <PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} />;
+    body = <div className="pv-textos"><PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} /></div>;
   } else if (v.k === 'todos') {
     title = 'Tareas';
     body = <div className="panel"><TodoBoard doc={doc} /></div>;

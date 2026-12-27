@@ -73,7 +73,7 @@ function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebook
         <div>
           <div className="hint">{doc.groups[s.groupId]?.name} · nº {idx + 1}</div>
           <div className="row">
-            {s.dea && <span className="tag">DEA</span>}
+            {s.dea && <span className="tag dea">DEA</span>}
             {f.subjects.filter((x) => x.comp).map((x) => <span key={x.nb.id} className="tag comp">Compensatoria {x.nb.subject}</span>)}
             <span className="tag pos">👍 {pos}</span><span className="tag neg">👎 {neg}</span>
             <span className="tag">Faltas {f.attendance.F + f.attendance.FJ} · Retrasos {f.attendance.R}</span>
@@ -104,7 +104,7 @@ function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebook
       {noteDraft && <NoteEditor doc={doc} n={noteDraft} onClose={() => setNoteDraft(null)} />}
       {pdf && <StudentPdfDialog doc={doc} studentId={id} onClose={() => setPdf(false)} />}
 
-      {tab === 'notas' && <>
+      {tab === 'notas' && <div className="pv-nota">
         {!f.subjects.length && <p className="hint">El grupo aún no tiene cuadernos.</p>}
         {!!f.subjects.length && (
           <div className="scroll-x"><table className="list sf-grades">
@@ -131,7 +131,7 @@ function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebook
             <li key={x.nb.id + i}><small className="hint">{x.nb.subject} · {c.term} · {c.column}</small><br />{c.text}</li>
           )))}</ul>
         </>}
-      </>}
+      </div>}
 
       {tab === 'anot' && <>
         <div className="sf-add">

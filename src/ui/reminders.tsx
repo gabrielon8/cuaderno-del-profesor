@@ -1,4 +1,4 @@
-import { isPrivate } from './Privacy';
+import { isPrivate } from './privacyState';
 // Avisos de los eventos mientras la app está abierta: notificación del sistema
 // (si se ha dado permiso) y aviso dentro de la app. Con la app cerrada avisa
 // Google Calendar, que lleva los mismos avisos.

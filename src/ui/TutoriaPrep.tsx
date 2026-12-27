@@ -20,7 +20,7 @@ export function TutoriaPrepModal({ studentId, onClose }: { studentId: string; on
       <button className="primary" onClick={onClose}>Cerrar</button>
     </>}>
       <p className="hint">Sale de lo que tienes apuntado (puntos fuertes, a mejorar, anotaciones, comentarios de los exámenes, junta, asistencia, listas y tutorías anteriores). Sin notas numéricas. Si quieres un informe redactado, pídeselo a Claude en el chat: «prepárame la tutoría de {p.name.split(' ')[0]}».</p>
-      <div className="prep">
+      <div className="prep pv-nota">
         <section className="good"><h4>1. Empezar por lo que va bien</h4><List xs={p.good} empty="No hay puntos fuertes apuntados: piensa uno antes de la reunión." /></section>
         {p.subjects.length > 0 && <section><h4>2. Cómo va en cada área</h4><List xs={p.subjects.map((x) => `${x.subject}: ${x.how}${x.comp ? ' (compensatoria)' : ''}`)} /></section>}
         {p.repeated.length > 0 && <section className="work"><h4>3. Lo que se repite (lo más importante)</h4><List xs={p.repeated} /></section>}
