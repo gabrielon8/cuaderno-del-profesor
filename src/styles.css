@@ -751,3 +751,11 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .midia-tabs button { flex: 1; padding: 8px 4px; }
 .midia-tabs button.on { background: #1f4e79; border-color: #1f4e79; color: #fff; }
 .midia-fold { display: block; width: 100%; margin: 8px 0; }
+.diary-box { width: 100%; margin-top: 6px; resize: vertical; background: #fff; }
+.week-diary h3 { margin: 16px 0 6px; }
+.week-diary h3.today { color: var(--blue); text-decoration: underline; }
+.doc-card { margin: 10px 0; }
+.doc-card .row { margin: 0; }
+.doc-bar { height: 8px; border-radius: 4px; background: #e6ebf0; margin: 8px 0 4px; overflow: hidden; }
+.doc-bar span { display: block; height: 100%; background: #2e7d32; }
+.doc-card details { margin-top: 6px; }

@@ -442,6 +442,8 @@ export interface CalEvent extends Meta {
   studentId?: string;
   place?: string;
   notes?: string;
+  /** Reuniones: qué se trató y qué se acordó (sale en «📁 Documentación»; no se sube a Google Calendar). */
+  acuerdos?: string;
   /** Avisos: minutos antes del inicio (en eventos de todo el día, antes de las 0:00 de ese día). Vacío = sin aviso. */
   remind?: number[];
   /** Id en Google Calendar de los eventos que se crearon allí (los creados en la app usan un id derivado del suyo). */

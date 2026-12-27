@@ -176,11 +176,11 @@ export async function exportPdf(doc: Doc, nb: Notebook, termId: string) {
 
 // ---------- Currículo, planificador y cuaderno de clase ----------
 
-async function newPdf(orientation: 'landscape' | 'portrait') {
+export async function newPdf(orientation: 'landscape' | 'portrait') {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   return { pdf: new jsPDF({ orientation, unit: 'mm', format: 'a4' }), autoTable };
 }
-const HEAD = { fillColor: [31, 78, 121] as [number, number, number] };
+export const HEAD = { fillColor: [31, 78, 121] as [number, number, number] };
 
 /** Notas por competencia específica y criterio (pestaña «Competencias»). */
 export async function exportCriteriaPdf(doc: Doc, nb: Notebook, cur: Curriculum, period: string) {

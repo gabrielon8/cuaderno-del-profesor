@@ -50,6 +50,7 @@ import { loadDemo } from '../model/demo';
 import { needsWelcome, Welcome } from './Welcome';
 import { CriteriaGrid, CurriculumBrowser } from './Curriculum';
 import { Diary } from './Diary';
+import { DocsView } from './Docs';
 import { NotebookJunta } from './Junta';
 import { GroupJunta } from './Informes';
 import { Planner, notebookColor } from './Planner';
@@ -68,7 +69,8 @@ type View =
   | { k: 'home' }
   | { k: 'backups' }
   | { k: 'rubrics' }
-  | { k: 'planner' }
+  | { k: 'planner'; date?: string; mode?: 'day' | 'diary' }
+  | { k: 'docs' }
   | { k: 'calendar'; eventId?: string }
   | { k: 'todos' }
   | { k: 'midia' }
@@ -136,6 +138,7 @@ export function App() {
       else if (o.startsWith('nb:')) setView({ k: 'notebook', notebookId: o.slice(3) });
       else if (o === 'tareas') setView({ k: 'todos' });
       else if (o === 'planificador') setView({ k: 'planner' });
+      else if (o.startsWith('dia:')) setView({ k: 'planner', date: o.slice(4), mode: 'day' });
       else if (o === 'imprimir') setView({ k: 'prints' });
       else if (o.startsWith('vigilar:')) setView({ k: 'group', groupId: o.slice(8), tab: 'vigilar' });
       else if (o.startsWith('evento:')) setView({ k: 'calendar', eventId: o.slice(7) });
@@ -245,8 +248,12 @@ export function App() {
     );
   } else if (v.k === 'planner') {
     title = 'Planificador';
-    body = <Planner doc={doc} onOpenNotebook={(id) => setView({ k: 'notebook', notebookId: id })}
+    body = <Planner key={`${v.date ?? ''}${v.mode ?? ''}`} doc={doc} initialDate={v.date} initialMode={v.mode} onDocs={() => setView({ k: 'docs' })} onOpenNotebook={(id) => setView({ k: 'notebook', notebookId: id })}
       onAttendance={(groupId, date) => setView({ k: 'group', groupId, tab: 'attendance', date })} />;
+  } else if (v.k === 'docs') {
+    title = 'Documentación';
+    body = <DocsView doc={doc} onDay={(date, mode) => setView({ k: 'planner', date, mode })}
+      onAttendance={(date, groupId) => { const g = groupId ?? live(doc.groups).sort((a, b) => a.order - b.order)[0]?.id; if (g) setView({ k: 'group', groupId: g, tab: 'attendance', date }); }} />;
   } else if (v.k === 'calendar') {
     title = 'Calendario';
     body = <CalendarView key={v.eventId ?? ''} doc={doc} initialEvent={v.eventId} />;
@@ -341,6 +348,7 @@ export function App() {
           <button className={v.k === 'resources' ? 'on' : ''} onClick={() => setView({ k: 'resources' })}>📎 Recursos</button>
           <button className={v.k === 'calendar' ? 'on' : ''} onClick={() => setView({ k: 'calendar' })}>📅 Calendario</button>
           <button className={v.k === 'planner' ? 'on' : ''} onClick={() => setView({ k: 'planner' })}>🗓 Planificador</button>
+          <button className={v.k === 'docs' ? 'on' : ''} onClick={() => setView({ k: 'docs' })}>📁 Documentación</button>
           <button className={v.k === 'rubrics' ? 'on' : ''} onClick={() => setView({ k: 'rubrics' })}>▦ Rúbricas</button>
           <button className={v.k === 'curriculum' ? 'on' : ''} onClick={() => setView({ k: 'curriculum' })}>📚 Currículo</button>
           {(gameConn() || !profileOf(doc).fresh) && <a className="btn" href={gamePanelUrl()} target="_blank" rel="noopener noreferrer" title="Se abre en otra pestaña">🎮 Panel del juego ↗</a>}

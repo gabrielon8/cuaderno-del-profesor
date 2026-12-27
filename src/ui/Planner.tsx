@@ -16,6 +16,7 @@ import { ask, notify } from './dialogs';
 import { Modal, PromptModal } from './Modal';
 import { TodoBoard } from './Todos';
 import { pendingTodos, urgentCount } from '../model/todos';
+import { dayClasses, saveClassNote, type ClassEntry } from '../model/classReport';
 import { eventsOn, eventTime, kindInfo } from '../model/calendar';
 
 /** Eventos del calendario de ese día, en pequeño. */
@@ -53,9 +54,9 @@ export function allNotebooks(doc: Doc) {
 interface Nav { onOpenNotebook: (id: string) => void; onAttendance: (groupId: string, date: string) => void }
 
 /** Planificador semanal: horario de lunes a viernes con lo que toca en cada sesión. */
-type Mode = 'day' | 'week';
+type Mode = 'day' | 'week' | 'diary';
 const loadMode = (): Mode => {
-  try { const m = localStorage.getItem('cuaderno-planner-mode'); if (m === 'day' || m === 'week') return m; } catch { /* sin almacenamiento */ }
+  try { const m = localStorage.getItem('cuaderno-planner-mode'); if (m === 'day' || m === 'week' || m === 'diary') return m; } catch { /* sin almacenamiento */ }
   return typeof window !== 'undefined' && window.innerWidth < 700 ? 'day' : 'week';
 };
 /** Siguiente (dir 1) o anterior (dir -1) día de lunes a viernes. */
@@ -63,10 +64,10 @@ const schoolDay = (d: string, dir: 1 | -1) => { let x = addDays(d, dir); while (
 /** Si cae en fin de semana, el lunes siguiente. */
 const toSchoolDay = (d: string) => (weekday(d) > 5 ? schoolDay(d, 1) : d);
 
-export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
-  const [mode, setModeRaw] = useState<Mode>(loadMode);
+export function Planner({ doc, initialDate, initialMode, onDocs, ...nav }: { doc: Doc; initialDate?: string; initialMode?: Mode; onDocs?: () => void } & Nav) {
+  const [mode, setModeRaw] = useState<Mode>(() => initialMode ?? loadMode());
   const setMode = (m: Mode) => { setModeRaw(m); try { localStorage.setItem('cuaderno-planner-mode', m); } catch { /* sin almacenamiento */ } };
-  const [date, setDate] = useState(() => toSchoolDay(today()));
+  const [date, setDate] = useState(() => toSchoolDay(initialDate ?? today()));
   const monday = weekStart(date);
   const [editTimetable, setEditTimetable] = useState(false);
   const [showTodos, setShowTodos] = useState(false);
@@ -100,8 +101,9 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
         <div className="seg">
           <button className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>Día</button>
           <button className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>Semana</button>
+          <button className={mode === 'diary' ? 'on' : ''} onClick={() => setMode('diary')}>📖 Diario</button>
         </div>
-        <div className="navgrp">{mode === 'week' ? <>
+        <div className="navgrp">{mode !== 'day' ? <>
           <button onClick={() => setDate(addDays(date, -7))} aria-label="Semana anterior">◀</button>
           <b>{shortDate(days[0])} – {shortDate(days[4])}</b>
           <button onClick={() => setDate(addDays(date, 7))} aria-label="Semana siguiente">▶</button>
@@ -110,18 +112,19 @@ export function Planner({ doc, ...nav }: { doc: Doc } & Nav) {
           <b className="day-title">{longDate(date)}</b>
           <button onClick={() => setDate(schoolDay(date, 1))} aria-label="Día siguiente">▶</button>
         </>}</div>
-        <button onClick={() => setDate(toSchoolDay(t))} disabled={mode === 'week' ? monday === weekStart(t) : date === toSchoolDay(t)}>Hoy</button>
+        <button onClick={() => setDate(toSchoolDay(t))} disabled={mode !== 'day' ? monday === weekStart(t) : date === toSchoolDay(t)}>Hoy</button>
         <input type="date" aria-label="Ir a la fecha" value={date} onChange={(e) => e.target.value && setDate(toSchoolDay(e.target.value))} />
         <span className="spacer" />
         <button onClick={() => setEditTimetable(true)}>🕘 Horario</button>
         <button className={`todo-chip inline${urg.overdue ? ' late' : urg.today ? ' today' : ''}`} onClick={() => setShowTodos(true)}>✅ Tareas{nTodo ? <b> {nTodo}</b> : null}</button>
+        {onDocs && <button onClick={onDocs}>📁 Documentación</button>}
         <button onClick={() => setPdfOpen(true)}>⬇ PDF…</button>
       </div>
       {!Object.values(doc.slots).some((x) => !x._del) && <div className="info-box">
         <b>Configura tu horario una sola vez</b> y se repetirá todas las semanas del curso. Después solo tendrás que poner el título de cada sesión.
         <button className="primary" onClick={() => setEditTimetable(true)}>🕘 Configurar horario</button>
       </div>}
-      {mode === 'day' ? <DayView doc={doc} date={date} onOpen={(periodId) => setOpen({ date, periodId })}
+      {mode === 'diary' ? <WeekDiary doc={doc} days={days} onOpen={(d, periodId) => setOpen({ date: d, periodId })} /> : mode === 'day' ? <DayView doc={doc} date={date} onOpen={(periodId) => setOpen({ date, periodId })}
         onAttendance={nav.onAttendance} onDayOff={() => setOffFor(date)} /> : <>
       <div className="grid-wrap">
         <table className="planner">
@@ -354,6 +357,53 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
   );
 }
 
+/** «Qué se hizo» de una clase: se escribe ahí mismo y se guarda al salir del cuadro. */
+function DiaryBox({ date, c }: { date: string; c: Pick<ClassEntry, 'periodId' | 'notebookId' | 'session'> }) {
+  const cur = c.session?.diary ?? '';
+  return <textarea key={cur} className="diary-box" rows={cur.length > 90 ? 4 : 2} defaultValue={cur} aria-label="Qué se hizo"
+    placeholder="Qué se hizo, cómo fue, qué quedó pendiente…"
+    onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+    onBlur={(e) => e.target.value !== cur && saveClassNote(date, c.periodId, c.notebookId, { diary: e.target.value }, today())} />;
+}
+
+/** 📖 Diario: las clases de la semana seguidas, con lo previsto y el cuadro para escribir qué se hizo. */
+function WeekDiary({ doc, days, onOpen }: { doc: Doc; days: string[]; onOpen: (date: string, periodId: string) => void }) {
+  const [nbId, setNbId] = useState('');
+  const t = today();
+  const list = days.map((d) => ({ d, off: isDayOff(doc, d), cl: dayClasses(doc, d).filter((c) => !nbId || c.notebookId === nbId) }));
+  const past = list.filter((x) => x.d <= t).flatMap((x) => x.cl);
+  const done = past.filter((c) => c.session?.diary?.trim()).length;
+  return (
+    <div className="week-diary">
+      <div className="row wrap">
+        <select value={nbId} onChange={(e) => setNbId(e.target.value)} aria-label="Asignatura">
+          <option value="">Todas las asignaturas</option>
+          {allNotebooks(doc).map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+        </select>
+        {past.length > 0 && <small className="hint">{done === past.length ? '✓ Semana al día' : `${done} de ${past.length} clases escritas`}</small>}
+      </div>
+      {list.map(({ d, off, cl }) => (off || cl.length > 0) && (
+        <section key={d}>
+          <h3 className={d === t ? 'today' : ''}>{longDate(d)}{off && <small> · No lectivo{dayOffNote(doc, d) ? ` · ${dayOffNote(doc, d)}` : ''}</small>}</h3>
+          {cl.map((c) => {
+            const s = c.session;
+            return (
+              <div key={c.periodId} className={`card diary-entry${d > t ? ' future' : ''}`} style={{ borderLeft: `6px solid ${notebookColor(doc, c.notebookId) ?? '#ccc'}` }}>
+                <div className="row"><b>{c.label}</b>{c.time && <small> · {c.time}</small>}<span className="spacer" />
+                  <button className="small" onClick={() => onOpen(d, c.periodId)}>Editar</button></div>
+                {(s?.title || s?.plan) && <p className="d-plan"><small>Previsto:</small> {s.title && <b>{s.title}</b>}{s.title && s.plan ? ' · ' : ''}{s.plan}</p>}
+                {s?.homework && <p className="d-hw"><small>Deberes:</small> {s.homework}</p>}
+                {d <= t || s?.diary ? <DiaryBox date={d} c={c} /> : !s?.title && !s?.plan && <p className="hint">Sin planificar</p>}
+              </div>
+            );
+          })}
+        </section>
+      ))}
+      {list.every((x) => !x.cl.length && !x.off) && <p className="hint">Esta semana no hay clases{nbId ? ' de esta asignatura' : ''}.</p>}
+    </div>
+  );
+}
+
 /** Un solo día: las franjas en vertical, cómodo en el móvil. */
 function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
   doc: Doc; date: string; onOpen: (periodId: string) => void;
@@ -388,7 +438,8 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
               {s?.title && <div className="dv-title">{s.title}</div>}{s?.plan ? <div className="dv-plan">{s.plan}</div> : !s?.title && nb && <div className="hint">Sin planificar · toca para escribir</div>}
               {s?.homework && <div className="p-hw">📝 Deberes: {s.homework}</div>}
               {!!s?.links?.length && <div className="p-links" onClick={(e) => e.stopPropagation()}>{s.links.map((l, i) => <SessionLinkA key={i} l={l} />)}</div>}
-              {s?.diary && <div className="dv-diary">✓ {s.diary}</div>}
+              {nb && date <= today() ? <DiaryBox date={date} c={{ periodId: p.id, notebookId: nb.id, session: s }} />
+                : s?.diary && <div className="dv-diary">✓ {s.diary}</div>}
             </div>
             {nb && <button className="dv-att" onClick={() => onAttendance(nb.groupId, date)}>Pasar lista</button>}
           </div>

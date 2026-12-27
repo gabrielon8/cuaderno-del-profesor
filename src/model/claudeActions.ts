@@ -61,6 +61,7 @@ type AccionBase =
   | { tipo: 'juego'; alumnos?: { codigo: string; apodo?: string; stats: Record<string, Record<string, [number, number]>> }[]; grupo?: string; codigos?: { alumno: string; codigo: string }[]; cambios?: { de: string; a: string }[]; renombrar?: boolean }
   | { tipo: 'informe'; grupo: string; alumno: string; trimestre?: string | number; plantillas?: string[]; junta?: string; familia?: string; medidas?: { texto: string; responsable?: string }[]; rellenar?: boolean }
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
+  | { tipo: 'reunion'; titulo: string; fecha: string; hora?: string; acuerdos: string }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
   | { tipo: 'vacaciones'; nombre: string; desde: string; hasta?: string }
   | { tipo: 'documento'; clase: 'absentismo' | 'dia' | 'seguimiento' | 'libre'; titulo?: string; plantilla?: string; grupo?: string; alumno: string; fecha?: string; desde?: string; hasta?: string; texto?: string }
@@ -685,6 +686,19 @@ function one(a: Accion, out: Informe, key: string) {
       }
       patchReport(gs.g.id, period, s.id, patch, 'Informe desde el chat');
       out.hecho.push(`Informe de ${s.firstName} (${period})${measures.length > (cur?.measures?.length ?? 0) ? ` con ${measures.length - (cur?.measures?.length ?? 0)} medida(s) nueva(s)` : ''}.`);
+      return;
+    }
+    case 'reunion': {
+      // Lo tratado en una reunión: se añade a la del calendario de ese día (la única, o la del mismo título) o se crea.
+      const d = fecha(a.fecha);
+      const same = live(getDoc().events).filter((e) => e.kind === 'reunion' && !e.personal && e.date === d);
+      const hit = same.find((e) => norm(e.title) === norm(a.titulo)) ?? same.find((e) => norm(e.title).includes(norm(a.titulo)) || norm(a.titulo).includes(norm(e.title)));
+      const id = hit?.id ?? `ev_c_${key}`;
+      if (hit?.acuerdos?.includes(a.acuerdos.trim())) return;
+      transact(`Reunión «${a.titulo}» (Claude)`, (tx) => hit
+        ? tx.patch('events', id, { acuerdos: [hit.acuerdos, a.acuerdos.trim()].filter(Boolean).join('\n') })
+        : tx.put('events', { id, title: a.titulo, date: d, kind: 'reunion', ...(a.hora ? { start: a.hora } : {}), acuerdos: a.acuerdos.trim(), remind: [] } as any));
+      out.hecho.push(`Reunión «${hit?.title ?? a.titulo}» del ${d.split('-').reverse().join('/')}: acuerdos apuntados`);
       return;
     }
     case 'sesion': {

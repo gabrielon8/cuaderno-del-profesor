@@ -304,6 +304,9 @@ export function EventEditor({ doc, initial, onClose }: { doc: Doc; initial: Even
       <label className="field"><span>📝 Nota del evento (opcional)</span>
         <textarea rows={5} value={e.notes ?? ''} onChange={(x) => set({ notes: x.target.value })} placeholder={NOTE_HINT[e.kind]} />
       </label>
+      {e.kind === 'reunion' && !e.personal && <label className="field"><span>🤝 Qué se trató y acuerdos</span>
+        <textarea rows={4} value={e.acuerdos ?? ''} onChange={(x) => set({ acuerdos: x.target.value })} placeholder="Se rellena después de la reunión. Sale en 📁 Documentación › Cuaderno de reuniones." />
+      </label>}
       {prep && e.studentId && <TutoriaPrepModal studentId={e.studentId} onClose={() => setPrep(false)} />}
       {e.studentId && doc.students[e.studentId] && (
         <label className="check"><input type="checkbox" checked={toFile} onChange={(x) => setToFile(x.target.checked)} />

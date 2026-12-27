@@ -312,6 +312,7 @@ export function fromGoogle(g: GEvent, existing?: CalEvent, tz = localTz(), silen
   if (groupId) out.groupId = groupId;
   if (notebookId) out.notebookId = notebookId;
   if (studentId) out.studentId = studentId;
+  if (existing?.acuerdos) out.acuerdos = existing.acuerdos;
   if (!priv.cuadernoId) out.gcalId = g.id;
   return out;
 }

@@ -15,7 +15,7 @@ import type { Doc } from './types';
  * Datos del widget «Hoy» del escritorio (app nativa de Android). La app los manda cada vez que cambia
  * algo; el widget elige solo el día de hoy entre los que lleva, así sigue bien aunque no abras la app un día.
  */
-export interface WidgetClass { start: string; end: string; label: string; color?: string; notebookId: string; title?: string }
+export interface WidgetClass { start: string; end: string; label: string; color?: string; notebookId: string; title?: string; /** Widget «Planificador». */ plan?: string; homework?: string }
 export interface WidgetDay { date: string; classes: WidgetClass[] }
 export interface WidgetData {
   made: string;
@@ -62,7 +62,8 @@ export function widgetData(doc: Doc, today: string, days = 21): WidgetData {
     const date = addDays(today, i);
     const classes = dayClasses(doc, date).map((c) => {
       const [start = '', end = ''] = c.time.split('–');
-      return { start, end, label: c.label, color: doc.notebooks[c.notebookId]?.color, notebookId: c.notebookId, title: c.session?.title || undefined };
+      return { start, end, label: c.label, color: doc.notebooks[c.notebookId]?.color, notebookId: c.notebookId, title: c.session?.title || undefined,
+        plan: c.session?.plan?.trim().slice(0, 400) || undefined, homework: c.session?.homework?.trim().slice(0, 200) || undefined };
     });
     if (classes.length) out.push({ date, classes });
   }
