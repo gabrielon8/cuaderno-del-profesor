@@ -1,8 +1,11 @@
 import { eventStartMs, isTaskEvent } from './calendar';
+import { CLASS_TODO, classReportPending, dayClasses } from './classReport';
 import { live } from './grading';
 import { euros } from './midia';
 import { addDays } from './planner';
 import { datos } from './datos';
+import { printSettings } from './prints';
+import { todoEventId } from './todos';
 import { birthdays, fixedExpenses } from './vida';
 import { getDoc, transact } from './store';
 import type { Doc } from './types';
@@ -38,6 +41,7 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
   const out: LocalAlert[] = [];
   const until = now + days * 864e5;
   for (const e of live(doc.events)) {
+    if (e.id === todoEventId(CLASS_TODO)) continue; // sale abajo, para todos los días
     if (!e.remind?.length || (tasksOnly && !isTaskEvent(e.id))) continue;
     const start = eventStartMs(e);
     for (const m of e.remind) {
@@ -60,6 +64,13 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
   const at10 = (date: string, h: string) => Date.parse(`${date}T${h}:00`);
   const today = new Date(now - new Date(now).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const mine = (key: string, when: number, title: string, body: string) => { if (when > now && when <= until) out.push({ id: hashId(`${key}|${when}|${title}`), at: when, title, body, open: 'midia' }); };
+  // «Cerrar el día»: un aviso cada día con clases, aunque no se abra la app entre uno y otro.
+  const pr = printSettings(doc), td = doc.todos[CLASS_TODO];
+  if (pr.clases !== false) for (let i = 0; i <= days; i++) {
+    const d = addDays(today, i), at = at10(d, pr.clasesAt || '14:00');
+    if (at <= now || at > until || !dayClasses(doc, d).length || (td && !td._del && td.done && td.due === d) || !classReportPending(doc, d)) continue;
+    out.push({ id: hashId(`cerrar|${at}`), at, title: '🏁 Cerrar el día', body: 'Lista, qué se hizo en cada clase y deberes. Dos minutos.', open: `cerrar:${d}` });
+  }
   for (const b of birthdays(doc, today)) {
     mine(b.id, at10(addDays(b.date, -1), '19:00'), `🎂 Mañana es el cumple de ${b.name}`, '¿Regalo, mensaje, llamada?');
     mine(b.id, at10(b.date, '09:00'), `🎂 Hoy es el cumple de ${b.name}`, 'Felicítale.');

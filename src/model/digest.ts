@@ -2,6 +2,7 @@
 // lectivos. Se hace con eventos de Google Calendar con aviso: así el móvil avisa aunque la app esté
 // cerrada, sin servidor ni Claude (vale con la versión gratis y en el APK). La app los rehace cada vez
 // que cambian las tareas; los de días ya pasados se quedan como están.
+import { CLASS_TODO } from './classReport';
 import { live } from './grading';
 import { addDays, isDayOff, weekday } from './planner';
 import { getDoc, transact } from './store';
@@ -39,7 +40,7 @@ const plus10 = (t: string) => { const [h, m] = t.split(':').map(Number); const x
 export function digestPlan(doc: Doc, today: string, nowHM: string): CalEvent[] {
   const times = digestTimes(doc);
   if (!times.length) return [];
-  const pend = pendingTodos(doc);
+  const pend = pendingTodos(doc).filter((t) => t.id !== CLASS_TODO); // «Cerrar el día» ya tiene su aviso
   const out: CalEvent[] = [];
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const d = addDays(today, i);

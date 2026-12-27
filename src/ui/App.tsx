@@ -65,6 +65,8 @@ import { ReminderBar, startReminders } from './reminders';
 import { eventsBetween, eventTime, kindInfo } from '../model/calendar';
 import { addDays, longDate } from '../model/planner';
 import { widgetData } from '../model/widget';
+import { openCloseDay } from '../model/closeDay';
+import { CloseDay } from './CloseDay';
 import { isNativeApp, nativeTakeDone, nativeCanNotify, nativeNotifySetup, nativeSchedule, nativeNotifyPermission, nativeTakeLaunch, nativeWidget, onNativeLaunch } from '../native';
 import { alertsVia, localAlerts } from '../model/phoneAlerts';
 
@@ -74,6 +76,7 @@ type View =
   | { k: 'rubrics' }
   | { k: 'planner'; date?: string; mode?: 'day' | 'diary' }
   | { k: 'docs' }
+  | { k: 'close'; date?: string }
   | { k: 'calendar'; eventId?: string }
   | { k: 'todos' }
   | { k: 'midia' }
@@ -130,6 +133,11 @@ export function App() {
     }, 2000);
     return () => clearTimeout(t);
   }, [doc, via]);
+  // «Cerrar el día» se abre desde Inicio, el planificador y su tarea.
+  useEffect(() => {
+    const f = (e: Event) => setView({ k: 'close', date: (e as CustomEvent).detail });
+    window.addEventListener('cuaderno:cerrar-dia', f); return () => window.removeEventListener('cuaderno:cerrar-dia', f);
+  }, []);
   // Al tocar el widget, la app se abre donde toca.
   useEffect(() => {
     if (!isNativeApp()) return;
@@ -143,6 +151,7 @@ export function App() {
       else if (o === 'tareas') setView({ k: 'todos' });
       else if (o === 'planificador') setView({ k: 'planner' });
       else if (o.startsWith('dia:')) setView({ k: 'planner', date: o.slice(4), mode: 'day' });
+      else if (o.startsWith('cerrar:')) setView({ k: 'close', date: o.slice(7) });
       else if (o === 'imprimir') setView({ k: 'prints' });
       else if (o.startsWith('vigilar:')) setView({ k: 'group', groupId: o.slice(8), tab: 'vigilar' });
       else if (o.startsWith('evento:')) setView({ k: 'calendar', eventId: o.slice(7) });
@@ -257,6 +266,10 @@ export function App() {
     title = 'Planificador';
     body = <Planner key={`${v.date ?? ''}${v.mode ?? ''}`} doc={doc} initialDate={v.date} initialMode={v.mode} onDocs={() => setView({ k: 'docs' })} onOpenNotebook={(id) => setView({ k: 'notebook', notebookId: id })}
       onAttendance={(groupId, date) => setView({ k: 'group', groupId, tab: 'attendance', date })} />;
+  } else if (v.k === 'close') {
+    title = 'Cerrar el día';
+    body = <CloseDay doc={doc} date={v.date} onDate={(date) => setView({ k: 'close', date })} onDone={() => setView({ k: 'home' })}
+      onList={(groupId, date) => setView({ k: 'group', groupId, tab: 'attendance', date })} />;
   } else if (v.k === 'docs') {
     title = 'Documentación';
     body = <DocsView doc={doc} onDay={(date, mode) => setView({ k: 'planner', date, mode })}
@@ -531,6 +544,7 @@ function TodayCard({ doc, onOpen, onEvent }: { doc: Doc; onOpen: () => void; onE
         </ul>
       </>}
       <div className="row wrap">
+        {items.some((x) => x.nb) && <button className="primary" onClick={() => openCloseDay(t)}>🏁 Cerrar el día</button>}
         {periods.length > 0 && <button onClick={onOpen}>Abrir planificador</button>}
         {events.length > 0 && <button onClick={() => onEvent('')}>Abrir calendario</button>}
       </div>

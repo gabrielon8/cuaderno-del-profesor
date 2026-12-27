@@ -210,3 +210,4 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 27-12-2026: **🙈 Modo privacidad** (botón arriba): solo la clase, sin notas, o un solo alumno. Es una pantalla aparte (`src/ui/Privacy.tsx`): solo lo que se añada ahí lo ven los alumnos.
 - 27-12-2026: modo privacidad **🌫 Notas borrosas**: la app normal con las notas desenfocadas y sin poder tocarlas. Si se añade otro sitio que enseñe notas, ponerle la clase `pv-nota` (o usar una tabla `.grid`, que ya se tapa).
 - 27-12-2026: **MAE** vuelve al horario (lunes 12:30 y jueves 9:00) solo como hora con texto, sin cuaderno ni notas.
+- 27-12-2026: **🏁 Cerrar el día** (Inicio, Planificador y su tarea): lista, qué se hizo (con dictado), deberes y lo que no dio tiempo, que pasa a la clase siguiente. Sustituye a la tarea «Rellenar el informe de clases»; aviso a las 14:00 los días con clase (lo da la app nativa). Acordado: no añadir más cosas hasta haberla usado un par de semanas en clase.

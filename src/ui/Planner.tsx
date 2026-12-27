@@ -1,3 +1,4 @@
+import { openCloseDay } from '../model/closeDay';
 import { addSessionPhotos, photoIdOf } from '../model/photos';
 import { PhotoButton, PhotoStrip } from './Photos';
 import { SanctionsLine } from './Sanctions';
@@ -119,6 +120,7 @@ export function Planner({ doc, initialDate, initialMode, onDocs, ...nav }: { doc
         <span className="spacer" />
         <button onClick={() => setEditTimetable(true)}>🕘 Horario</button>
         <button className={`todo-chip inline${urg.overdue ? ' late' : urg.today ? ' today' : ''}`} onClick={() => setShowTodos(true)}>✅ Tareas{nTodo ? <b> {nTodo}</b> : null}</button>
+        <button onClick={() => openCloseDay(mode === 'day' && date <= t ? date : undefined)}>🏁 Cerrar el día</button>
         {onDocs && <button onClick={onDocs}>📁 Documentación</button>}
         <button onClick={() => setPdfOpen(true)}>⬇ PDF…</button>
       </div>

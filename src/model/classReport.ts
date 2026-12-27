@@ -52,7 +52,7 @@ export const classPrintId = (date: string) => `pr_cl_${date}`;
 export const CLASS_TODO = 'td_cl';
 /** Ids de las tareas de antes (una por día): se quitan las que quedan sin hacer. */
 export const classTodoId = (date: string) => `td_cl_${date}`;
-const CLASS_TEXT = '📝 Rellenar el informe de clases (cómo ha ido cada clase) en 🖨 Imprimir';
+export const CLASS_TEXT = '🏁 Cerrar el día: lista, diario y deberes';
 /** ¿Falta poner «cómo ha ido» en alguna clase? */
 export const classReportPending = (doc: Doc, date: string) => dayClasses(doc, date).filter((c) => !c.session?.diary?.trim()).length;
 
@@ -66,13 +66,13 @@ export function applyClassReports(today: string, opts: { at: string }, doc: Doc 
     prints.push({ id: classPrintId(today), kind: 'clases', date: today, time: opts.at, title: 'Informe de clases del día', created: today } as PrintItem);
   }
   let target: string | undefined;
-  for (let i = 0, d = today; i < 14 && !target; i++, d = addDays(d, 1)) {
+  for (let i = 0, d = today; i < 30 && !target; i++, d = addDays(d, 1)) {
     if (!dayClasses(doc, d).length) continue;
     if (d > today || classReportPending(doc, d)) target = d;
   }
   const td = doc.todos[CLASS_TODO];
   const live = td && !td._del ? td : undefined;
-  if (target && !(live?.due === target && (live.done || live.time === opts.at))) {
+  if (target && !(live?.due === target && (live.done || (live.time === opts.at && live.text === CLASS_TEXT)))) {
     const { _ts, _dev, _del, done, doneOn, ...rest } = (live ?? {}) as any;
     todos.push({ ...rest, id: CLASS_TODO, text: CLASS_TEXT, due: target, time: opts.at, phone: true, order: rest.order ?? 0 } as Todo);
   }
@@ -86,7 +86,7 @@ export function applyClassReports(today: string, opts: { at: string }, doc: Doc 
 }
 
 /** Guarda lo trabajado o cómo ha ido una clase (en la planificación) y, si ya está todo, da la tarea por hecha. */
-export function saveClassNote(date: string, periodId: string, notebookId: string, data: { plan?: string; diary?: string }, today: string) {
+export function saveClassNote(date: string, periodId: string, notebookId: string, data: { plan?: string; diary?: string; homework?: string }, today: string) {
   const doc = getDoc();
   const id = sessionId(date, periodId);
   const cur = sessionAt(doc, date, periodId);

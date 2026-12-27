@@ -1,3 +1,5 @@
+import { CLASS_TODO } from '../model/classReport';
+import { openCloseDay } from '../model/closeDay';
 // Lista de tareas, pensada para verse sin buscarla: contador en la barra de arriba
 // (rojo si hay atrasadas), tablero de colores al abrir la app y alta rápida escribiendo
 // como se habla («fotocopias mañana a las 8 !»).
@@ -81,7 +83,7 @@ function TodoItem({ doc, t, onEdit }: { doc: Doc; t: Todo; onEdit: (id: string) 
     <li className={`todo${t.done ? ' done' : ''}${t.important ? ' imp' : ''}`}>
       <button className="todo-check" aria-label={t.done ? 'Marcar como pendiente' : 'Marcar como hecha'}
         onClick={() => toggleTodo(t.id, today())}>{t.done ? '✓' : ''}</button>
-      <button className="todo-body" onClick={() => onEdit(t.id)}>
+      <button className="todo-body" onClick={() => (t.id === CLASS_TODO && t.due && t.due <= today() ? openCloseDay(t.due) : onEdit(t.id))}>
         <span className="todo-text">{t.important && '⭐ '}{t.text}</span>
         <span className="todo-meta">
           {t.due && <span className={late ? 'late' : ''}>{fmt(t.due)}</span>}
