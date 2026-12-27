@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 
 export type PrivacyMode = 'blur' | 'clase' | 'notas' | 'alumno';
 export const PRIVACY_MODES: { k: PrivacyMode; label: string; help: string }[] = [
-  { k: 'blur', label: '🌫 Notas borrosas', help: 'La app de siempre, para moverte por donde quieras, con todas las notas desenfocadas.' },
+  { k: 'blur', label: '🌫 Notas borrosas', help: 'La app de siempre, para moverte por donde quieras, con todas las notas desenfocadas. Si pinchas en un alumno, su ficha enseña solo las suyas.' },
   { k: 'clase', label: '📺 Solo la clase', help: 'Para proyectar: las clases de hoy con sus fotos, enlaces y deberes. Ningún dato de alumnos, salvo el nombre al sacar a uno al azar o hacer equipos.' },
   { k: 'notas', label: '🙈 Sin notas', help: 'Solo la clase, pasar lista y el cuaderno con los nombres y las notas tapadas.' },
   { k: 'alumno', label: '👤 Un solo alumno', help: 'Para enseñarle sus notas a un alumno en tu mesa sin que vea las de los demás.' },

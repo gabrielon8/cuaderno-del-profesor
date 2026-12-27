@@ -1,3 +1,4 @@
+import { usePrivacy } from './privacyState';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { fmt, live } from '../model/grading';
 import { addAnnotation, ANNOTATION_KINDS, removeAnnotation, studentFile, updateAnnotation } from '../model/student';
@@ -32,6 +33,8 @@ const dmy = (d: string) => d.split('-').reverse().join('/');
 
 function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebookId?: string; initialTab?: FileTab }) {
   const { doc } = useStore();
+  // Notas borrosas: en la ficha se ven las de este alumno, para enseñárselas. Sin pasar a otro ni leer lo que anota el maestro.
+  const blur = usePrivacy() === 'blur';
   const s = doc.students[id];
   const [tab, setTab] = useState<FileTab>(initialTab ?? 'notas');
   const [draft, setDraft] = useState<{ kind: Annotation['kind']; text: string; date: string; notebookId?: string }>(
@@ -62,8 +65,8 @@ function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebook
 
   return (
     <Modal wide title={`${s.num ? `${s.num}. ` : ''}${s.firstName} ${s.lastName}`} onClose={close} actions={<>
-      <button onClick={() => go(-1)} disabled={idx <= 0}>◀ Anterior</button>
-      <button onClick={() => go(1)} disabled={idx >= siblings.length - 1}>Siguiente ▶</button>
+      {!blur && <><button onClick={() => go(-1)} disabled={idx <= 0}>◀ Anterior</button>
+      <button onClick={() => go(1)} disabled={idx >= siblings.length - 1}>Siguiente ▶</button></>}
       <span className="spacer" />
       <button onClick={() => setPdf(true)}>PDF de la ficha…</button>
       <button className="primary" onClick={close}>Cerrar</button>
@@ -104,7 +107,7 @@ function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebook
       {noteDraft && <NoteEditor doc={doc} n={noteDraft} onClose={() => setNoteDraft(null)} />}
       {pdf && <StudentPdfDialog doc={doc} studentId={id} onClose={() => setPdf(false)} />}
 
-      {tab === 'notas' && <div className="pv-nota">
+      {tab === 'notas' && <div>
         {!f.subjects.length && <p className="hint">El grupo aún no tiene cuadernos.</p>}
         {!!f.subjects.length && (
           <div className="scroll-x"><table className="list sf-grades">
@@ -113,21 +116,21 @@ function StudentFileModal({ id, notebookId, initialTab }: { id: string; notebook
               <tr key={x.nb.id}>
                 <td>{x.nb.subject}{x.comp && <span className="tag comp" title="Compensatoria">C</span>}</td>
                 {x.periods.map((p) => (
-                  <td key={p.key} title={p.obs ?? ''}>
+                  <td key={p.key} title={blur ? '' : p.obs ?? ''}>
                     {p.junta === null ? <span className="hint">—</span> : <>
                       <b>{fmt(p.junta)}</b> <CalChip n={p.junta} short /> <small className="hint">{fmt(p.decimal, 2)}</small>
                     </>}
-                    {p.obs && <div className="sf-obs">{p.obs}</div>}
+                    {p.obs && <div className="sf-obs pv-nota">{p.obs}</div>}
                   </td>
                 ))}
               </tr>
             ))}</tbody>
           </table></div>
         )}
-        {f.groupObs.map((o) => <p key={o.period}><b>Junta del grupo ({o.period}):</b> {o.text}</p>)}
+        {f.groupObs.map((o) => <p key={o.period} className="pv-nota"><b>Junta del grupo ({o.period}):</b> {o.text}</p>)}
         {f.subjects.some((x) => x.comments.length) && <>
           <h4>Comentarios en el cuaderno</h4>
-          <ul className="sf-list">{f.subjects.flatMap((x) => x.comments.map((c, i) => (
+          <ul className="sf-list pv-nota">{f.subjects.flatMap((x) => x.comments.map((c, i) => (
             <li key={x.nb.id + i}><small className="hint">{x.nb.subject} · {c.term} · {c.column}</small><br />{c.text}</li>
           )))}</ul>
         </>}
