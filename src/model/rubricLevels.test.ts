@@ -59,3 +59,13 @@ describe('rúbrica por orden de Claude', () => {
     expect(live(getDoc().rubrics)).toHaveLength(1);
   });
 });
+
+describe('carpetas de rúbricas', () => {
+  it('agrupa por carpeta y, sin ella, por asignatura', async () => {
+    const m = await import('./rubricLevels');
+    const list = [{ id: 'a', name: 'Speaking', subject: 'Inglés' }, { id: 'b', name: 'Participación' }, { id: 'c', name: 'Cartel', subject: 'Lengua', folder: 'Proyectos' }, { id: 'd', name: 'Lectura', subject: 'Lengua' }];
+    const doc = { rubrics: Object.fromEntries(list.map((r) => [r.id, r])) } as any;
+    expect(m.rubricsByFolder(doc).map((g) => [g.folder, g.rubrics.map((r) => r.name)])).toEqual([['Lengua', ['Lectura']], ['Inglés', ['Speaking']], ['Proyectos', ['Cartel']], ['Otras', ['Participación']]]);
+    expect(m.rubricFolders(doc, ['Vacía'])).toEqual(['Matemáticas', 'Lengua', 'Inglés', 'Sociales', 'Naturales', 'Proyectos', 'Vacía', 'Otras']);
+  });
+});

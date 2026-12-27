@@ -1,3 +1,4 @@
+import { rubricsByFolder } from '../model/rubricLevels';
 import { useRef, useState } from 'react';
 import {
   addNode, COLOR_PRESET, fitSiblingsTo100, suggestedPercent, COLUMN_TYPES, copyNode, fillEmpty, ICON_PRESET, moveNode, newRubricTemplate, removeNode, updateNode,
@@ -45,7 +46,6 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
 
   const term = doc.terms[node.termId];
   const notebook = doc.notebooks[term.notebookId];
-  const rubrics = live(doc.rubrics).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   const targets = live(doc.terms).map((t) => {
     const nb = doc.notebooks[t.notebookId];
     if (!nb || nb._del) return null;
@@ -167,7 +167,7 @@ export function NodeEditor({ doc, node, onClose }: { doc: Doc; node: Node; onClo
         {type === 'rubric' && <label className="field"><span>Rúbrica (de la biblioteca)</span>
           <select value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
             <option value="">— Elige —</option>
-            {rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}{r.subject ? ` · ${r.subject}` : ''}</option>)}
+            {rubricsByFolder(doc).map((g) => <optgroup key={g.folder} label={g.folder}>{g.rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>)}
           </select>
           <div className="row wrap">
             <button className="ask" onClick={() => setAiRubric(true)}>✦ Crear con Claude</button>
@@ -292,7 +292,6 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
   const [aiRubric, setAiRubric] = useState(false);
   const [added, setAdded] = useState('');
   const nb = doc.terms[termId] ? doc.notebooks[doc.terms[termId].notebookId] : undefined;
-  const rubrics = live(doc.rubrics).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   const parent = parentId ? doc.nodes[parentId] : undefined;
   const parentMode = parent?.calc ?? 'weighted';
   const KINDS: { k: Node['kind']; label: string }[] = [
@@ -350,7 +349,7 @@ export function AddNodeForm({ doc, termId, parentId, defaultKind, onDone }: {
           {type === 'rubric' && <label className="field grow"><span>Rúbrica</span>
             <select value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
               <option value="">— Elige —</option>
-              {rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              {rubricsByFolder(doc).map((g) => <optgroup key={g.folder} label={g.folder}>{g.rubrics.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>)}
             </select>
             <div className="row wrap">
               <button className="ask" onClick={() => setAiRubric(true)}>✦ Crear con Claude</button>

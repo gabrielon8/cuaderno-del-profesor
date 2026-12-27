@@ -87,6 +87,18 @@ export function colorFromSets(doc: Doc, levels: RubricLevel[]): RubricLevel[] {
   return levels.map((l) => l.color ? l : { ...l, ...(known.find((k) => k.label.toLowerCase() === l.label.trim().toLowerCase() && k.color)?.color ? { color: known.find((k) => k.label.toLowerCase() === l.label.trim().toLowerCase())!.color } : {}) });
 }
 
-export function rubricFolders(doc: Doc): string[] {
-  return [...new Set(live(doc.rubrics).map((r) => r.folder).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b, 'es'));
+/** Carpetas que salen siempre, como en Recursos. */
+export const RUBRIC_FOLDERS = ['Matemáticas', 'Lengua', 'Inglés', 'Sociales', 'Naturales'];
+export const NO_FOLDER = 'Otras';
+/** Carpeta de una rúbrica: la que se le puso; si no, su asignatura; si no, «Otras». */
+export const rubricFolder = (r: Pick<Rubric, 'folder' | 'subject'>) => r.folder?.trim() || r.subject?.trim() || NO_FOLDER;
+/** Todas las carpetas: las de siempre, las que se usan y «Otras» al final. */
+export function rubricFolders(doc: Doc, extra: string[] = []): string[] {
+  const used = live(doc.rubrics).map(rubricFolder).sort((a, b) => a.localeCompare(b, 'es'));
+  return [...new Set([...RUBRIC_FOLDERS, ...used, ...extra])].filter((f) => f !== NO_FOLDER).concat(NO_FOLDER);
+}
+/** Rúbricas agrupadas por carpeta (solo las que tienen alguna), por orden alfabético dentro. */
+export function rubricsByFolder(doc: Doc, list: Rubric[] = live(doc.rubrics)): { folder: string; rubrics: Rubric[] }[] {
+  const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return rubricFolders(doc).map((folder) => ({ folder, rubrics: sorted.filter((r) => rubricFolder(r) === folder) })).filter((g) => g.rubrics.length);
 }

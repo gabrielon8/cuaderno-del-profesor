@@ -5,7 +5,7 @@ import { duplicateRubric, newRubricTemplate, removeRubric, saveRubric, setRubric
 import { fmt, gradeId, live, rubricScore } from '../model/grading';
 import { getDoc, uid } from '../model/store';
 import { buildRubricPrompt, claudeLink, parseRubricReply } from '../model/rubricAI';
-import { applyLevelSet, BUILTIN_LEVELS, colorFromSets, defaultLevels, levelColor, levelSets, removeLevelSet, rubricFolders, saveLevelSet, setDefaultSet, type LevelSpec } from '../model/rubricLevels';
+import { applyLevelSet, BUILTIN_LEVELS, colorFromSets, defaultLevels, levelColor, levelSets, removeLevelSet, rubricFolder, rubricFolders, rubricsByFolder, saveLevelSet, setDefaultSet, type LevelSpec } from '../model/rubricLevels';
 import { useStore } from '../model/store';
 import type { Doc, Node, Rubric, Student } from '../model/types';
 import { ask, notify } from './dialogs';
@@ -15,18 +15,22 @@ type Draft = Omit<Rubric, '_ts' | '_dev' | '_del'>;
 
 /** Biblioteca de rúbricas: se guardan aparte y se reutilizan en cualquier columna. */
 export function RubricLibrary({ doc }: { doc: Doc }) {
-  const rubrics = live(doc.rubrics).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const rubrics = live(doc.rubrics);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [ai, setAi] = useState(false);
   const [imported, setImported] = useState<{ rubrics: Draft[]; warnings: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
-  const [folder, setFolder] = useState<string | null | undefined>(undefined); // undefined: todas; null: sin carpeta
+  const [folder, setFolder] = useState<string | undefined>(); // undefined: todas
+  const [extra, setExtra] = useState<string[]>([]); // carpetas nuevas, aún vacías
+  const [newFolder, setNewFolder] = useState<string | null>(null); // '': crear; id: crear y mover ahí esa rúbrica
   const [scales, setScales] = useState(false);
-  const folders = rubricFolders(doc);
+  const folders = rubricFolders(doc, extra);
+  const moveTo = (id: string, f: string) => { const cur = getDoc().rubrics[id]; if (cur) saveRubric({ ...cur, folder: f }); };
+  const here = folder ? { folder } : {};
   const uses = (id: string) => live(doc.nodes).filter((n) => n.rubricId === id).length;
-  const shown = rubrics.filter((r) => `${r.name} ${r.subject ?? ''} ${r.folder ?? ''}`.toLowerCase().includes(q.toLowerCase()))
-    .filter((r) => q.trim() || folder === undefined || (folder === null ? !r.folder : r.folder === folder));
+  const shown = rubrics.filter((r) => `${r.name} ${r.subject ?? ''} ${rubricFolder(r)}`.toLowerCase().includes(q.toLowerCase()))
+    .filter((r) => q.trim() || !folder || rubricFolder(r) === folder);
 
   return (
     <div className="panel">
@@ -35,7 +39,7 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
         Para usarlas, crea una columna de tipo «Rúbrica» y elígela.</p>
       <div className="toolbar">
         <button className="ask" onClick={() => setAi(true)}>✦ Crear con Claude</button>
-        <button className="primary" onClick={() => setEditing(newRubricTemplate())}>+ Nueva rúbrica</button>
+        <button className="primary" onClick={() => setEditing({ ...newRubricTemplate(), ...here })}>+ Nueva rúbrica</button>
         <button onClick={() => fileRef.current?.click()}>Importar de Excel / CSV…</button>
         <input ref={fileRef} type="file" accept=".xlsx,.csv" hidden onChange={async (e) => {
           const f = e.target.files?.[0];
@@ -43,7 +47,7 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
           if (!f) return;
           try {
             const res = await parseRubricFile(f, rubrics.length);
-            res.rubrics = res.rubrics.map((r) => ({ ...r, levels: colorFromSets(doc, r.levels), ...(folder ? { folder } : {}) }));
+            res.rubrics = res.rubrics.map((r) => ({ ...r, levels: colorFromSets(doc, r.levels), ...here }));
             if (res.rubrics.length === 1 && !res.warnings.length) setEditing(res.rubrics[0]);
             else setImported(res);
           } catch (err) { notify('No se pudo leer el archivo: ' + (err as Error).message); }
@@ -52,22 +56,30 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
         <button onClick={() => setScales(true)}>🎚 Mis niveles…</button>
         <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      {folders.length > 0 && (
-        <div className="row wrap folder-chips">
-          <button className={`chip ${folder === undefined ? 'on' : ''}`} onClick={() => setFolder(undefined)}>Todas ({rubrics.length})</button>
-          {folders.map((f) => <button key={f} className={`chip ${folder === f ? 'on' : ''}`} onClick={() => setFolder(f)}>📁 {f} ({rubrics.filter((r) => r.folder === f).length})</button>)}
-          {rubrics.some((r) => !r.folder) && <button className={`chip ${folder === null ? 'on' : ''}`} onClick={() => setFolder(null)}>Sin carpeta ({rubrics.filter((r) => !r.folder).length})</button>}
-        </div>
-      )}
-      {shown.map((r) => (
+      <div className="notes-view">
+        <aside className="notes-side">
+          <button className={!folder ? 'on' : ''} onClick={() => setFolder(undefined)}>▦ Todas <small>{rubrics.length || ''}</small></button>
+          {folders.map((f) => <button key={f} className={folder === f ? 'on' : ''} onClick={() => { setFolder(f); setQ(''); }}>📁 {f} <small>{rubrics.filter((r) => rubricFolder(r) === f).length || ''}</small></button>)}
+          <button onClick={() => setNewFolder('')}>+ Carpeta</button>
+        </aside>
+        <section className="notes-main">
+          {rubricsByFolder(doc, shown).map((g) => (
+            <div key={g.folder}>
+              <h3>📁 {g.folder}</h3>
+              {g.rubrics.map((r) => (
         <div key={r.id} className="card">
-          <h3>{r.name} {r.subject && <small>· {r.subject}</small>}{r.folder && folder === undefined && <small className="hint"> · 📁 {r.folder}</small>}</h3>
+          <h3>{r.name} {r.subject && <small>· {r.subject}</small>}</h3>
           <LevelBar levels={r.levels} />
           <p className="hint">{r.criteria.length} criterios · usada en {uses(r.id)} columna(s)</p>
           {r.description && <p>{r.description}</p>}
           <div className="row wrap">
             <button onClick={() => { const { _ts, _dev, _del, ...d } = r; setEditing(structuredClone(d)); }}>Editar</button>
             <button onClick={() => duplicateRubric(r.id)}>Duplicar</button>
+            <label className="row hint">📁 <select aria-label={`Carpeta de ${r.name}`} value={rubricFolder(r)} onChange={(e) => (e.target.value === '__new' ? setNewFolder(r.id) : moveTo(r.id, e.target.value))}>
+              {folders.map((f) => <option key={f} value={f}>{f}</option>)}
+              <option value="__new">+ Carpeta nueva…</option>
+            </select></label>
+            <span className="spacer" />
             <button className="danger" onClick={() => ask(
               uses(r.id)
                 ? `«${r.name}» se usa en ${uses(r.id)} columna(s). Las notas ya puestas se conservan, pero no podrás volver a evaluar con ella. ¿Borrarla?`
@@ -75,10 +87,20 @@ export function RubricLibrary({ doc }: { doc: Doc }) {
             ).then((ok) => ok && removeRubric(r.id))}>Borrar</button>
           </div>
         </div>
-      ))}
-      {!rubrics.length && <p>Aún no hay rúbricas. Crea la primera con «+ Nueva rúbrica».</p>}
+              ))}
+            </div>
+          ))}
+          {!shown.length && rubrics.length > 0 && <p className="hint">{q.trim() ? 'No hay ninguna rúbrica con esas palabras.' : `«${folder}» está vacía. Crea una rúbrica aquí o mueve otra desde su 📁.`}</p>}
+          {!rubrics.length && <p>Aún no hay rúbricas. Crea la primera con «+ Nueva rúbrica».</p>}
+        </section>
+      </div>
+      {newFolder !== null && <PromptModal title="Carpeta nueva" label="Nombre" onOk={(v) => {
+        const n = v.trim(); if (!n) return;
+        const name = folders.find((f) => f.toLowerCase() === n.toLowerCase()) ?? n;
+        if (newFolder) moveTo(newFolder, name); else { setExtra([...extra, name]); setFolder(name); }
+      }} onClose={() => setNewFolder(null)} />}
       {editing && <RubricEditor draft={editing} onClose={() => setEditing(null)} />}
-      {ai && <RubricAIModal onClose={() => setAi(false)} />}
+      {ai && <RubricAIModal onSaved={(id) => folder && moveTo(id, folder)} onClose={() => setAi(false)} />}
       {scales && <LevelSetsModal onClose={() => setScales(false)} />}
       {imported && (
         <Modal title="Importar rúbricas" onClose={() => setImported(null)} actions={<>
@@ -123,7 +145,7 @@ export function RubricEditor({ draft, onClose, onSaved }: { draft: Draft; onClos
       <div className="row wrap">
         <label className="field grow"><span>Nombre</span><input value={r.name} onChange={(e) => set({ name: e.target.value })} /></label>
         <label className="field"><span>Asignatura</span><input value={r.subject ?? ''} onChange={(e) => set({ subject: e.target.value || undefined })} /></label>
-        <label className="field"><span>Carpeta</span><input list="rubric-folders" value={r.folder ?? ''} onChange={(e) => set({ folder: e.target.value.trim() ? e.target.value : undefined })} placeholder="Inglés, Proyectos…" /></label>
+        <label className="field"><span>Carpeta</span><input list="rubric-folders" value={r.folder ?? ''} onChange={(e) => set({ folder: e.target.value.trim() ? e.target.value : undefined })} placeholder={rubricFolder(r)} /></label>
         <datalist id="rubric-folders">{rubricFolders(doc).map((f) => <option key={f} value={f} />)}</datalist>
       </div>
       <div className="row wrap">
