@@ -43,6 +43,7 @@ function addTopic(termId: string, subject: string) {
 }
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
+import { FileViewerHost } from './FileViewer';
 import { StudentFileHost } from './StudentFile';
 import { ClassroomPlan } from './Seating';
 import { loadDemo } from '../model/demo';
@@ -349,6 +350,7 @@ export function App() {
       </div>
 
       <StudentFileHost />
+      <FileViewerHost />
       <DialogHost />
       {editNode && <NodeEditor key={editNode.id} doc={doc} node={editNode} onClose={() => setEditNode(null)} />}
       {addInside && <Modal title={`Añadir dentro de «${addInside.name}»`} onClose={() => setAddInside(null)} actions={<button className="primary" onClick={() => setAddInside(null)}>Hecho</button>}>

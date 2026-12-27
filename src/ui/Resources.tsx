@@ -7,6 +7,7 @@ import { host, newResourceId, prettySize, removeResource, resourceFolders, resou
 import { getDoc, useStore } from '../model/store';
 import type { Doc, Resource, SessionLink } from '../model/types';
 import { ask, notify } from './dialogs';
+import { viewFile } from './FileViewer';
 import { Modal, PromptModal } from './Modal';
 
 type Draft = Omit<Resource, '_ts' | '_dev'>;
@@ -28,10 +29,10 @@ export async function openResource(r: Resource) {
     void nativeSave(await (await fetch(u)).blob(), r.fileName ?? r.title ?? 'archivo').catch(nativeError);
     return;
   }
-  const w = window.open('', '_blank');
+  // Se ve dentro de la app: en una pestaña nueva salía en blanco en algunos navegadores.
   const u = await fileUrl(r.fileId);
-  if (!u) { w?.close(); notify('Este archivo aún no está en este dispositivo ni en Drive. Ábrelo en el dispositivo donde lo subiste y sincroniza.'); return; }
-  if (w) w.location.href = u; else window.open(u, '_blank');
+  if (!u) { notify('Este archivo aún no está en este dispositivo ni en Drive. Ábrelo en el dispositivo donde lo subiste y sincroniza.'); return; }
+  viewFile(await (await fetch(u)).blob(), r.fileName ?? r.title ?? 'archivo');
 }
 
 /** Enlace de una sesión: normal o a un recurso de la biblioteca. */
