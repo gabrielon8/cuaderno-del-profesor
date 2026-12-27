@@ -1,4 +1,4 @@
-import { applyGameRows, assignGameCodes } from './game';
+import { applyGameRows, assignGameCodes, changeGameCodes } from './game';
 import { addStudentDoc, docTemplates } from './prints';
 import { compose, factsOf, noteOf, patchReport, suggestProfiles, templatesOf } from './informe';
 import { describeRule, removeWatchRule, saveWatchRule } from './watch';
@@ -58,7 +58,7 @@ type AccionBase =
   | AccionNotas
   | AccionEstructura
   | { tipo: 'observacion'; grupo: string; alumno: string; texto: string; asignatura?: string; trimestre?: string | number; sustituir?: boolean }
-  | { tipo: 'juego'; alumnos?: { codigo: string; apodo?: string; stats: Record<string, Record<string, [number, number]>> }[]; grupo?: string; codigos?: { alumno: string; codigo: string }[]; renombrar?: boolean }
+  | { tipo: 'juego'; alumnos?: { codigo: string; apodo?: string; stats: Record<string, Record<string, [number, number]>> }[]; grupo?: string; codigos?: { alumno: string; codigo: string }[]; cambios?: { de: string; a: string }[]; renombrar?: boolean }
   | { tipo: 'informe'; grupo: string; alumno: string; trimestre?: string | number; plantillas?: string[]; junta?: string; familia?: string; medidas?: { texto: string; responsable?: string }[]; rellenar?: boolean }
   | { tipo: 'sesion'; grupo: string; asignatura: string; fecha: string; hora?: string; titulo?: string; detalle?: string; deberes?: string; diario?: string; hecha?: boolean }
   | { tipo: 'castigo'; grupo: string; alumnos: string[]; que?: string; motivo?: string; fecha?: string; fechas?: string[]; dias?: number; aviso?: boolean; cumplido?: boolean }
@@ -638,6 +638,12 @@ function one(a: Accion, out: Informe, key: string) {
       return;
     }
     case 'juego': {
+      if (a.cambios?.length) {
+        const c = changeGameCodes(getDoc(), a.cambios);
+        out.hecho.push(`Códigos del juego: ${c.changed} cambiados${c.already ? `, ${c.already} ya estaban` : ''}.`);
+        if (c.unknown.length) out.problemas.push(`Códigos del juego: ningún alumno tiene ${c.unknown.join(', ')}.`);
+        if (!a.codigos?.length && !a.alumnos?.length) return;
+      }
       if (a.codigos?.length) {
         const g = a.grupo ? findGroup(doc, a.grupo) : undefined;
         if (a.grupo && !g) { out.problemas.push(`No encuentro el grupo «${a.grupo}».`); return; }

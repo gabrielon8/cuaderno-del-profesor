@@ -87,6 +87,21 @@ export async function fetchGame(doc: Doc, c: GameConn) {
 
 // ---------- Códigos del juego en las fichas ----------
 
+/** Códigos cambiados en el panel del juego: busca la ficha por el código antiguo y pone el nuevo. */
+export function changeGameCodes(doc: Doc, list: { de: string; a: string }[]) {
+  const norm = (x?: string) => String(x ?? '').trim().toUpperCase();
+  const students = live(doc.students);
+  let already = 0; const unknown: string[] = []; const set: [string, string][] = [];
+  for (const c of list) {
+    const to = norm(c.a); const hit = students.filter((s) => norm(s.gameUser) === norm(c.de));
+    if (norm(c.de) && to && hit.length) hit.forEach((s) => set.push([s.id, to]));
+    else if (to && students.some((s) => norm(s.gameUser) === to)) already++;
+    else unknown.push(norm(c.de));
+  }
+  if (set.length) transact('Códigos del juego cambiados', (tx) => set.forEach(([id, code]) => tx.patch('students', id, { gameUser: code })));
+  return { changed: set.length, already, unknown };
+}
+
 const CODE_RE = /\b([A-ZÁÉÍÓÚÑ]{2,8})\s*[-–]\s*(\d{4})\b/i;
 
 /** Lee la hoja de códigos del juego (pegada del PDF, del CSV o escrita): una línea por alumno con su nombre y su código. */

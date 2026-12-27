@@ -102,3 +102,16 @@ describe('panel del juego', () => {
     expect(gamePanelUrl(' https://juego.ejemplo.dev/profe.html ')).toBe('https://juego.ejemplo.dev/profe.html');
   });
 });
+
+describe('códigos cambiados en el juego', () => {
+  it('pone el nuevo en la ficha que tenía el antiguo', () => {
+    __reset(); const g = createGroup('3.º A');
+    addStudents(g, [{ firstName: 'Ana', lastName: 'Uno', gameUser: 'LUNA-1001' }, { firstName: 'Luis', lastName: 'Dos', gameUser: 'SOL-1002' }] as any);
+    for (const [n, c] of [['Ana', 'LUNA-1001'], ['Luis', 'SOL-1002']]) transact('x', (tx) => tx.patch('students', live(getDoc().students).find((s) => s.firstName === n)!.id, { gameUser: c }));
+    const o = { tipo: 'juego', cambios: [{ de: 'luna-1001', a: 'FARO-2001' }, { de: 'MAR-9999', a: 'OSO-2002' }] } as any;
+    const r = applyAcciones([o], 'cc1');
+    expect(live(getDoc().students).map((s) => s.gameUser).sort()).toEqual(['FARO-2001', 'SOL-1002']);
+    expect(r.problemas.join()).toMatch(/MAR-9999/);
+    expect(applyAcciones([o], 'cc2').hecho.join()).toMatch(/0 cambiados, 1 ya estaban/);
+  });
+});
