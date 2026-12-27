@@ -339,6 +339,28 @@ ul.links li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
 .p-links { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; margin-top: 4px; }
 .p-links a { color: #1f4e79; }
 .modal-bg.on-top { z-index: 1000; }
+/* Fotos de la clase */
+.ph-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-thumb { padding: 0; width: 64px; height: 64px; overflow: hidden; border-radius: 8px; border: 1px solid #0003; background: #fff; font-size: 12px; }
+.ph-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph-strip.big .ph-thumb { width: 190px; height: 190px; font-size: 16px; }
+.dv-side { display: flex; flex-direction: column; gap: 6px; justify-content: center; padding-right: 6px; }
+.ph-view { position: fixed; inset: 0; z-index: 1500; background: #111; color: #fff; display: flex; flex-direction: column; }
+.ph-bar { display: flex; align-items: center; gap: 6px; padding: 6px; padding-top: max(6px, env(safe-area-inset-top)); }
+.ph-bar button { font-size: 18px; min-width: 44px; min-height: 40px; }
+.ph-stage { flex: 1; min-height: 0; overflow: auto; text-align: center; }
+.ph-stage img { display: inline-block; vertical-align: top; }
+.ph-stage.fit { overflow: hidden; }
+.ph-stage.fit img { width: 100%; height: 100%; object-fit: contain; }
+/* Modo privacidad */
+.pv-class { font-size: 18px; }
+.pv-class .card { border-left: 10px solid #1f4e79; }
+.pv-class h2 { margin: 0 0 6px; }
+.pv-class.done-by { opacity: .6; }
+.pv-dot { text-align: center; color: #888; }
+.pv-modes { display: flex; flex-direction: column; gap: 8px; }
+.pv-modes button { text-align: left; padding: 10px 12px; }
+.pv-modes small { display: block; font-weight: 400; }
 
 /* ---------- Calendario de eventos ---------- */
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; }

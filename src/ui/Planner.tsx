@@ -1,3 +1,5 @@
+import { addSessionPhotos, photoIdOf } from '../model/photos';
+import { PhotoButton, PhotoStrip } from './Photos';
 import { SanctionsLine } from './Sanctions';
 import { ResourcePicker, SessionLinkA } from './Resources';
 import { sessionLinkFor } from '../model/resources';
@@ -321,7 +323,7 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
       <fieldset className="field"><legend>Recursos y enlaces</legend>
         <ul className="links">
           {links.map((l, i) => (
-            <li key={i}><SessionLinkA l={l} />
+            <li key={i}>{photoIdOf(l) ? <PhotoStrip links={[l]} /> : <SessionLinkA l={l} />}
               <button className="small" onClick={() => setLinks(links.filter((_, k) => k !== i))} title="Quitar">✕</button></li>
           ))}
         </ul>
@@ -335,6 +337,8 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
           }}>Añadir</button>
           <button onClick={() => setPicking(true)}>📎 De Recursos…</button>
         </div>
+        <div className="row"><PhotoButton onAdd={(ls) => setLinks((cur) => [...cur, ...ls])} />
+          <small className="hint">Páginas del libro, fichas… Se abren en grande en clase.</small></div>
         {picking && <ResourcePicker onClose={() => setPicking(false)} onPick={(r) => { const l = sessionLinkFor(r); if (!links.some((x) => x.url === l.url)) setLinks([...links, l]); }} />}
       </fieldset>
       <label className="field"><span>Qué se hizo (cuaderno de clase)</span>
@@ -437,11 +441,12 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
               <div className="p-subj">{label || 'Libre'}{s?.done && <span className="tag ok">dada</span>}</div>
               {s?.title && <div className="dv-title">{s.title}</div>}{s?.plan ? <div className="dv-plan">{s.plan}</div> : !s?.title && nb && <div className="hint">Sin planificar · toca para escribir</div>}
               {s?.homework && <div className="p-hw">📝 Deberes: {s.homework}</div>}
-              {!!s?.links?.length && <div className="p-links" onClick={(e) => e.stopPropagation()}>{s.links.map((l, i) => <SessionLinkA key={i} l={l} />)}</div>}
+              {!!s?.links?.length && <div className="p-links" onClick={(e) => e.stopPropagation()}>{s.links.filter((l) => !photoIdOf(l)).map((l, i) => <SessionLinkA key={i} l={l} />)}<PhotoStrip links={s.links} /></div>}
               {nb && date <= today() ? <DiaryBox date={date} c={{ periodId: p.id, notebookId: nb.id, session: s }} />
                 : s?.diary && <div className="dv-diary">✓ {s.diary}</div>}
             </div>
-            {nb && <button className="dv-att" onClick={() => onAttendance(nb.groupId, date)}>Pasar lista</button>}
+            {nb && <div className="dv-side"><button className="dv-att" onClick={() => onAttendance(nb.groupId, date)}>Pasar lista</button>
+              <PhotoButton small onAdd={(ls) => addSessionPhotos(date, p.id, ls)} /></div>}
           </div>
         );
       })}

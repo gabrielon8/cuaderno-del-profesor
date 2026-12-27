@@ -44,6 +44,8 @@ function addTopic(termId: string, subject: string) {
 import { Students } from './Students';
 import { DialogHost } from './dialogs';
 import { FileViewerHost } from './FileViewer';
+import { PhotoHost } from './Photos';
+import { PrivacyButton, PrivateShell, usePrivacy, whenPublic } from './Privacy';
 import { StudentFileHost } from './StudentFile';
 import { ClassroomPlan } from './Seating';
 import { loadDemo } from '../model/demo';
@@ -89,6 +91,7 @@ export function App() {
   const { doc, canUndo, canRedo, undoLabel, redoLabel } = useStore();
   const [view, setViewRaw] = useState<View>(loadView);
   const [menu, setMenu] = useState(false);
+  const privacy = usePrivacy();
   const [editNode, setEditNode] = useState<Node | null>(null);
   const [addInside, setAddInside] = useState<Node | null>(null);
   const [editFinal, setEditFinal] = useState<string | null>(null);
@@ -159,8 +162,8 @@ export function App() {
   const setView = (v: View) => { setViewRaw(v); try { localStorage.setItem('cuaderno-view', JSON.stringify(v)); } catch { /* sin almacenamiento */ } setMenu(false); };
 
   // Órdenes de Claude aplicadas al sincronizar: se enseña qué ha hecho.
-  useEffect(() => onClaudeLog((l) => notify(['✦ Claude ha apuntado:', ...l.hecho.map((h) => `• ${h}`),
-    ...(l.problemas.length ? ['', 'No pudo:', ...l.problemas.map((p) => `• ${p}`)] : [])].join('\n'))), []);
+  useEffect(() => onClaudeLog((l) => whenPublic(() => notify(['✦ Claude ha apuntado:', ...l.hecho.map((h) => `• ${h}`),
+    ...(l.problemas.length ? ['', 'No pudo:', ...l.problemas.map((p) => `• ${p}`)] : [])].join('\n')))), []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -174,6 +177,9 @@ export function App() {
     startReminders();
     return () => { window.removeEventListener('keydown', k); clearInterval(t); };
   }, []);
+
+  // Modo privacidad: se pinta otra pantalla aparte, que solo tiene lo que pueden ver los alumnos.
+  if (privacy) return <PrivateShell doc={doc} mode={privacy} />;
 
   const groups = live(doc.groups).sort((a, b) => a.order - b.order);
   const notebooksOf = (gid: string) => live(doc.notebooks).filter((n) => n.groupId === gid).sort((a, b) => a.order - b.order);
@@ -320,6 +326,7 @@ export function App() {
         <h1>{v.k === 'notebook' && doc.notebooks[v.notebookId] && <span className="dot big hdr" style={{ background: notebookColor(doc, v.notebookId) }} />}{title}</h1>
         <span className="spacer" />
         <SanctionChip doc={doc} />
+        <PrivacyButton />
         {v.k !== 'midia' && <TodoChip doc={doc} onOpen={() => setView({ k: 'todos' })} />}
         <SyncBadge onOpen={() => setView({ k: 'backups' })} />
         <button className="icon" disabled={!canUndo} title={`Deshacer ${undoLabel}`} onClick={undo}>↶</button>
@@ -359,6 +366,7 @@ export function App() {
 
       <StudentFileHost />
       <FileViewerHost />
+      <PhotoHost />
       <DialogHost />
       {editNode && <NodeEditor key={editNode.id} doc={doc} node={editNode} onClose={() => setEditNode(null)} />}
       {addInside && <Modal title={`Añadir dentro de «${addInside.name}»`} onClose={() => setAddInside(null)} actions={<button className="primary" onClick={() => setAddInside(null)}>Hecho</button>}>

@@ -1,3 +1,5 @@
+import { photoIdOf } from '../model/photos';
+import { showPhotos } from './Photos';
 import { useRef, useState } from 'react';
 import { isNativeApp, nativeError, nativeSave } from '../native';
 import { fileUrl, saveFile } from '../model/files';
@@ -37,6 +39,7 @@ export async function openResource(r: Resource) {
 
 /** Enlace de una sesión: normal o a un recurso de la biblioteca. */
 export function SessionLinkA({ l }: { l: SessionLink }) {
+  if (photoIdOf(l)) return <a href="#" onClick={(e) => { e.preventDefault(); showPhotos([l], 0); }}>🖼 {l.title ?? 'Foto'}</a>;
   const rid = resourceIdOf(l);
   if (!rid) return <a href={l.url} target="_blank" rel="noopener noreferrer">🔗 {linkLabel(l)}</a>;
   const r = getDoc().resources?.[rid];

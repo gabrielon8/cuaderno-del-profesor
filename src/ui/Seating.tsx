@@ -123,7 +123,7 @@ const roundKey = (g: string) => `cuaderno-azar-${g}`;
 const loadRound = (g: string): string[] => { try { return JSON.parse(localStorage.getItem(roundKey(g)) ?? '[]'); } catch { return []; } };
 const saveRound = (g: string, d: string[]) => { try { localStorage.setItem(roundKey(g), JSON.stringify(d)); } catch { /* sin almacenamiento */ } };
 
-export function RandomPicker({ doc, groupId, onClose, onPick }: { doc: Doc; groupId: string; onClose: () => void; onPick?: (id: string | null) => void }) {
+export function RandomPicker({ doc, groupId, onClose, onPick, simple }: { doc: Doc; groupId: string; simple?: boolean; onClose: () => void; onPick?: (id: string | null) => void }) {
   const list = studentsIn(doc, groupId);
   const [skipAbsent, setSkipAbsent] = useState(true);
   const [noRepeat, setNoRepeat] = useState(true);
@@ -165,10 +165,10 @@ export function RandomPicker({ doc, groupId, onClose, onPick }: { doc: Doc; grou
       <div className={`rnd ${rolling ? 'rolling' : ''}`}>
         {shown ? <>
           {shown.photo ? <img src={shown.photo} alt="" className="avatar big" /> : <span className="rnd-ini">{initials(shown)}</span>}
-          <div className="rnd-name">{shown.firstName} <span>{shown.lastName}</span></div>
+          <div className="rnd-name">{shown.firstName} <span>{simple ? `${shown.lastName[0] ?? ''}.` : shown.lastName}</span></div>
         </> : <div className="hint">Pulsa «Sacar»</div>}
       </div>
-      {shown && !rolling && (
+      {shown && !rolling && !simple && (
         <div className="row big-btns">
           <button className="pos" onClick={() => { addAnnotation({ studentId: shown.id, date: today(), kind: 'positivo', text: 'Positivo (salió al azar)' }); setMsg(`Anotado 👍 a ${shown.firstName}.`); }}>👍</button>
           <button className="neg" onClick={() => { addAnnotation({ studentId: shown.id, date: today(), kind: 'negativo', text: 'Negativo (salió al azar)' }); setMsg(`Anotado 👎 a ${shown.firstName}.`); }}>👎</button>
@@ -182,7 +182,7 @@ export function RandomPicker({ doc, groupId, onClose, onPick }: { doc: Doc; grou
   );
 }
 
-function Teams({ doc, groupId, onClose }: { doc: Doc; groupId: string; onClose: () => void }) {
+export function Teams({ doc, groupId, onClose, simple }: { doc: Doc; groupId: string; simple?: boolean; onClose: () => void }) {
   const [size, setSize] = useState(4);
   const [skipAbsent, setSkipAbsent] = useState(true);
   const make = () => {
@@ -202,7 +202,7 @@ function Teams({ doc, groupId, onClose }: { doc: Doc; groupId: string; onClose: 
       </div>
       <div className="teams">
         {teams.map((t, i) => (
-          <div key={i} className="team"><b>Equipo {i + 1}</b>{t.map((s) => <div key={s.id}>{s.firstName} {s.lastName}</div>)}</div>
+          <div key={i} className="team"><b>Equipo {i + 1}</b>{t.map((s) => <div key={s.id}>{s.firstName} {simple ? `${s.lastName[0] ?? ''}.` : s.lastName}</div>)}</div>
         ))}
       </div>
     </Modal>

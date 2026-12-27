@@ -1,3 +1,4 @@
+import { isPrivate } from './Privacy';
 // Avisos de los eventos mientras la app está abierta: notificación del sistema
 // (si se ha dado permiso) y aviso dentro de la app. Con la app cerrada avisa
 // Google Calendar, que lleva los mismos avisos.
@@ -30,12 +31,15 @@ const describe = (r: DueReminder) => {
 
 async function systemNotify(r: DueReminder) {
   if (!notificationsOn()) return;
-  const opts = { body: describe(r), tag: r.key } as NotificationOptions;
+  // Delante de los alumnos, el aviso no dice de qué es (puede nombrar a uno).
+  const priv = isPrivate();
+  const title = priv ? 'Tienes un aviso en el cuaderno' : r.event.title;
+  const opts = { body: priv ? '' : describe(r), tag: r.key } as NotificationOptions;
   try {
     // En Android, Chrome solo deja notificar a través del service worker.
     const reg = await navigator.serviceWorker?.getRegistration?.();
-    if (reg) { await reg.showNotification(r.event.title, opts); return; }
-    new Notification(r.event.title, opts);
+    if (reg) { await reg.showNotification(title, opts); return; }
+    new Notification(title, opts);
   } catch { /* sin notificaciones en este navegador */ }
 }
 
