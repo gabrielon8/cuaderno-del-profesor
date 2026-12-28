@@ -85,3 +85,20 @@ describe('empezar una rutina ahora', () => {
     expect(workoutsOn(getDoc(), '2027-01-20')).toHaveLength(1);
   });
 });
+
+describe('citas de «Mi día» en el widget', () => {
+  it('entiende «día 13» como el próximo 13', async () => {
+    const { parseTodo } = await import('./todos');
+    expect(parseTodo('Avisar mamá megas día 13', '2026-12-28')).toMatchObject({ due: '2027-01-13', text: 'Avisar mamá megas' });
+    expect(parseTodo('Dentista el día 13 de febrero', '2026-12-28')).toMatchObject({ due: '2027-02-13', text: 'Dentista' });
+    expect(parseTodo('Leer 13 páginas', '2026-12-28').due).toBeUndefined();
+  });
+  it('salen las de los próximos dos meses, y no hay círculo de entrenos', async () => {
+    const { widgetData } = await import('./widget');
+    const { saveEvent } = await import('./calendar');
+    saveEvent({ title: 'Dentista', date: '2027-01-13', start: '10:00', kind: 'otro', personal: true });
+    const m = widgetData(getDoc(), '2026-12-28').mio;
+    expect(m.agenda.map((e) => e.title)).toContain('Dentista');
+    expect(m.rings.map((r) => r.label)).not.toContain('Entrenos');
+  });
+});

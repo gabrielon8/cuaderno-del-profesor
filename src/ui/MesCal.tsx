@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { saveEvent } from '../model/calendar';
 import { itemsBetween, monthGrid } from '../model/mescal';
+import { parseTodo } from '../model/todos';
 import type { CalEvent, Doc } from '../model/types';
 import { today } from './Attendance';
 
@@ -18,7 +19,13 @@ export function MesCal({ doc, onEvent }: { doc: Doc; onEvent: (e: CalEvent) => v
   const move = (n: number) => { const m = shift(month, n); setMonth(m); setDay(m === t.slice(0, 7) ? t : `${m}-01`); };
   const add = () => {
     if (!title.trim()) return;
-    saveEvent({ title: title.trim(), date: day, ...(time ? { start: time, remind: [60] } : {}), kind: 'otro', personal: true });
+    // Un día que ya ha pasado suele ser un despiste (tocar el 13 de este mes queriendo el del siguiente).
+    let date = day;
+    const next = day < t ? parseTodo(`x el día ${Number(day.slice(8))}`, t).due : undefined;
+    const say = (d: string) => at(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+    if (next && confirm(`El ${say(day)} ya ha pasado. ¿Lo apunto el ${say(next)}?\n\n(Cancelar: se queda en el ${say(day)})`)) date = next;
+    if (date !== day) { setMonth(date.slice(0, 7)); setDay(date); }
+    saveEvent({ title: title.trim(), date, ...(time ? { start: time, remind: [60] } : {}), kind: 'otro', personal: true });
     setTitle(''); setTime('');
   };
   const list = items[day] ?? [];
@@ -34,7 +41,7 @@ export function MesCal({ doc, onEvent }: { doc: Doc; onEvent: (e: CalEvent) => v
       <div className="midia-month">
         {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => <span key={d} className="wd">{d}</span>)}
         {weeks.flat().map((d) => (
-          <button key={d} className={['d', d === t ? 'hoy' : '', d === day ? 'sel' : '', d.slice(0, 7) !== month ? 'out' : ''].join(' ')}
+          <button key={d} className={['d', d === t ? 'hoy' : '', d === day ? 'sel' : '', d.slice(0, 7) !== month ? 'out' : '', d < t ? 'past' : ''].join(' ')}
             aria-label={`${at(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}: ${items[d]?.length ?? 0} cosas`} onClick={() => setDay(d)}>
             {Number(d.slice(8))}
             <span className="dots">{[...new Set((items[d] ?? []).map((i) => i.kind))].map((k) => <i key={k} className={k} />)}</span>

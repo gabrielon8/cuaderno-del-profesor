@@ -101,11 +101,12 @@ function rings(doc: Doc, today: string): WidgetData['mio']['rings'] {
   const r = dayRings(doc, today);
   const ring = (label: string, x: { done: number; total: number }, color: string) =>
     ({ label, value: x.total ? `${x.done}/${x.total}` : '–', part: x.total ? Math.min(1, x.done / x.total) : 0, color });
-  return [ring('Entrenos', r.trains, '#2F6F5E'), { ...ring('Objetivos', r.habits, '#5E60B8'), part: r.habits.part }];
+  // Sin entrenos (lo pidió el maestro): solo los objetivos, si hay alguno.
+  return r.habits.total ? [{ ...ring('Objetivos', r.habits, '#5E60B8'), part: r.habits.part }] : [];
 }
 
 function mine(doc: Doc, today: string): WidgetData['mio'] {
-  const until = addDays(today, 14);
+  const until = addDays(today, 14), far = addDays(today, 60);
   return {
     focus: [],
     tasks: personalTodos(doc).slice(0, 10).map((t) => ({ id: t.id, text: t.text, star: !!t.important, due: t.due })),
@@ -115,7 +116,7 @@ function mine(doc: Doc, today: string): WidgetData['mio'] {
         return { date: w.date, text: `${sportInfo(w.sport).icon} ${Object.values(workoutText(w)).filter(Boolean).join(' · ')}${n ? ` · ${n} ejercicios` : ''}`, done: !!w.done };
       }),
     agenda: [
-      ...personalEvents(doc, today, until).map((e) => ({ id: e.id, date: e.date < today ? today : e.date, time: e.start ?? '', title: e.title })),
+      ...personalEvents(doc, today, far).map((e) => ({ id: e.id, date: e.date < today ? today : e.date, time: e.start ?? '', title: e.title })),
       ...birthdays(doc, today).filter((b) => b.date <= until).map((b) => ({ id: b.id, date: b.date, time: '', title: `🎂 ${b.name}` })),
       ...datosDue(doc, today, 14).map((x) => ({ id: x.id, date: x.next! < today ? today : x.next!, time: '', title: `🔖 ${x.title}` })),
     ].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)).slice(0, 12),

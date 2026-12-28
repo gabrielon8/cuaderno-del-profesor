@@ -49,7 +49,7 @@ export function parseTodo(input: string, today: string): ParsedTodo {
     const d = nextDate(Number(m[3]), Number(m[4]), m[5] ? Number(m[5]) : undefined, today);
     return !!d && !!(out.due = d);
   });
-  if (!out.due) take(new RegExp(`\\s(para\\s+)?(el\\s+)?(\\d{1,2})\\s+de\\s+(${MONTHS.join('|')})(?:\\s+de\\s+(\\d{4}))?(?=[\\s.,]|$)`), (m) => {
+  if (!out.due) take(new RegExp(`\\s(para\\s+)?(el\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MONTHS.join('|')})(?:\\s+de\\s+(\\d{4}))?(?=[\\s.,]|$)`), (m) => {
     const d = nextDate(Number(m[3]), MONTHS.indexOf(m[4]) + 1, m[5] ? Number(m[5]) : undefined, today);
     return !!d && !!(out.due = d);
   });
@@ -60,8 +60,8 @@ export function parseTodo(input: string, today: string): ParsedTodo {
     out.due = addDays(today, diff); return true;
   });
   if (!out.due) take(/\s(para\s+)?(la\s+)?semana que viene(?=[\s.,]|$)/, () => ((out.due = addDays(today, 8 - weekday(today))), true));
-  // «el día 24», o «el 24» si no va seguido de más texto («navidad el 24 a las 17:00»).
-  if (!out.due) take(/\s(para\s+)?el\s+(?:dia\s+(\d{1,2})(?=[\s.,]|$)|(\d{1,2})(?=\s*$|\s*[.,]|\s{2}))/, (m) => {
+  // «el día 24», «día 24», o «el 24» si no va seguido de más texto («navidad el 24 a las 17:00»).
+  if (!out.due) take(/\s(para\s+)?(?:(?:el\s+)?dia\s+(\d{1,2})(?=[\s.,]|$)|el\s+(\d{1,2})(?=\s*$|\s*[.,]|\s{2}))/, (m) => {
     const day = Number(m[2] ?? m[3]);
     if (day < 1 || day > 31) return false;
     let y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7));

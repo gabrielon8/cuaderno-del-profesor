@@ -803,3 +803,4 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .cd-err { flex-basis: 100%; color: #b3261e; }
 .cd-end { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 14px 0; }
 .cd-at { display: block; color: #5b6773; font-size: 14px; }
+.midia-month .d.past { opacity: .45; }
