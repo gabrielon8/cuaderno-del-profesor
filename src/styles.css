@@ -804,3 +804,11 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .cd-end { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 14px 0; }
 .cd-at { display: block; color: #5b6773; font-size: 14px; }
 .midia-month .d.past { opacity: .45; }
+
+/* 📚 Profe 2.0 */
+.p20 { list-style: none; margin: 0 0 8px; padding: 0; }
+.p20 li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.p20.best { background: #eaf2fb; border-radius: 8px; }
+.p20-t { flex: 1; min-width: 190px; text-decoration: none; }
+.p20-t small { display: block; color: #5b6773; }
+.p20-x { white-space: nowrap; font-size: 14px; }

@@ -1,6 +1,7 @@
 import { openCloseDay } from '../model/closeDay';
 import { addSessionPhotos, photoIdOf } from '../model/photos';
 import { PhotoButton, PhotoStrip } from './Photos';
+import { Profe20Button } from './Profe20';
 import { SanctionsLine } from './Sanctions';
 import { ResourcePicker, SessionLinkA } from './Resources';
 import { sessionLinkFor } from '../model/resources';
@@ -338,6 +339,7 @@ export function SessionEditor({ doc, date, periodId, onClose, onOpenNotebook, on
             setLinks([...links, { url, ...(newTitle.trim() ? { title: newTitle.trim() } : {}) }]); setNewUrl(''); setNewTitle('');
           }}>Añadir</button>
           <button onClick={() => setPicking(true)}>📎 De Recursos…</button>
+          {nb && <Profe20Button doc={doc} notebookId={nb.id} text={`${title} ${plan}`} links={links} onAdd={(l) => setLinks((cur) => [...cur, l])} />}
         </div>
         <div className="row"><PhotoButton onAdd={(ls) => setLinks((cur) => [...cur, ...ls])} />
           <small className="hint">Páginas del libro, fichas… Se abren en grande en clase.</small></div>
@@ -448,7 +450,8 @@ function DayView({ doc, date, onOpen, onAttendance, onDayOff }: {
                 : s?.diary && <div className="dv-diary">✓ {s.diary}</div>}
             </div>
             {nb && <div className="dv-side"><button className="dv-att" onClick={() => onAttendance(nb.groupId, date)}>Pasar lista</button>
-              <PhotoButton small onAdd={(ls) => addSessionPhotos(date, p.id, ls)} /></div>}
+              <PhotoButton small onAdd={(ls) => addSessionPhotos(date, p.id, ls)} />
+              <Profe20Button small doc={doc} notebookId={nb.id} text={`${s?.title ?? ''} ${s?.plan ?? ''}`} links={s?.links ?? []} onAdd={(l) => addSessionPhotos(date, p.id, [l])} /></div>}
           </div>
         );
       })}
