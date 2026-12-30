@@ -594,6 +594,8 @@ export interface Workout extends Meta {
   done?: boolean;
 }
 
+/** Un ejercicio de fuerza según el reloj: tipo de Garmin, series, repeticiones en total y peso máximo. */
+export interface ExSet { c: string; s: number; r?: number; kg?: number }
 /** Un entreno grabado con el reloj. */
 export interface HealthAct {
   id: string;     // el de Garmin
@@ -606,6 +608,7 @@ export interface HealthAct {
   kcal?: number;
   load?: number;  // carga
   vo2?: number;
+  sets?: ExSet[]; // solo en los de fuerza
 }
 /** Lo que dice el reloj de un día (Mi día › Yo). Lo trae la app del móvil con la API personal de Garmin. id = `h_<fecha>`. */
 export interface Health extends Meta {

@@ -5,7 +5,9 @@ import { getDoc } from '../model/store';
 import { isNativeApp } from './drive';
 
 const KEY = 'cuaderno.garmin';
-interface Conn { key: string; token?: string; until?: number; last?: number; full?: boolean }
+interface Conn { key: string; token?: string; until?: number; last?: number; full?: number }
+/** Al traer datos nuevos de cada día se sube: así vuelve a pedir las 8 semanas una vez. */
+const FULL = 2;
 const read = (): Conn | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } };
 const write = (c: Conn | null) => { if (c) localStorage.setItem(KEY, JSON.stringify(c)); else localStorage.removeItem(KEY); };
 
@@ -32,7 +34,7 @@ async function run(today: string, newKey?: string): Promise<string> {
   if (!c?.key) throw new GarminError('Falta la clave de Garmin.', true);
   if (!c.token || (c.until ?? 0) < Date.now() + 3600e3) { c = { ...c, ...(await garminToken(http, c.key)) }; write(c); }
   const last = healthDays(getDoc()).at(-1)?.date;
-  const from = c.full && last ? addDays(last < today ? last : today, -3) : addDays(today, -55);
+  const from = c.full === FULL && last ? addDays(last < today ? last : today, -3) : addDays(today, -55);
   let r;
   try { r = await fetchHealth(http, c.token!, from < addDays(today, -55) ? addDays(today, -55) : from, today); } catch (e) {
     if (e instanceof GarminError && e.badKey) write({ key: c.key, last: c.last, full: c.full }); // la próxima vez pide otro permiso
@@ -40,7 +42,7 @@ async function run(today: string, newKey?: string): Promise<string> {
   }
   if (r.failed.length === 4) throw new GarminError('Garmin no ha devuelto nada. Prueba más tarde.');
   const s = saveHealth(r.parts, today);
-  write({ ...c, last: Date.now(), full: c.full || !r.failed.length });
+  write({ ...c, last: Date.now(), full: r.failed.length ? c.full : FULL });
   return [s.trained ? `Marcado${s.trained > 1 ? 's' : ''} ${s.trained} entreno${s.trained > 1 ? 's' : ''} como hecho${s.trained > 1 ? 's' : ''}.` : '',
     r.failed.length ? `Garmin no ha dado ${r.failed.join(' ni ')}.` : ''].filter(Boolean).join(' ') || 'Al día.';
 }

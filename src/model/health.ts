@@ -65,10 +65,12 @@ export function fromActivities(v: any): Part[] {
     const date = String(a?.startTimeLocal ?? '').slice(0, 10);
     if (!a?.activityId || !/^\d{4}-\d\d-\d\d$/.test(date)) continue;
     const m = num(a.distance);
+    const sets = list(a.summarizedExerciseSets).filter((x) => x?.category && pos(x.sets)).map((x) => ({ c: String(x.category), s: pos(x.sets)!, r: pos(x.reps), kg: pos(x.maxWeight) ? Math.round(x.maxWeight / 100) / 10 : undefined }));
     const act: HealthAct = {
       id: String(a.activityId), type: a.activityType?.typeKey ?? 'other', name: a.activityName || undefined, start: hhmm(a.startTimeLocal) ?? '',
       min: Math.round((num(a.duration) ?? 0) / 60), km: m && m > 100 ? Math.round(m / 10) / 100 : undefined, hr: pos(a.averageHR), kcal: pos(a.calories),
       load: pos(a.activityTrainingLoad), vo2: pos(a.vO2MaxValue),
+      sets: sets.length ? sets : undefined,
     };
     by.set(date, [...(by.get(date) ?? []), JSON.parse(JSON.stringify(act))]);
   }

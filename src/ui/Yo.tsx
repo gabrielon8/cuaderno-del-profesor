@@ -6,7 +6,9 @@ import { monday, sportInfo, workoutsOn } from '../model/midia';
 import { addDays } from '../model/planner';
 import type { Doc, Health } from '../model/types';
 import { garminLast, garminOff, garminOn, garminReady, garminUpdate } from '../sync/garmin';
+import { exSetText } from '../model/musculos';
 import { today } from './Attendance';
+import { Musculos } from './Musculos';
 import { ask } from './dialogs';
 import { usePrivacy } from './privacyState';
 
@@ -36,7 +38,7 @@ export function Yo({ doc }: { doc: Doc }) {
   };
   const last = garminLast() ?? Math.max(0, ...days.slice(-3).map((d) => d.at ?? 0));
   const setup = <Setup busy={busy} onKey={update} onOff={async () => { if (await ask('¿Desconectar Garmin de este móvil? Lo que ya se ha traído se queda en tu cuaderno.')) { garminOff(); setConf(false); setMsg('Garmin desconectado.'); } }} />;
-  if (!days.length) return <div className="yo">{setup}{msg && <p className="midia-msg" role="status">{msg}</p>}</div>;
+  if (!days.length) return <div className="yo">{setup}{msg && <p className="midia-msg" role="status">{msg}</p>}<div className="yo-grid yo-solo"><Musculos doc={doc} date={t} /></div></div>;
   return (
     <div className="yo">
       <Hero doc={doc} days={days} date={t} />
@@ -54,6 +56,7 @@ export function Yo({ doc }: { doc: Doc }) {
         <Small days={days} date={t} k="stress" icon="🌊" up="más que lo tuyo" down="menos que lo tuyo" />
         <Steps days={days} date={t} />
         <WeekCard doc={doc} date={t} />
+        <Musculos doc={doc} date={t} />
         <Trend days={days} date={t} />
       </div>
       <p className="hint">Orientativo, sacado de tu reloj con reglas sencillas. No es un consejo médico.</p>
@@ -235,7 +238,7 @@ function WeekCard({ doc, date }: { doc: Doc; date: string }) {
       </div>
       {!back && <small className="yo-read">Lleno: hecho · Con borde: previsto</small>}
       {w.days.flatMap((d) => d.acts.map((a) => ({ a, d: d.date }))).reverse().slice(0, 5).map(({ a, d }) => (
-        <div key={a.id} className="midia-row yo-act"><span className="ic">{actIcon(a.type)}</span><span className="grow"><b>{actLabel(a)}</b><small>{shortDay(d)}{a.start ? ` · ${a.start}` : ''}{a.hr ? ` · ❤️ ${a.hr}` : ''}</small></span><b>{actText(a)}</b></div>
+        <div key={a.id}><div className="midia-row yo-act"><span className="ic">{actIcon(a.type)}</span><span className="grow"><b>{actLabel(a)}</b><small>{shortDay(d)}{a.start ? ` · ${a.start}` : ''}{a.hr ? ` · ❤️ ${a.hr}` : ''}</small></span><b>{actText(a)}</b></div>{a.sets && <small className="yo-ex">{a.sets.map(exSetText).join(' — ')}</small>}</div>
       ))}
       <div className="yo-nav"><button className="link" onClick={() => setBack(back + 1)}>‹ Semana anterior</button>{back > 0 && <button className="link" onClick={() => setBack(back - 1)}>Siguiente ›</button>}</div>
     </Tile>

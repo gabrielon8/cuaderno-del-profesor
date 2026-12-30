@@ -877,3 +877,25 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
   .yo-hero svg { width: 118px; }
   .yo-hero h2 { font-size: 19px; }
 }
+.yo-mus h3 select { margin-left: auto; font-weight: 400; }
+.yo-forgot { background: #fdf3e3; border-radius: 10px; padding: 7px 12px; margin: 4px 0 8px; font-size: 14px; }
+.yo-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: center; margin-bottom: 8px; }
+.yo-body .figs { display: flex; justify-content: center; gap: 12px; }
+.yo-body figure { margin: 0; text-align: center; flex: 1; max-width: 190px; }
+.yo-body figcaption { font-size: 12px; color: #5b6773; }
+.yo-body .skin { fill: #edf0f3; }
+.yo-body .mu { fill: #d3d9df; stroke: #fff; stroke-width: .9; cursor: pointer; }
+.yo-body .mu.l1 { fill: #f6d9cd; } .yo-body .mu.l2 { fill: #f0a88f; } .yo-body .mu.l3 { fill: #d96a4b; } .yo-body .mu.l4 { fill: #a3331f; }
+.yo-body .mu.on { stroke: #1d2733; stroke-width: 1.4; }
+.yo-mus .l1 { background: #f6d9cd; } .yo-mus .l2 { background: #f0a88f; } .yo-mus .l3 { background: #d96a4b; } .yo-mus .l4 { background: #a3331f; }
+.yo-top { list-style: none; margin: 8px 0; padding: 0; }
+.yo-top button { display: grid; grid-template-columns: 84px 1fr 36px; gap: 8px; align-items: center; width: 100%; border: 0; background: none; padding: 4px 0; text-align: left; font-size: 14px; }
+.yo-top i { display: block; height: 12px; } .yo-top u { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.yo-top b { text-align: right; }
+.yo-pick { background: #f6f7f9; border-radius: 10px; padding: 8px 12px; }
+.yo-pick div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.yo-pick div small { white-space: nowrap; }
+.yo-mus > div > div > small { display: block; }
+.yo-solo { margin-top: 10px; }
+.yo-ex { display: block; font-size: 13px; margin: 0 0 8px 32px; }
+@media (max-width: 760px) { .yo-body { grid-template-columns: 1fr; gap: 10px; } }
