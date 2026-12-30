@@ -267,7 +267,7 @@ export async function syncTasksOnce(api: TasksApi, meta: TasksMeta = loadTasksMe
 }
 
 /**
- * Rehace la lista del widget: crea una lista «Cuaderno» nueva (la siguiente sincronización la llena
+ * Rehace la lista del widget: crea una lista «Mi día» nueva (la siguiente sincronización la llena
  * desde la app) y borra la vieja entera. No se borran tareas una a una: los demás dispositivos lo
  * tomarían por tareas borradas en el móvil y las quitarían también de la app.
  */

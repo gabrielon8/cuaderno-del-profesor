@@ -126,7 +126,7 @@ export function syncPhoneEvent(tx: Tx, t: Todo) {
   const start = t.time ?? '08:00';
   const ev: Omit<CalEvent, '_ts' | '_dev' | '_del'> = {
     id, title: `✅ ${t.text}`, date: t.due!, start, endTime: plus15(start), kind: 'otro', remind: [0],
-    notes: 'Tarea del Cuaderno del profesor. Márcala como hecha en la app y este aviso se quita solo.',
+    notes: 'Tarea de Mi día. Márcala como hecha en la app y este aviso se quita solo.',
     ...(t.notebookId ? { notebookId: t.notebookId } : {}), ...(t.groupId ? { groupId: t.groupId } : {}),
   };
   const cur = tx.get('events', id) as CalEvent | undefined;

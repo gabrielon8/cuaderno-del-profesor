@@ -38,7 +38,7 @@ export function Yo({ doc, onEdit, onMsg, onPlan }: { doc: Doc; onEdit: EditWorko
     setBusy(false);
   };
   const last = garminLast() ?? Math.max(0, ...days.slice(-3).map((d) => d.at ?? 0));
-  const setup = <Setup busy={busy} onKey={update} onOff={async () => { if (await ask('¿Desconectar Garmin de este móvil? Lo que ya se ha traído se queda en tu cuaderno.')) { garminOff(); setConf(false); setMsg('Garmin desconectado.'); } }} />;
+  const setup = <Setup busy={busy} onKey={update} onOff={async () => { if (await ask('¿Desconectar Garmin de este móvil? Lo que ya se ha traído se queda guardado aquí.')) { garminOff(); setConf(false); setMsg('Garmin desconectado.'); } }} />;
   const training = <>
     <SundayCard doc={doc} date={t} onPlan={onPlan} />
     <div className="wide"><TrainToday doc={doc} date={t} onEdit={onEdit} /></div>

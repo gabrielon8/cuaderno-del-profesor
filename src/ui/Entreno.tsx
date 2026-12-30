@@ -168,7 +168,7 @@ export function Coach({ doc, date }: { doc: Doc; date: string }) {
           <label><input type="checkbox" checked={health} onChange={(e) => { setHealth(e.target.checked); localStorage.setItem('entrenador-salud', e.target.checked ? '1' : '0'); }} /> Incluir cómo me recupero (sueño, VFC, pulso y estrés)</label>
           {msg && <p className="midia-msg" role="status">{msg}</p>}
           <textarea readOnly rows={12} value={text} style={{ width: '100%', fontSize: 12 }} aria-label="Texto para el entrenador" />
-          <p className="hint">No lleva nada del cole.</p>
+          <p className="hint">Lleva tus datos de entreno.</p>
         </Modal>)}
     </Fold>
   );

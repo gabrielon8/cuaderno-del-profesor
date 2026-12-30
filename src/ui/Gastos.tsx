@@ -69,7 +69,7 @@ export function Gastos({ doc }: { doc: Doc }) {
     setMsg('Buscando en «Mis tickets»…');
     try {
       const f = await api.findByName('Lista de Mis tickets (no borrar).json');
-      if (!f) { setMsg('No encuentro la lista de «Mis tickets». Si usa otro correo, comparte ese archivo con la cuenta del cuaderno.'); return; }
+      if (!f) { setMsg('No encuentro la lista de «Mis tickets». Si usa otro correo, comparte ese archivo con la cuenta de Google de esta app.'); return; }
       const d = await api.readJson(f.id) as { tickets?: Ticket[] };
       const n = importTickets(d.tickets ?? []);
       setMsg(n ? `Traídos ${n} gastos.` : 'No hay tickets nuevos.');

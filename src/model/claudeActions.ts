@@ -37,7 +37,7 @@ export function parseAccionesText(text: string): Accion[] {
   if (Array.isArray(json)) return json;
   if (isAccionesFile(json)) return json.acciones;
   if (json && typeof json.tipo === 'string') return [json];
-  throw new Error('Esto no son órdenes del cuaderno.');
+  throw new Error('Esto no son órdenes de Mi día.');
 }
 
 export interface AccionesFile { 'cuaderno-acciones': 1; acciones: Accion[] }

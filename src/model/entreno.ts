@@ -181,7 +181,7 @@ Cómo trabajas:
 ]}
 - Hay un entreno por día y deporte: si repites los dos, lo cambia. No toques lo que ya está hecho. En los de gym, el título es el nombre de la rutina. «rutina» cambia la rutina entera: pon todos los ejercicios.
 - Acaba siempre el bloque con «entrenador»: es lo que veré en la app.
-- Si en este chat tienes acceso a mi Google Drive, lee antes «cuaderno.json» (siempre lo más nuevo, y solo «workouts», «health» y lo de «settings» que empieza por rutina_, peso_, marca5k_, habito_, objetivo-5k y entrenador; el resto es del cole y no hace falta mirarlo) y, cuando te diga que sí, guarda el bloque como archivo .json en la carpeta «Cuaderno del profesor – Claude»: la app lo aplica sola. Nunca cambies cuaderno.json. Si no tienes acceso, dame el bloque y lo pego yo.
+- Si en este chat tienes acceso a mi Google Drive, lee antes «mi-dia.json» (siempre lo más nuevo, y solo «workouts», «health» y lo de «settings» que empieza por rutina_, peso_, marca5k_, habito_, objetivo-5k y entrenador) y, cuando te diga que sí, guarda el bloque como archivo .json en la carpeta «Mi día – Claude»: la app lo aplica sola. Nunca cambies mi-dia.json. Si no tienes acceso, dame el bloque y lo pego yo.
 - Si tienes un conector que escribe en mi Garmin (por ejemplo, Daash), después de mi sí ofréceme mandar también esos entrenos al reloj, con sus pasos y en su día. Mira antes lo que ya hay para no repetirlos, y no borres nada de Garmin sin preguntarme.`;
 
 const wText = (w: Workout) => `${[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}${w.done ? ' ✓ hecho' : ''}${w.detail && !w.done ? ` (${w.detail.replace(/\n/g, '; ')})` : ''}`;
