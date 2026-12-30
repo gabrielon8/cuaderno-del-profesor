@@ -492,6 +492,7 @@ export interface Sanction extends Meta {
 }
 
 export interface Collections {
+  health: Record<string, Health>;
   workouts: Record<string, Workout>;
   shopping: Record<string, ShopItem>;
   expenses: Record<string, Expense>;
@@ -529,7 +530,7 @@ export interface Collections {
 export type CollectionName = keyof Collections;
 export const COLLECTIONS: CollectionName[] = [
   'groups', 'students', 'notebooks', 'terms', 'nodes', 'grades', 'attendance', 'rubrics', 'requests',
-  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings', 'prints', 'workouts', 'shopping', 'expenses',
+  'periods', 'slots', 'sessions', 'days', 'juntas', 'annotations', 'events', 'templates', 'todos', 'holidays', 'tutorias', 'notes', 'noteFolders', 'resources', 'checklists', 'checks', 'sanctions', 'watchRules', 'settings', 'prints', 'workouts', 'shopping', 'expenses', 'health',
 ];
 
 export interface Doc extends Collections {
@@ -540,7 +541,7 @@ export interface Doc extends Collections {
 export function emptyDoc(): Doc {
   return {
     schema: SCHEMA_ID,
-    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {}, prints: {}, workouts: {}, shopping: {}, expenses: {},
+    groups: {}, students: {}, notebooks: {}, terms: {}, nodes: {}, grades: {}, attendance: {}, rubrics: {}, requests: {}, periods: {}, slots: {}, sessions: {}, days: {}, juntas: {}, annotations: {}, events: {}, templates: {}, todos: {}, holidays: {}, tutorias: {}, notes: {}, noteFolders: {}, resources: {}, checklists: {}, checks: {}, sanctions: {}, watchRules: {}, settings: {}, prints: {}, workouts: {}, shopping: {}, expenses: {}, health: {},
   };
 }
 
@@ -591,6 +592,35 @@ export interface Workout extends Meta {
   title?: string;   // «Full body A», «5 × 1 km»
   detail?: string;  // cómo hacerlo, en varias líneas
   done?: boolean;
+}
+
+/** Un entreno grabado con el reloj. */
+export interface HealthAct {
+  id: string;     // el de Garmin
+  type: string;   // «running», «strength_training»…
+  name?: string;
+  start: string;  // HH:MM
+  min: number;
+  km?: number;
+  hr?: number;    // pulso medio
+  kcal?: number;
+  load?: number;  // carga
+  vo2?: number;
+}
+/** Lo que dice el reloj de un día (Mi día › Yo). Lo trae la app del móvil con la API personal de Garmin. id = `h_<fecha>`. */
+export interface Health extends Meta {
+  id: string;
+  date: string;
+  at?: number;       // cuándo se leyó
+  steps?: number; stepGoal?: number;
+  rhr?: number;      // pulso en reposo
+  bb?: number; bbHigh?: number; bbLow?: number; // Body Battery: ahora, máximo y mínimo
+  stress?: number;
+  intense?: number;  // minutos de intensidad (los vigorosos cuentan doble, como en Garmin)
+  sleep?: number; deep?: number; light?: number; rem?: number; awake?: number; // minutos
+  score?: number; bed?: string; wake?: string; need?: number;
+  hrv?: number; hrvLow?: number; hrvHigh?: number; hrvStatus?: string;
+  acts?: HealthAct[];
 }
 
 /** Un gasto apuntado en «Mi día». */

@@ -25,9 +25,10 @@ const dayNum = (d: string) => at(d).getDate();
 const long = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
 import { Datos } from './Datos';
+import { Yo } from './Yo';
 
-type Tab = 'hoy' | 'entreno' | 'vida' | 'dinero';
-const TABS: [Tab, string][] = [['hoy', 'Hoy'], ['entreno', 'Entreno'], ['vida', 'Vida'], ['dinero', 'Dinero']];
+type Tab = 'hoy' | 'yo' | 'entreno' | 'vida' | 'dinero';
+const TABS: [Tab, string][] = [['hoy', 'Hoy'], ['yo', 'Yo'], ['entreno', 'Entreno'], ['vida', 'Vida'], ['dinero', 'Dinero']];
 
 type Edit = { w: Partial<Workout> & { date: string } } | { m: Workout } | { t: Todo } | { e: CalEvent } | null;
 
@@ -109,6 +110,7 @@ export function MiDia({ doc, listen, onListened }: {
       </nav>
 
       {tab === 'hoy' && <Panel doc={doc} />}
+      {tab === 'yo' && <Yo doc={doc} />}
 
       <div className="midia-grid">
         {tab === 'hoy' && <>
@@ -209,7 +211,7 @@ function WorkoutEditor({ w, names, exists, onMove, onClose }: { w: Partial<Worko
     </>}>
       <label>Qué toca <select value={sport} onChange={(e) => setSport(e.target.value as Sport)}>{SPORTS.filter((s) => !s.old || s.k === w.sport).map((s) => <option key={s.k} value={s.k}>{s.icon} {s.label}</option>)}</select></label>
       {exists && !w.done && <button type="button" onClick={onMove}>⇄ Cambiar de día</button>}
-      {sport === 'abierto' && <p className="hint">Haz lo que te apetezca. Cuando le pidas a Claude que mire tu Garmin, apuntará aquí lo que hiciste.</p>}
+      {sport === 'abierto' && <p className="hint">Haz lo que te apetezca. Con Garmin conectado (Mi día › Yo), se rellena solo con lo que hiciste.</p>}
       <label>Día <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
       <label>Nombre <input value={title} placeholder="Full body A, 5 × 1 km…" onChange={(e) => setTitle(e.target.value)} /></label>
       {sport === 'gym' && names.length > 0 && <div className="midia-chips">{names.map((n) => <button key={n} type="button" className="chip" onClick={() => setTitle(n)}>{n}</button>)}</div>}

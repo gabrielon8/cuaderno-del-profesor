@@ -27,6 +27,7 @@ import { Modal, PromptModal } from './Modal';
 import { TodoBoard, TodoChip } from './Todos';
 import { pendingTodos, toggleTodo } from '../model/todos';
 import { MiDia } from './MiDia';
+import { garminAuto } from '../sync/garmin';
 import { hasMiDia } from '../model/midia';
 import { NotesView } from './Notes';
 import { ResourcesView } from './Resources';
@@ -161,6 +162,7 @@ export function App() {
       // Lo tachado en el widget «Tareas» se marca como hecho aquí.
       for (const id of await nativeTakeDone()) { const t = getDoc().todos[id]; if (t && !t._del && !t.done) toggleTodo(id, today()); }
       const o = await nativeTakeLaunch(); if (o) openTo(o);
+      garminAuto(today());
     };
     const offN = nativeNotifySetup(openTo);
     go();
