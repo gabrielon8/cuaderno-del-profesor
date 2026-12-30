@@ -28,6 +28,7 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
 - Si la orden sale de un correo que te ha pegado el maestro (con su «Id del correo»), pon en cada orden "correo":"<ese id>": así no se duplica si la app ya lo había hecho.
 - Cosas personales (no del cole): añade "personal":true a una tarea o a un evento.
 - entreno: {"tipo":"entreno","fecha":"…","deporte":"gym|series|carrera|carrera larga|boxeo|comba|bici|abierto|descanso","titulo":"Full body A","detalle":"…"}. Hecho: añade "hecho":true (si ese día había uno «abierto», lo rellena). Quitar: "borrar":true. Pasar a otro día: "mover":"AAAA-MM-DD" (con "cambiar":true, los de ese día se vienen a este).
+- rutina de gym (entera, un ejercicio por elemento): {"tipo":"rutina","nombre":"Full body A","ejercicios":["Jalón neutro 2x6-8 RIR1"]}. Objetivo de 5 km: {"tipo":"objetivo","cinco":"25:00"}. Mensaje del entrenador en la app: {"tipo":"entrenador","texto":"…"}.
 - para no olvidar: {"tipo":"dato","titulo":"Revisión del taller","categoria":"coche|salud|casa|papeles|deporte|otros","fecha":"…","km":45000,"proxima":"…","nota":"…"}.
 - compra: {"tipo":"compra","cosas":["patatas","leche"]}.
 - gasto: {"tipo":"gasto","importe":12.5,"concepto":"café","fecha":"…"}.

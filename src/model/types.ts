@@ -608,6 +608,7 @@ export interface HealthAct {
   kcal?: number;
   load?: number;  // carga
   vo2?: number;
+  k1?: number; k5?: number; // corriendo: el kilómetro y los 5 km más rápidos, en segundos
   sets?: ExSet[]; // solo en los de fuerza
 }
 /** Lo que dice el reloj de un día (Mi día › Yo). Lo trae la app del móvil con la API personal de Garmin. id = `h_<fecha>`. */

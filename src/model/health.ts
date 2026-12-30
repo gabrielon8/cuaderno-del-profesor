@@ -70,6 +70,7 @@ export function fromActivities(v: any): Part[] {
       id: String(a.activityId), type: a.activityType?.typeKey ?? 'other', name: a.activityName || undefined, start: hhmm(a.startTimeLocal) ?? '',
       min: Math.round((num(a.duration) ?? 0) / 60), km: m && m > 100 ? Math.round(m / 10) / 100 : undefined, hr: pos(a.averageHR), kcal: pos(a.calories),
       load: pos(a.activityTrainingLoad), vo2: pos(a.vO2MaxValue),
+      k1: pos(a.fastestSplit_1000), k5: pos(a.fastestSplit_5000),
       sets: sets.length ? sets : undefined,
     };
     by.set(date, [...(by.get(date) ?? []), JSON.parse(JSON.stringify(act))]);
@@ -84,8 +85,8 @@ export function windows(from: string, to: string, days = 28): [string, string][]
   return out;
 }
 
-/** Pide a Garmin esos días. Si falla una parte, se queda con el resto y lo dice. */
-export async function fetchHealth(http: Http, token: string, from: string, to: string): Promise<{ parts: Part[]; failed: string[] }> {
+/** Pide a Garmin esos días (los entrenos, desde `actsFrom`: la primera vez, un año). Si falla una parte, se queda con el resto y lo dice. */
+export async function fetchHealth(http: Http, token: string, from: string, to: string, actsFrom = from): Promise<{ parts: Part[]; failed: string[] }> {
   const get = async (path: string) => {
     const r = await http({ url: BASE + path, method: 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
     if (r.status === 401) throw new GarminError('El permiso de Garmin ha caducado. Pulsa «Actualizar» otra vez.', true);
@@ -98,10 +99,10 @@ export async function fetchHealth(http: Http, token: string, from: string, to: s
     ['el día', (a, b) => `/usersummary-service/v2/dailysummaries?startDate=${a}&endDate=${b}`, fromSummaries],
     ['el sueño', (a, b) => `/sleep-service/sleep/dailySleepSummariesByDate?startDate=${a}&endDate=${b}`, fromSleep],
     ['la VFC', (a, b) => `/hrv-service/hrv/daily/${a}/${b}`, fromHrv],
-    ['los entrenos', (a, b) => `/activitylist-service/activities/search/activities?start=0&limit=45&startDate=${a}&endDate=${b}`, fromActivities],
+    ['los entrenos', (a, b) => `/activitylist-service/activities/search/activities?start=0&limit=99&startDate=${a}&endDate=${b}`, fromActivities],
   ];
   const parts: Part[] = [], failed: string[] = [];
-  for (const [name, path, read] of jobs) for (const [a, b] of windows(from, to)) {
+  for (const [name, path, read] of jobs) for (const [a, b] of read === fromActivities ? windows(actsFrom, to, 91) : windows(from, to)) {
     try { parts.push(...read(await get(path(a, b)))); } catch (e) {
       if (e instanceof GarminError) throw e;
       if (!failed.includes(name)) failed.push(name);
@@ -148,7 +149,7 @@ function applyAct(doc: Doc, date: string, a: HealthAct, put: (w: Workout) => voi
 
 const strip = <T extends object>(o: T): T => JSON.parse(JSON.stringify(o));
 
-/** Guarda lo leído. Los entrenos que no se habían visto (de la última semana) se marcan en «Entreno». */
+/** Guarda lo leído. Los entrenos que no se habían visto (de la última semana) se marcan en «Tu semana». */
 export function saveHealth(parts: Part[], today: string): { days: number; trained: number } {
   const by = new Map<string, Part>();
   for (const p of parts) by.set(p.date, { ...by.get(p.date), ...strip(p) });

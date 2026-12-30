@@ -28,7 +28,9 @@ import { fillDocTemplate, studentData } from './studentDocs';
 import type { AttendanceStatus, Doc, EventKind, Group, Node, Student, WatchRule } from './types';
 import { COLLECTIONS } from './types';
 import { addCategory, categories } from './bank';
-import { addBirthday, addMark, birthdays, parseRaceTime, setBudget, setMeal } from './vida';
+import { addBirthday, addMark, birthdays, parseRaceTime, setBudget, setGoal5k, setMeal } from './vida';
+import { setCoachNote } from './entreno';
+import { parseExercises, removeRoutine, routineId, routines, saveRoutine } from './rutinas';
 import { saveDato } from './datos';
 import { addExpense, addShopping, euros, moveWorkout, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
 import { cleanFolder } from './resources';
@@ -40,6 +42,9 @@ type AccionBase =
   | { tipo: 'familia'; grupo: string; tabla: string }
   | { tipo: 'tarea'; texto: string; fecha?: string; cambiar?: string; personal?: boolean }
   | { tipo: 'entreno'; fecha?: string; deporte?: string; titulo?: string; detalle?: string; hecho?: boolean; borrar?: boolean; mover?: string; cambiar?: boolean }
+  | { tipo: 'rutina'; nombre: string; ejercicios?: string[] | string; borrar?: boolean }
+  | { tipo: 'objetivo'; cinco: string }
+  | { tipo: 'entrenador'; texto: string; fecha?: string }
   | { tipo: 'dato'; titulo: string; categoria?: any; fecha?: string; km?: number; nota?: string; proxima?: string; proximosKm?: number }
   | { tipo: 'compra'; cosas: string[] }
   | { tipo: 'cumple'; nombre: string; fecha: string }
@@ -391,6 +396,27 @@ function one(a: Accion, out: Informe, key: string) {
         id: cur?.id ?? `wo_c_${key}`, date, sport, title: a.titulo ?? cur?.title, detail: a.detalle ?? cur?.detail, done: a.hecho ?? cur?.done,
       });
       out.hecho.push(`Entreno del ${d}: ${sportInfo(sport).label}${a.titulo ? ` · ${a.titulo}` : ''}${a.hecho ? ' (hecho)' : ''}.`);
+      return;
+    }
+    case 'rutina': {
+      const name = String(a.nombre ?? '').trim(), old = routines(getDoc()).find((r) => r.id === routineId(name));
+      if (a.borrar) { if (old) { removeRoutine(old.id); out.hecho.push(`Rutina «${old.name}» borrada.`); } return; }
+      const ex = parseExercises(Array.isArray(a.ejercicios) ? a.ejercicios.join('\n') : a.ejercicios ?? '');
+      if (!name || !ex.length) { out.problemas.push('Rutina sin nombre o sin ejercicios.'); return; }
+      saveRoutine(old?.name ?? name, ex);
+      out.hecho.push(`Rutina «${old?.name ?? name}» ${old ? 'cambiada' : 'creada'}: ${ex.length} ejercicios.`);
+      return;
+    }
+    case 'objetivo': {
+      const secs = parseRaceTime(String(a.cinco ?? ''));
+      if (!secs) { out.problemas.push(`No entiendo el objetivo de 5 km «${a.cinco}».`); return; }
+      setGoal5k(secs);
+      out.hecho.push(`Objetivo: 5 km en ${a.cinco}.`);
+      return;
+    }
+    case 'entrenador': {
+      setCoachNote(String(a.texto ?? ''), fecha(a.fecha));
+      out.hecho.push('Mensaje de tu entrenador, en Mi día › Yo.');
       return;
     }
     case 'dato': {

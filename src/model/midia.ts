@@ -267,5 +267,5 @@ export function capture(input: string, today: string): Captured | null {
  */
 export function hasMiDia(doc: Doc): boolean {
   return [doc.workouts, doc.expenses, doc.shopping].some((c) => Object.keys(c ?? {}).length > 0)
-    || Object.keys(doc.settings ?? {}).some((id) => /^(habito_|cumple_|marca5k_|rutina_|menu-|presupuestos|dato_)/.test(id));
+    || Object.keys(doc.settings ?? {}).some((id) => /^(habito_|cumple_|marca5k_|rutina_|menu-|presupuestos|dato_|entrenador$|objetivo-5k$)/.test(id));
 }

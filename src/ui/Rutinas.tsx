@@ -5,6 +5,7 @@ import {
   exercisesOn, exercisesText, lastWeight, parseExercises, progress, removeRoutine, routines, saveRoutine, setSet, setsOn, swapExercise, type Routine,
 } from '../model/rutinas';
 import type { Doc } from '../model/types';
+import { liftText, recordOn } from '../model/entreno';
 import { Modal } from './Modal';
 
 const short = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
@@ -77,12 +78,14 @@ export function RoutineSheet({ doc, routine, date }: { doc: Doc; routine: Routin
       {exercisesOn(doc, routine, date).map((e) => {
         const last = lastWeight(doc, e.n, date);
         const sets = setsOn(doc, date, e.n);
+        const record = sets.length ? recordOn(doc, date, e.n) : null;
         const count = Math.max(e.series, sets.length, extra[e.orig] ?? 0);
         return (
           <div key={e.orig} className="midia-ex">
             <span>
               <b>{e.n}</b>
               <small>{goal(e)}{last ? ` · última ${short(last.date)}: ${last.text.split('·').map((x) => x.trim()).filter(Boolean).join(' · ')}` : ''}</small>
+              {record && <span className="yo-record" role="status">🏆 ¡Récord! {liftText(record)}</span>}
               <span className="midia-ex-tools">
                 <button className="link" onClick={() => startRest(e.n)}>⏱ Descanso</button>
                 <button className="link" onClick={() => setGraph(e.n)}>📈 Progreso</button>
@@ -145,7 +148,7 @@ export function RoutineBox({ doc, routine, date, done }: { doc: Doc; routine: Ro
 export function Rutinas({ doc }: { doc: Doc }) {
   const [edit, setEdit] = useState<{ id?: string; name: string; text: string } | null>(null);
   return (
-    <section className="card c-train">
+    <section className="card c-train wide">
       <h3>🏋️ Mis rutinas</h3>
       {routines(doc).map((r) => (
         <button key={r.id} className="midia-row as-btn" onClick={() => setEdit({ id: r.id, name: r.name, text: exercisesText(r.ex) })}>

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { personalEvents, removeEvent, saveEvent } from '../model/calendar';
 import { live } from '../model/grading';
 import {
-  addShopping, capture, clearShopping, copyWeek, delayWorkouts, monday, moveWorkout, pendingFrom, personalTodos, removeWorkout, startRoutine,
-  saveWorkout, shopList, sportInfo, SPORTS, toggleShopping, workoutsOn, workoutText,
+  addShopping, capture, clearShopping, delayWorkouts, monday, moveWorkout, pendingFrom, personalTodos, removeWorkout,
+  saveWorkout, shopList, SPORTS, toggleShopping, workoutsOn, workoutText,
 } from '../model/midia';
 import { addDays } from '../model/planner';
-import { routineFor, routines } from '../model/rutinas';
+import { routines } from '../model/rutinas';
 import { removeTodo, syncPhoneEvent, toggleTodo } from '../model/todos';
 import { transact } from '../model/store';
 import type { CalEvent, Doc, Sport, Todo, Workout } from '../model/types';
@@ -14,7 +14,8 @@ import { canDictate, dictate } from '../native';
 import { today } from './Attendance';
 import { Gastos } from './Gastos';
 import { MesCal } from './MesCal';
-import { RestBar, RoutineBox, Rutinas } from './Rutinas';
+import { TrainToday } from './Entreno';
+import { RestBar } from './Rutinas';
 import { Cumples, Objetivos, Panel } from './Vida';
 import { birthdays } from '../model/vida';
 import { Modal } from './Modal';
@@ -27,8 +28,8 @@ const long = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'long',
 import { Datos } from './Datos';
 import { Yo } from './Yo';
 
-type Tab = 'hoy' | 'yo' | 'entreno' | 'vida' | 'dinero';
-const TABS: [Tab, string][] = [['hoy', 'Hoy'], ['yo', 'Yo'], ['entreno', 'Entreno'], ['vida', 'Vida'], ['dinero', 'Dinero']];
+type Tab = 'hoy' | 'yo' | 'vida' | 'dinero';
+const TABS: [Tab, string][] = [['hoy', 'Hoy'], ['yo', 'Yo'], ['vida', 'Vida'], ['dinero', 'Dinero']];
 
 type Edit = { w: Partial<Workout> & { date: string } } | { m: Workout } | { t: Todo } | { e: CalEvent } | null;
 
@@ -39,7 +40,6 @@ export function MiDia({ doc, listen, onListened }: {
   const [edit, setEdit] = useState<Edit>(null);
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
-  const [week, setWeek] = useState(() => monday(t));
   const [item, setItem] = useState('');
   const [hearing, setHearing] = useState(false);
   const busy = useRef(false);
@@ -48,35 +48,11 @@ export function MiDia({ doc, listen, onListened }: {
   const agenda = personalEvents(doc, t, t);
   const next = personalEvents(doc, addDays(t, 1), addDays(t, 30)).slice(0, 8);
   const shop = shopList(doc);
-  const todayW = workoutsOn(doc, t);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const planned = days.flatMap((d) => workoutsOn(doc, d)).filter((w) => w.sport !== 'descanso');
-  const [tab, setTab] = useState<Tab>(() => (TABS.find(([k]) => k === localStorage.getItem('midia-tab'))?.[0]) ?? 'hoy');
+  const [tab, setTab] = useState<Tab>(() => {
+    const last = localStorage.getItem('midia-tab');
+    return last === 'entreno' ? 'yo' : TABS.find(([k]) => k === last)?.[0] ?? 'hoy'; // «Entreno» está ahora dentro de «Yo»
+  });
   const pickTab = (k: Tab) => { setTab(k); localStorage.setItem('midia-tab', k); };
-
-  const startable = todayW.some((w) => routineFor(doc, w)) ? [] : routines(doc);
-  const trainCard = (
-    <section className="card c-train">
-      <h3>Entreno de hoy</h3>
-      {!todayW.length && <p className="hint">Nada apuntado.</p>}
-      {todayW.map((w) => (
-        <div key={w.id} className="midia-train">
-          <b>{sportInfo(w.sport).icon} {[workoutText(w).label, workoutText(w).extra].filter(Boolean).join(' · ')}</b>
-          {w.detail && <p>{w.detail}</p>}
-          {routineFor(doc, w) && <RoutineBox doc={doc} routine={routineFor(doc, w)!} date={t} done={w.done} />}
-          <div>
-            <button className={w.done ? '' : 'primary'} onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓ Hecho (deshacer)' : '✓ Hecho'}</button>
-            <button onClick={() => setEdit({ w })}>Cambiar</button>
-          </div>
-        </div>
-      ))}
-      {startable.length > 0 && <>
-        <p className="hint">Empezar ahora y apuntar los pesos:</p>
-        <div className="midia-chips">{startable.map((r) => <button key={r.id} className="chip" onClick={() => startRoutine(r.name, t)}>▶ {r.name}</button>)}</div>
-      </>}
-      <button className="link" onClick={() => setEdit({ w: { date: t, sport: 'gym' } })}>+ Añadir entreno</button>
-    </section>
-  );
 
   const send = () => {
     const r = capture(text, t);
@@ -110,7 +86,7 @@ export function MiDia({ doc, listen, onListened }: {
       </nav>
 
       {tab === 'hoy' && <Panel doc={doc} />}
-      {tab === 'yo' && <Yo doc={doc} />}
+      {tab === 'yo' && <Yo doc={doc} onEdit={(w) => setEdit({ w })} onMsg={setMsg} />}
 
       <div className="midia-grid">
         {tab === 'hoy' && <>
@@ -148,35 +124,7 @@ export function MiDia({ doc, listen, onListened }: {
             onKeyDown={(e) => { if (e.key === 'Enter' && item.trim()) { addShopping(item.split(',')); setItem(''); } }} />
           {shop.some((x) => x.done) && <button className="link" onClick={clearShopping}>Quitar lo ya comprado</button>}
         </section>
-        {trainCard}
-        </>}
-        {tab === 'entreno' && <>
-        {trainCard}
-        <section className="card midia-week c-train">
-          <h3>Entrenos de la semana <small>{planned.filter((w) => w.done).length} de {planned.length} hechos</small></h3>
-          <div className="toolbar">
-            <button onClick={() => setWeek(addDays(week, -7))}>◀</button>
-            <b>{dayNum(week)}/{at(week).getMonth() + 1} – {dayNum(days[6])}/{at(days[6]).getMonth() + 1}</b>
-            <button onClick={() => setWeek(addDays(week, 7))}>▶</button>
-            {week !== monday(t) && <button onClick={() => setWeek(monday(t))}>Esta semana</button>}
-            <button onClick={() => { const n = copyWeek(week); setMsg(n ? `Copiados ${n} entrenos de la semana anterior.` : 'No había nada que copiar en los días vacíos.'); }}>Repetir la anterior</button>
-          </div>
-          {days.map((d) => (
-            <div key={d} className={d === t ? 'midia-day hoy' : 'midia-day'}>
-              <span className="dn">{dayName(d)} {dayNum(d)}</span>
-              <div className="grow">
-                {workoutsOn(doc, d).map((w) => (
-                  <div key={w.id} className="midia-row">
-                    <button className="grow as-btn" onClick={() => setEdit({ w })}>{sportInfo(w.sport).icon} <b>{workoutText(w).label}</b>{workoutText(w).extra ? ` · ${workoutText(w).extra}` : ''}</button>
-                    {w.sport !== 'descanso' && <button className={w.done ? 'tick on' : 'tick'} title="Hecho" onClick={() => saveWorkout({ ...w, done: !w.done })}>{w.done ? '✓' : ''}</button>}
-                  </div>
-                ))}
-              </div>
-              {!workoutsOn(doc, d).length && <button className="midia-ico" aria-label={`Añadir entreno el ${long(d)}`} onClick={() => setEdit({ w: { date: d, sport: 'gym' } })}>+</button>}
-            </div>
-          ))}
-        </section>
-        <Rutinas doc={doc} />
+        <TrainToday doc={doc} date={t} onEdit={(w) => setEdit({ w })} />
         </>}
         {tab === 'vida' && <>
         <Datos doc={doc} />

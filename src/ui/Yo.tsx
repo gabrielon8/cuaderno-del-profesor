@@ -1,14 +1,14 @@
 import { useState, type PointerEvent, type ReactNode } from 'react';
 import {
-  actIcon, actLabel, actText, dec, GARMIN_KEYS_URL, healthDays, hm, lastVo2, reading, usual, weekOf, type Metric,
+  GARMIN_KEYS_URL, healthDays, hm, reading, usual, type Metric,
 } from '../model/health';
-import { monday, sportInfo, workoutsOn } from '../model/midia';
 import { addDays } from '../model/planner';
 import type { Doc, Health } from '../model/types';
 import { garminLast, garminOff, garminOn, garminReady, garminUpdate } from '../sync/garmin';
-import { exSetText } from '../model/musculos';
 import { today } from './Attendance';
+import { Coach, Links, Records, SundayCard, TrainToday, WeekCard, YearGrid, type EditWorkout } from './Entreno';
 import { Musculos } from './Musculos';
+import { Rutinas } from './Rutinas';
 import { ask } from './dialogs';
 import { usePrivacy } from './privacyState';
 
@@ -22,8 +22,8 @@ const at = (d: string) => new Date(`${d}T12:00:00`);
 const shortDay = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
 const letter = (d: string) => ['D', 'L', 'M', 'X', 'J', 'V', 'S'][at(d).getDay()];
 
-/** Mi día › «Yo»: cómo está, su semana y sus tendencias, con lo que dice el reloj. */
-export function Yo({ doc }: { doc: Doc }) {
+/** Mi día › «Yo»: cómo está hoy, qué le toca, su semana, sus récords y cómo se recupera. Los entrenos funcionan también sin reloj. */
+export function Yo({ doc, onEdit, onMsg }: { doc: Doc; onEdit: EditWorkout; onMsg: (m: string) => void }) {
   const hidden = usePrivacy();
   const t = today();
   const [conf, setConf] = useState(false);
@@ -32,13 +32,21 @@ export function Yo({ doc }: { doc: Doc }) {
   if (hidden) return <section className="card yo-off"><p>🔒 Tu panel personal no se enseña con el modo privacidad puesto.</p></section>;
   const days = healthDays(doc);
   const update = async (key?: string) => {
-    setBusy(true); setMsg(key ? 'Trayendo tus últimas 8 semanas…' : 'Actualizando…');
+    setBusy(true); setMsg(key ? 'Trayendo tus últimas semanas y los entrenos del año…' : 'Actualizando…');
     try { setMsg(await garminUpdate(t, key)); setConf(false); } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
   };
   const last = garminLast() ?? Math.max(0, ...days.slice(-3).map((d) => d.at ?? 0));
   const setup = <Setup busy={busy} onKey={update} onOff={async () => { if (await ask('¿Desconectar Garmin de este móvil? Lo que ya se ha traído se queda en tu cuaderno.')) { garminOff(); setConf(false); setMsg('Garmin desconectado.'); } }} />;
-  if (!days.length) return <div className="yo">{setup}{msg && <p className="midia-msg" role="status">{msg}</p>}<div className="yo-grid yo-solo"><Musculos doc={doc} date={t} /></div></div>;
+  const training = <>
+    <SundayCard doc={doc} date={t} onMsg={onMsg} />
+    <div className="wide"><TrainToday doc={doc} date={t} onEdit={onEdit} /></div>
+    <WeekCard doc={doc} date={t} onEdit={onEdit} onMsg={onMsg} />
+    <Coach doc={doc} date={t} />
+    <Musculos doc={doc} date={t} />
+    <Records doc={doc} date={t} />
+  </>;
+  if (!days.length) return <div className="yo">{msg && <p className="midia-msg" role="status">{msg}</p>}<Jump /><div className="yo-grid">{training}<YearGrid doc={doc} date={t} /><Rutinas doc={doc} /><div className="wide">{setup}</div></div></div>;
   return (
     <div className="yo">
       <Hero doc={doc} days={days} date={t} />
@@ -49,19 +57,26 @@ export function Yo({ doc }: { doc: Doc }) {
         {!garminReady() && <small className="hint">Se actualiza desde la app del móvil.</small>}
       </div>
       {conf && setup}
+      <Jump />
       <div className="yo-grid">
+        {training}
         <Sleep days={days} date={t} />
-        <Hrv days={days} date={t} />
-        <Small days={days} date={t} k="rhr" icon="❤️" up="más alto que lo tuyo" down="más bajo que lo tuyo" />
-        <Small days={days} date={t} k="stress" icon="🌊" up="más que lo tuyo" down="menos que lo tuyo" />
-        <Steps days={days} date={t} />
-        <WeekCard doc={doc} date={t} />
-        <Musculos doc={doc} date={t} />
-        <Trend days={days} date={t} />
+        <Recovery days={days} date={t} />
+        <YearGrid doc={doc} date={t} />
+        <Links doc={doc} date={t} />
+        <details className="card yo-fold wide"><summary>📈 Tendencias</summary><Trend days={days} date={t} /></details>
+        <Rutinas doc={doc} />
       </div>
       <p className="hint">Orientativo, sacado de tu reloj con reglas sencillas. No es un consejo médico.</p>
     </div>
   );
+}
+
+/** Atajos a cada apartado: en el móvil la pestaña es larga. */
+const JUMPS: [string, string][] = [['🏅 Semana', '.midia-week'], ['🧑‍🏫 Entrenador', '.yo-coach'], ['💪 Músculos', '.yo-mus'], ['🏆 Récords', '.yo-records'], ['😴 Sueño', '.yo-sleep'], ['📅 Año', '.yo-year']];
+function Jump() {
+  return <nav className="yo-jump" aria-label="Ir a un apartado">{JUMPS.map(([label, to]) => (
+    <button key={to} className="chip" onClick={() => document.querySelector(`.yo ${to}`)?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{label}</button>))}</nav>;
 }
 
 function Setup({ busy, onKey, onOff }: { busy: boolean; onKey: (k: string) => void; onOff: () => void }) {
@@ -107,8 +122,8 @@ function Hero({ doc, days, date }: { doc: Doc; days: Health[]; date: string }) {
   );
 }
 
-function Tile({ title, color, wide, children }: { title: string; color: string; wide?: boolean; children: ReactNode }) {
-  return <section className={wide ? 'card yo-tile wide' : 'card yo-tile'}><h3><i style={{ background: color }} />{title}</h3>{children}</section>;
+function Tile({ title, color, wide, id = '', children }: { title: string; color: string; wide?: boolean; id?: string; children: ReactNode }) {
+  return <section className={`card yo-tile ${wide ? 'wide' : ''} ${id}`}><h3><i style={{ background: color }} />{title}</h3>{children}</section>;
 }
 const lastOf = (days: Health[], date: string, k: keyof Health) => days.filter((d) => d.date >= addDays(date, -2) && d.date <= date && d[k] !== undefined).at(-1);
 const when = (d: string, date: string) => (d === date ? '' : d === addDays(date, -1) ? ' · ayer' : ` · ${shortDay(d)}`);
@@ -138,7 +153,7 @@ function Sleep({ days, date }: { days: Health[]; date: string }) {
   if (!d) return null;
   const total = STAGES.reduce((n, [k]) => n + (d[k] ?? 0), 0);
   return (
-    <Tile title={`😴 Sueño${when(d.date, date)}`} color={C.sleep} wide>
+    <Tile title={`😴 Sueño${when(d.date, date)}`} color={C.sleep} wide id="yo-sleep">
       <div className="yo-two"><div>
         <p className="yo-num">{hm(d.sleep!)}{d.score && <span className="yo-pill">Nota {d.score}</span>}</p>
         <small>{d.bed && d.wake ? `De ${d.bed} a ${d.wake}` : ''}{d.need ? ` · Necesitabas ${hm(d.need)}` : ''}</small>
@@ -196,6 +211,30 @@ function Small({ days, date, k, icon, up, down }: { days: Health[]; date: string
   );
 }
 
+/** VFC, pulso, estrés y pasos en una sola tarjeta: de un vistazo, y con las gráficas al tocarla. */
+function Recovery({ days, date }: { days: Health[]; date: string }) {
+  const cell = (k: 'hrv' | 'rhr' | 'stress' | 'steps', icon: string) => {
+    const d = lastOf(days, date, k);
+    if (!d) return null;
+    const v = d[k]!, base = usual(days, k, d.date), diff = base === undefined ? 0 : Math.round(v - base);
+    const text = k === 'hrv' && d.hrvLow && d.hrvHigh ? (v < d.hrvLow ? 'por debajo de tu rango' : v > d.hrvHigh ? 'por encima de tu rango' : 'en tu rango')
+      : k === 'steps' ? (d.stepGoal ? (v >= d.stepGoal ? 'meta cumplida' : `de ${M.steps.show(d.stepGoal)}`) : '') : base === undefined ? '' : !diff ? 'como siempre' : `${Math.abs(diff)} ${diff > 0 ? 'más' : 'menos'} que lo tuyo`;
+    return <span key={k}><small>{icon} {M[k].label}{when(d.date, date)}</small><b>{M[k].show(v)}</b><small>{text}</small></span>;
+  };
+  const cells = [cell('hrv', '💓'), cell('rhr', '❤️'), cell('stress', '🌊'), cell('steps', '👟')].filter(Boolean);
+  if (!cells.length) return null;
+  return (
+    <details className="card yo-fold wide"><summary>🔋 Recuperación<span className="yo-recov">{cells}</span><small className="yo-more">Ver las gráficas</small></summary>
+      <div className="yo-grid">
+        <Hrv days={days} date={date} />
+        <Small days={days} date={date} k="rhr" icon="❤️" up="más alto que lo tuyo" down="más bajo que lo tuyo" />
+        <Small days={days} date={date} k="stress" icon="🌊" up="más que lo tuyo" down="menos que lo tuyo" />
+        <Steps days={days} date={date} />
+      </div>
+    </details>
+  );
+}
+
 function Steps({ days, date }: { days: Health[]; date: string }) {
   const d = lastOf(days, date, 'steps');
   if (!d) return null;
@@ -205,42 +244,6 @@ function Steps({ days, date }: { days: Health[]; date: string }) {
       <p className="yo-num">{M.steps.show(d.steps!)}</p>
       <small>{!goal ? '' : left > 0 ? `Te faltan ${M.steps.show(left)}` : '🎉 Meta cumplida'}</small>
       <Bars days={days} date={date} k="steps" color={C.steps} goal={goal} goalText={goal ? `Línea: tu meta, ${M.steps.show(goal)}` : undefined} />
-    </Tile>
-  );
-}
-
-function WeekCard({ doc, date }: { doc: Doc; date: string }) {
-  const [back, setBack] = useState(0);
-  const from = addDays(monday(date), -7 * back), w = weekOf(doc, from), prev = weekOf(doc, addDays(from, -7)), vo2 = lastVo2(doc);
-  // Con la semana a medias se compara con los mismos días de la anterior.
-  const upTo = back ? 7 : w.days.findIndex((d) => d.date === date) + 1, prevMin = prev.days.slice(0, upTo).reduce((n, d) => n + d.min, 0), diff = w.min - prevMin;
-  const max = Math.max(60, ...w.days.map((d) => d.min));
-  return (
-    <Tile title={back ? `🏅 Semana del ${shortDay(from)}` : '🏅 Tu semana'} color="#2f6f5e" wide>
-      <div className="yo-stats">
-        <div><b>{w.count}</b><small>{w.count === 1 ? 'entreno' : 'entrenos'}</small></div>
-        <div><b>{hm(w.min)}</b><small>{prevMin || w.min ? (diff === 0 ? 'igual que la anterior' : `${hm(Math.abs(diff))} ${diff > 0 ? 'más' : 'menos'} que la anterior`) : 'en total'}</small></div>
-        <div><b>{dec(w.run)} km</b><small>corriendo</small></div>
-        {vo2 && <div><b>{vo2}</b><small>VO₂ máx.</small></div>}
-      </div>
-      <div className="yo-week">
-        {w.days.map((d) => {
-          const plan = workoutsOn(doc, d.date).filter((x) => !x.done && x.sport !== 'descanso' && d.date >= date);
-          return (
-            <div key={d.date} className={d.date === date ? 'on' : ''}>
-              <div className="col">
-                {d.acts.map((a) => <i key={a.id} style={{ height: `${Math.max(26, (a.min / max) * 84)}px` }} title={`${actLabel(a)} · ${actText(a)}`}>{actIcon(a.type)}</i>)}
-                {!d.acts.length && plan.map((x) => <i key={x.id} className="plan" title={`Previsto: ${sportInfo(x.sport).label}`}>{sportInfo(x.sport).icon}</i>)}
-              </div>
-              <small>{d.min ? `${d.min}′` : '\u00a0'}</small><b>{letter(d.date)}</b>
-            </div>);
-        })}
-      </div>
-      {!back && <small className="yo-read">Lleno: hecho · Con borde: previsto</small>}
-      {w.days.flatMap((d) => d.acts.map((a) => ({ a, d: d.date }))).reverse().slice(0, 5).map(({ a, d }) => (
-        <div key={a.id}><div className="midia-row yo-act"><span className="ic">{actIcon(a.type)}</span><span className="grow"><b>{actLabel(a)}</b><small>{shortDay(d)}{a.start ? ` · ${a.start}` : ''}{a.hr ? ` · ❤️ ${a.hr}` : ''}</small></span><b>{actText(a)}</b></div>{a.sets && <small className="yo-ex">{a.sets.map(exSetText).join(' — ')}</small>}</div>
-      ))}
-      <div className="yo-nav"><button className="link" onClick={() => setBack(back + 1)}>‹ Semana anterior</button>{back > 0 && <button className="link" onClick={() => setBack(back - 1)}>Siguiente ›</button>}</div>
     </Tile>
   );
 }

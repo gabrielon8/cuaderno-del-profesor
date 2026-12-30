@@ -321,5 +321,8 @@ La tarea que lo acompaña es `todos['td_pr_<eventId>']`. Ajustes en `settings.im
 
 Correos (src/model/mail.ts): correos de EducaMadrid ya atendidos por órdenes de Claude en `settings.correo.mail` = `{ seen: { <id de Gmail>: { st: "hecho"|"ignorado", at } } }` (se olvidan a los 90 días). Lo creado desde un correo lleva ids `…_c_m<id>_<tipo>` (p. ej. `ev_c_m19a2…_evento`), los mismos venga de la app o de Claude.
 
+## settings de entrenar
+`entrenador`: `{ text, date }`, el último mensaje del entrenador. Los récords, la racha y el calendario no se guardan: se calculan (`src/model/entreno.ts`). En `health.acts`, `k1` y `k5` son el kilómetro y los 5 km más rápidos de esa carrera, en segundos.
+
 ## health (Mi día › Yo)
 `health['h_<fecha>']`: lo que dice el reloj de ese día, sacado de la API personal oficial de Garmin (`src/model/health.ts`, `src/sync/garmin.ts`). `{ date, steps, stepGoal, rhr (pulso en reposo), bb / bbHigh / bbLow (Body Battery), stress, intense (min), sleep / deep / light / rem / awake (min), score, bed, wake, need, hrv, hrvLow, hrvHigh, hrvStatus, acts: [{ id, type, name, start, min, km, hr, kcal, load, vo2, sets: [{ c (tipo de Garmin), s (series), r (reps en total), kg (máximo) }] }] }`. Lo escribe solo la app nativa del móvil; la clave está en su localStorage y nunca en el cuaderno. Uso personal: Garmin no permite el comercial.

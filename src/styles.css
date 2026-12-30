@@ -869,6 +869,32 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .yo-line { touch-action: pan-y; cursor: crosshair; }
 .yo-axis { display: flex; justify-content: space-between; gap: 8px; }
 .yo-table td { padding: 3px 16px 3px 0; }
+/* Todo lo de entrenar, dentro de «Yo» */
+.yo-grid > .wide { grid-column: 1 / -1; }
+.yo-records .yo-two { align-items: start; }
+.yo-jump { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; } .yo-jump .chip { white-space: nowrap; flex: none; }
+.yo-weekbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.yo .midia-week .yo-ex { margin: 0; color: #5b6773; }
+.yo h4 { margin: 4px 0 8px; }
+.yo-sunday { background: #f3f8f5; }
+.yo-sunday ul { list-style: none; margin: 0 0 8px; padding: 0; line-height: 1.7; }
+.yo-sunday p { margin: 0 0 8px; }
+.yo-coach blockquote { margin: 0 0 10px; padding: 10px 14px; background: #eaf1f8; border-radius: 10px; white-space: pre-line; }
+.yo-coach blockquote small { display: block; margin-top: 4px; }
+.yo-lift { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 7px 0; }
+.yo-lift span { min-width: 0; } .yo-lift small { display: block; }
+.yo-tile svg.yo-spark { width: 110px; flex: none; margin: 0; }
+.yo-record { display: block; font-weight: 700; color: #7a4d00; background: #fdf0d2; border-radius: 8px; padding: 3px 9px; margin: 4px 0; width: fit-content; }
+.yo-halves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.yo-year text { font-size: 9px; fill: #5b6773; }
+.yo-year rect { cursor: pointer; } .yo-year rect.on { stroke: #1d2733; stroke-width: 1.6; } .yo-year rect.today { stroke: #5b6773; stroke-width: 1; }
+.yo-linkgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 30px; } .yo-linkgrid p { margin: 0 0 6px; }
+.yo-cmp { display: grid; grid-template-columns: 118px 1fr 74px; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
+.yo-cmp i { display: block; height: 12px; } .yo-cmp u { display: block; height: 100%; border-radius: 0 4px 4px 0; } .yo-cmp b { text-align: right; }
+.yo-fold > summary { cursor: pointer; font-weight: 700; }
+.yo-fold > .yo-grid, .yo-fold > .card { margin-top: 10px; } .yo-fold .card { box-shadow: none; padding: 8px 0; border: 0; }
+.yo-recov { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-weight: 400; margin-top: 6px; }
+.yo-recov span { display: flex; flex-direction: column; } .yo-recov b { font-size: 20px; } .yo-recov small, .yo-more { color: #5b6773; font-weight: 400; }
 .yo-setup li { margin-bottom: 5px; }
 @media (max-width: 760px) {
   .yo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -898,4 +924,4 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .yo-mus > div > div > small { display: block; }
 .yo-solo { margin-top: 10px; }
 .yo-ex { display: block; font-size: 13px; margin: 0 0 8px 32px; }
-@media (max-width: 760px) { .yo-body { grid-template-columns: 1fr; gap: 10px; } }
+@media (max-width: 760px) { .yo-body { grid-template-columns: 1fr; gap: 10px; } .yo-halves, .yo-linkgrid { grid-template-columns: 1fr; } .yo-recov { grid-template-columns: 1fr 1fr; } }
