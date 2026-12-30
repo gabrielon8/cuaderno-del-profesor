@@ -21,6 +21,16 @@ export async function printing(f: () => Promise<void>) {
   try { await f(); } finally { printMode = false; }
 }
 
+/** Mientras está activo, los PDF no se descargan ni se imprimen: se recogen aquí (📥 Descargar todo junto). */
+let captured: Blob[] | null = null;
+/** Hace `f` (que crea PDF) y devuelve lo que habría descargado. */
+export async function capturing(f: () => Promise<void>): Promise<Blob[]> {
+  const mine: Blob[] = [];
+  captured = mine;
+  try { await f(); } finally { captured = null; }
+  return mine;
+}
+
 /** ¿Puede este navegador enseñar un PDF dentro de la página? (ordenador sí; móvil Android no). */
 const canShowPdf = () => typeof navigator !== 'undefined' && (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false;
 
@@ -54,6 +64,7 @@ export function printBlob(blob: Blob, name = 'documento.pdf') {
 }
 
 export function downloadBlob(blob: Blob, name: string) {
+  if (captured) { captured.push(blob); return; }
   if (isNativeApp()) {
     const pdf = blob.type === 'application/pdf' || name.endsWith('.pdf');
     void (printMode && pdf ? nativePrint(blob, name) : nativeSave(blob, name)).catch(nativeError);

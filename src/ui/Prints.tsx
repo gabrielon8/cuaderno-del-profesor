@@ -12,6 +12,7 @@ import { today } from './Attendance';
 import { ask, notify } from './dialogs';
 import { Modal } from './Modal';
 import { fileUrl } from '../model/files';
+import { bundlePdf, clampCopies, printHints, type BundlePart } from '../model/printBundle';
 import { classReportPending, classReportText, dayClasses, saveClassNote } from '../model/classReport';
 
 const when = (it: { date: string; time?: string }) =>
@@ -30,12 +31,14 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
   const [newDoc, setNewDoc] = useState(false);
   const [open, setOpen] = useState<PrintItem | null>(null);
   const [upload, setUpload] = useState(false);
+  const [bundle, setBundle] = useState(false);
   const p = printSettings(doc);
   return (
     <div className="panel">
       <div className="toolbar">
         <h2 style={{ margin: 0 }}>🖨 Imprimir</h2>
         <span className="spacer" />
+        {pending.length > 0 && <button className="primary" onClick={() => setBundle(true)}>📥 Descargar todo junto</button>}
         <button className="primary" onClick={() => setNewDoc(true)}>+ Preparar un documento</button>
         <button className="primary" onClick={() => setUpload(true)}>📎 Subir documento</button>
         <button onClick={() => setSettings(true)}>⚙ Qué se prepara</button>
@@ -74,8 +77,95 @@ export function PrintsView({ doc, onOpenGroup }: { doc: Doc; onOpenGroup: (group
         : <TextPrint doc={doc} it={doc.prints[open.id]} onClose={() => setOpen(null)} />)}
       {newDoc && <NewDocModal doc={doc} onClose={() => setNewDoc(false)} onCreated={(id) => { setNewDoc(false); setOpen(getPrint(id)); }} />}
       {settings && <PrintSettingsModal doc={doc} onClose={() => setSettings(false)} />}
+      {bundle && <BundleModal doc={doc} items={pending} onClose={() => setBundle(false)} />}
       {upload && <UploadModal doc={doc} onClose={() => setUpload(false)} />}
     </div>
+  );
+}
+
+const WORD = /\.(docx?|odt|rtf|txt)$/i;
+
+/** Los PDF (o la foto) de un documento de Imprimir, tal como saldrían al pulsar su botón. */
+async function blobsOf(doc: Doc, it: PrintItem): Promise<Blob[]> {
+  if (it.kind === 'archivo') {
+    const url = it.fileId ? await fileUrl(it.fileId) : null;
+    if (!url) return [];
+    const b = await (await fetch(url)).blob();
+    const name = it.fileName ?? it.fileId ?? '';
+    return [b.type ? b : new Blob([b], { type: /\.pdf$/i.test(name) ? 'application/pdf' : /\.png$/i.test(name) ? 'image/png' : 'image/jpeg' })];
+  }
+  const ex = await import('../model/export');
+  return ex.capturing(async () => {
+    if (it.kind === 'junta') {
+      if (!it.groupId) return;
+      const period = it.period ?? 'T1';
+      const label = groupPeriods(doc, it.groupId).find((x) => x.key === period)?.label ?? period;
+      await ex.exportReportsPdf(doc, it.groupId, period, label, 'junta');
+      await ex.exportReportsPdf(doc, it.groupId, period, label, 'family');
+      await ex.exportActaPdf(doc, it.groupId, period, label);
+    } else if (it.kind === 'tutoria') {
+      if (!it.studentId || !doc.students[it.studentId]) return;
+      await ex.exportTutoriaPdf(doc, it.studentId, it.date, it.time, it.text ?? prepText(prepareTutoria(doc, it.studentId, today())), { guion: true, acta: true });
+    } else if (it.kind === 'clases') await ex.exportTextPdf(classReportText(doc, it.date), `informe_clases_${it.date}`);
+    else {
+      const e = it.eventId ? doc.events[it.eventId] : undefined;
+      await ex.exportTextPdf(it.text ?? (it.kind === 'reunion' && e && !e._del ? meetingText(doc, e, today()) : ''), it.title);
+    }
+  });
+}
+
+/** 📥 Todo lo pendiente en un solo PDF, con las copias de cada documento ya repetidas. */
+function BundleModal({ doc, items, onClose }: { doc: Doc; items: PrintItem[]; onClose: () => void }) {
+  const [rows, setRows] = useState(() => items.map((it) => {
+    const no = it.kind === 'archivo' && WORD.test(it.fileName ?? '') ? 'Es un Word o un texto: imprímelo aparte.' : it.kind === 'junta' && !it.groupId ? 'Falta decir de qué grupo es.' : '';
+    return { it, no, on: !no && !(it.kind === 'clases' && classReportPending(doc, it.date) > 0), ...printHints(it.title) };
+  }));
+  const [duplex, setDuplex] = useState(true);
+  const [busy, setBusy] = useState('');
+  const [result, setResult] = useState<{ ids: string[]; pages: number; sheets: number; failed: string[] } | null>(null);
+  const patch = (id: string, x: Partial<(typeof rows)[number]>) => { setResult(null); setRows((rs) => rs.map((r) => (r.it.id === id ? { ...r, ...x } : r))); };
+  const chosen = rows.filter((r) => r.on);
+  const run = async () => {
+    setResult(null);
+    try {
+      const parts: BundlePart[] = [], failed: string[] = [];
+      for (const r of chosen) {
+        setBusy(`Preparando «${r.it.title}»…`);
+        const blobs = await blobsOf(doc, r.it).catch(() => []);
+        if (!blobs.length) failed.push(r.it.title);
+        for (const blob of blobs) parts.push({ title: r.it.title, blob, copies: r.copies, oneSided: r.oneSided });
+      }
+      setBusy('Uniendo todo…');
+      const b = await bundlePdf(parts, duplex);
+      const bad = [...new Set([...failed, ...b.failed])];
+      if (b.pages) (await import('../model/export')).downloadBlob(b.blob, `Imprimir_todo_${today()}.pdf`);
+      setResult({ ids: chosen.filter((r) => !bad.includes(r.it.title)).map((r) => r.it.id), pages: b.pages, sheets: b.sheets, failed: bad });
+    } catch (e) { fail(e); } finally { setBusy(''); }
+  };
+  return (
+    <Modal wide title="📥 Descargar todo junto" onClose={onClose} actions={<>
+      {!!result?.ids.length && <button onClick={() => { result.ids.forEach((id) => markPrinted(id, today())); onClose(); }}>✓ Ya está todo impreso</button>}
+      <span className="spacer" />
+      <button onClick={onClose}>Cerrar</button>
+      <button className="primary" disabled={!chosen.length || !!busy} onClick={run}>⬇ Descargar un PDF</button>
+    </>}>
+      <p className="hint">Sale un solo PDF con todo seguido y las copias ya repetidas: en la impresora, pide <b>1 copia</b>. Revisa cuántas necesitas de cada uno.</p>
+      {busy && <p className="hint">{busy}</p>}
+      {result && result.pages > 0 && <p><b>Descargado: {result.sheets} folios.</b> Cuando lo hayas impreso, pulsa «✓ Ya está todo impreso».</p>}
+      {!!result?.failed.length && <p className="error">No he podido incluir: {result.failed.join(', ')}. Imprímelo aparte desde su botón.</p>}
+      <label className="check"><input type="checkbox" checked={duplex} onChange={(e) => { setResult(null); setDuplex(e.target.checked); }} /> Voy a imprimir a doble cara (cada copia empieza en un folio nuevo, y lo que va a una cara lleva el reverso en blanco)</label>
+      <ul className="plain">
+        {rows.map((r) => (
+          <li key={r.it.id} className="card">
+            <label className="check"><input type="checkbox" checked={r.on} disabled={!!r.no} onChange={(e) => patch(r.it.id, { on: e.target.checked })} /> <b>{r.it.title}</b></label>
+            {r.no ? <p className="hint">{r.no}</p> : r.on && <div className="row wrap">
+              <label className="field"><span>Copias</span><input type="number" min={1} max={200} style={{ width: 80 }} value={r.copies || ''} onChange={(e) => patch(r.it.id, { copies: Number(e.target.value) })} onBlur={() => patch(r.it.id, { copies: clampCopies(r.copies) })} /></label>
+              {duplex && <label className="check"><input type="checkbox" checked={r.oneSided} onChange={(e) => patch(r.it.id, { oneSided: e.target.checked })} /> A una cara</label>}
+            </div>}
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }
 
