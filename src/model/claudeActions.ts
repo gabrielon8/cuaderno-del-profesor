@@ -31,6 +31,7 @@ import { addCategory, categories } from './bank';
 import { addBirthday, addMark, birthdays, parseRaceTime, setBudget, setMeal } from './vida';
 import { saveDato } from './datos';
 import { addExpense, addShopping, euros, moveWorkout, removeWorkout, saveWorkout, sportInfo, sportOf, workoutsOn } from './midia';
+import { cleanFolder } from './resources';
 
 /** Toda orden puede llevar `correo`: el id del mensaje de Gmail del que sale (ver src/model/mail.ts). */
 export type Accion = AccionBase & { correo?: string };
@@ -869,7 +870,7 @@ function one(a: Accion, out: Informe, key: string) {
       if (!file && !url) { out.problemas.push(`Recurso «${a.titulo}»: falta un enlace o un archivo válido.`); return; }
       const tags = [...new Set((a.etiquetas ?? []).map((t) => t.trim().replace(/^#/, '').toLowerCase()).filter(Boolean))];
       transact('Recurso (Claude)', (tx) => tx.put('resources', {
-        id, title: a.titulo?.trim() || a.nombreArchivo || url || file, folder: a.carpeta?.trim() || 'Otros',
+        id, title: a.titulo?.trim() || a.nombreArchivo || url || file, folder: cleanFolder(a.carpeta ?? ''),
         ...(url ? { url } : { fileId: file, fileName: a.nombreArchivo || file, ...(a.tamano ? { size: a.tamano } : {}) }),
         ...(tags.length ? { tags } : {}), ...(a.notas ? { notes: a.notas } : {}), ...(a.asignatura ? { subject: a.asignatura } : {}),
       } as any));

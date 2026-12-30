@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { applyAcciones } from './claudeActions';
 import { fileName } from './files';
 import { live } from './grading';
-import { host, newResourceId, resourceFolders, resourceIdOf, saveResource, searchResources, sessionLinkFor, sessionsUsing } from './resources';
+import { cleanFolder, host, inFolder, newResourceId, resourceFolders, resourceIdOf, saveResource, searchResources, sessionLinkFor, sessionsUsing } from './resources';
 import { __reset, getDoc, transact } from './store';
 
 describe('recursos', () => {
@@ -26,6 +26,17 @@ describe('recursos', () => {
     expect(resourceIdOf(l)).toBe(id);
     transact('s', (tx) => tx.put('sessions', { id: 's1', date: '2027-10-01', periodId: 'p1', links: [l] } as any));
     expect(sessionsUsing(getDoc(), r)).toHaveLength(1);
+  });
+  it('carpetas dentro de carpetas', () => {
+    saveResource({ id: 'a', folder: 'Sociales/Tema 10', title: 'A', url: 'https://a.es' });
+    saveResource({ id: 'b', folder: 'Sociales/Tema 3 (Anaya)', title: 'B', url: 'https://b.es' });
+    const fs = resourceFolders(getDoc(), ['Nueva/Dentro']);
+    const i = fs.indexOf('Sociales');
+    expect(fs.slice(i, i + 4)).toEqual(['Sociales', 'Sociales/Tema 3 (Anaya)', 'Sociales/Tema 10', 'Naturales']);
+    expect(fs.slice(-2)).toEqual(['Nueva', 'Nueva/Dentro']);
+    expect(inFolder(getDoc().resources.a, 'Sociales')).toBe(true);
+    expect(inFolder(getDoc().resources.a, 'Sociales/Tema 1')).toBe(false);
+    expect(cleanFolder(' Sociales / Tema 3 /')).toBe('Sociales/Tema 3');
   });
   it('nombres de archivo en Drive: fotos .jpg, el resto con su extensión', () => {
     expect(fileName('f_abc')).toBe('f_abc.jpg');

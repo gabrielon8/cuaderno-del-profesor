@@ -39,7 +39,7 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
 - lista de control: {"tipo":"casilla","grupo":"…","lista":"Autorizaciones","casilla":"Excursión","alumnos":["…"]} (o "todosMenos":[…]).
 - datos de la ficha: {"tipo":"alumno","grupo":"…","nombre":"…","apellidos":"…","salud":"…","observaciones":"…",
   "contactos":[{"nombre":"…","parentesco":"Madre","telefono":"…","recoge":true,"tutorLegal":true}],"otrosDatos":{"Nivel de lectura":"Bueno"}}. Nunca DNI/NIE.
-- recurso: {"tipo":"recurso","titulo":"…","enlace":"https://…","carpeta":"…"}.
+- recurso: {"tipo":"recurso","titulo":"…","enlace":"https://…","carpeta":"…"} («Sociales/Tema 3» = carpeta dentro de otra).
 - sesion del planificador: {"tipo":"sesion","grupo":"…","asignatura":"…","fecha":"…","titulo":"…","detalle":"…","deberes":"…"}.
 - documento para imprimir (queda en «🖨 Imprimir» para revisar): {"tipo":"documento","clase":"absentismo","grupo":"…","alumno":"…","desde":"…","hasta":"…"}
   (clase: absentismo = faltas y retrasos con fechas; seguimiento = cómo va; dia = lo que pasó un día, con "fecha";

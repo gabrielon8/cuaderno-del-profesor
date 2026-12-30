@@ -6,9 +6,25 @@ import type { Doc, Resource, SessionLink } from './types';
 
 export const RESOURCE_FOLDERS = ['Imprimir', 'Compensatoria', 'Profesor', 'Matemáticas', 'Lengua', 'Inglés', 'Sociales', 'Naturales', 'Otros'];
 
-export function resourceFolders(doc: Doc): string[] {
-  return [...new Set([...RESOURCE_FOLDERS, ...live(doc.resources ?? {}).map((r) => r.folder)])];
+/** Carpetas dentro de carpetas: «Sociales/Tema 3 (Anaya)». Quita espacios y barras de más. */
+export const cleanFolder = (f: string) => f.split('/').map((x) => x.trim()).filter(Boolean).join('/') || 'Otros';
+export const parentFolder = (f: string) => (f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : undefined);
+export const folderName = (f: string) => f.slice(f.lastIndexOf('/') + 1);
+export const folderLabel = (f: string) => f.split('/').join(' › ');
+export const inFolder = (r: Pick<Resource, 'folder'>, folder: string) => r.folder === folder || r.folder.startsWith(`${folder}/`);
+
+/** Todas las carpetas, cada una seguida de las que tiene dentro (y con las de arriba, aunque estén vacías). */
+export function resourceFolders(doc: Doc, extra: string[] = []): string[] {
+  const all = new Set<string>();
+  const add = (f: string) => { const up = parentFolder(f); if (up) add(up); all.add(f); };
+  [...RESOURCE_FOLDERS, ...live(doc.resources ?? {}).map((r) => r.folder), ...extra].forEach(add);
+  const list = [...all];
+  const walk = (f: string): string[] => [f, ...subfolders(list, f).flatMap(walk)];
+  return list.filter((f) => !parentFolder(f)).flatMap(walk);
 }
+/** Las carpetas que hay justo dentro de otra. */
+export const subfolders = (folders: string[], folder: string) =>
+  folders.filter((f) => parentFolder(f) === folder).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
 
 export function saveResource(r: Omit<Resource, '_ts' | '_dev'>) { transact('Recurso', (tx) => tx.put('resources', r as Resource)); }
 export function removeResource(id: string) { transact('Borrar recurso', (tx) => tx.remove('resources', id)); }
@@ -32,7 +48,7 @@ export function searchResources(doc: Doc, q: string, folder?: string): Resource[
   return live(doc.resources ?? {})
     .filter((r) => !folder || r.folder === folder)
     .filter((r) => { const hay = norm(`${r.title} ${r.notes ?? ''} ${(r.tags ?? []).join(' ')} ${r.folder} ${r.subject ?? ''} ${r.fileName ?? ''} ${host(r.url)}`); return words.every((w) => hay.includes(w)); })
-    .sort((a, b) => a.title.localeCompare(b.title, 'es'));
+    .sort((a, b) => a.title.localeCompare(b.title, 'es', { numeric: true }));
 }
 
 /** Enlace de sesión que apunta a un recurso de la biblioteca. */

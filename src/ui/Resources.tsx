@@ -5,7 +5,7 @@ import { isNativeApp, nativeError, nativeSave } from '../native';
 import { fileUrl, saveFile } from '../model/files';
 import { parseTags } from '../model/notes';
 import { linkLabel, normalizeUrl } from '../model/planner';
-import { host, newResourceId, prettySize, removeResource, resourceFolders, resourceIdOf, saveResource, searchResources, sessionsUsing } from '../model/resources';
+import { cleanFolder, folderLabel, folderName, host, inFolder, newResourceId, parentFolder, prettySize, removeResource, resourceFolders, resourceIdOf, saveResource, searchResources, sessionsUsing, subfolders } from '../model/resources';
 import { getDoc, useStore } from '../model/store';
 import type { Doc, Resource, SessionLink } from '../model/types';
 import { ask, notify } from './dialogs';
@@ -52,11 +52,14 @@ export function ResourcesView() {
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState<string | undefined>();
   const [edit, setEdit] = useState<Draft | null>(null);
-  const [newFolder, setNewFolder] = useState(false);
+  const [newFolder, setNewFolder] = useState<string | null>(null); // dentro de qué carpeta («» = suelta)
   const [extraFolders, setExtraFolders] = useState<string[]>([]);
   const [busy, setBusy] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-  const folders = [...new Set([...resourceFolders(doc), ...extraFolders])];
+  const folders = resourceFolders(doc, extraFolders);
+  const inside = folder ? subfolders(folders, folder) : [];
+  // A la izquierda, las carpetas sueltas y lo que hay dentro de la que está abierta.
+  const side = folders.filter((f) => { const up = parentFolder(f); return !up || (!!folder && (folder === up || folder.startsWith(`${up}/`))); });
   const all = searchResources(doc, '');
   const shown = searchResources(doc, q, q.trim() ? undefined : folder);
   const here = folder ?? 'Otros';
@@ -74,8 +77,8 @@ export function ResourcesView() {
     <div className="notes-view">
       <aside className="notes-side">
         <button className={!folder ? 'on' : ''} onClick={() => setFolder(undefined)}>📚 Todo <small>{all.length}</small></button>
-        {folders.map((f) => <button key={f} className={folder === f ? 'on' : ''} onClick={() => setFolder(f)}>📁 {f} <small>{all.filter((r) => r.folder === f).length || ''}</small></button>)}
-        <button onClick={() => setNewFolder(true)}>+ Carpeta</button>
+        {side.map((f) => <button key={f} className={folder === f ? 'on' : ''} style={{ paddingLeft: 10 + 16 * (f.split('/').length - 1) }} onClick={() => setFolder(f)}>📁 {folderName(f)} <small>{all.filter((r) => inFolder(r, f)).length || ''}</small></button>)}
+        <button onClick={() => setNewFolder('')}>+ Carpeta</button>
       </aside>
       <section className="notes-main">
         <div className="row wrap">
@@ -84,17 +87,27 @@ export function ResourcesView() {
           <button className="primary" onClick={() => fileRef.current?.click()}>+ Archivo</button>
           <input ref={fileRef} type="file" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
         </div>
-        <p className="hint">{busy || (q.trim() ? 'Buscando en todas las carpetas.' : `Lo que añadas va a «${here}». Los archivos se guardan en este dispositivo y en tu Drive (carpeta «archivos»); máximo 25 MB.`)}</p>
-        {shown.length === 0 && <p className="hint">{q ? 'No hay nada con esas palabras.' : 'Aún no hay recursos aquí.'}</p>}
+        <p className="hint">{busy || (q.trim() ? 'Buscando en todas las carpetas.' : `Lo que añadas va a «${folderLabel(here)}». Los archivos se guardan en este dispositivo y en tu Drive (carpeta «archivos»); máximo 25 MB.`)}</p>
+        {folder && !q.trim() && <div className="row wrap">
+          <b>📁 {folderLabel(folder)}</b>
+          {parentFolder(folder) && <button className="small" onClick={() => setFolder(parentFolder(folder))}>← {folderName(parentFolder(folder)!)}</button>}
+          <button className="small" onClick={() => setNewFolder(folder)}>+ Carpeta dentro</button>
+        </div>}
+        {!q.trim() && inside.length > 0 && <div className="res-list">
+          {inside.map((f) => <div key={f} className="res-card"><button className="res-open" onClick={() => setFolder(f)}>
+            <span className="res-ico">📁</span><span><b>{folderName(f)}</b><small className="hint">{all.filter((r) => inFolder(r, f)).length} recurso(s)</small></span>
+          </button></div>)}
+        </div>}
+        {shown.length === 0 && !inside.length && <p className="hint">{q ? 'No hay nada con esas palabras.' : 'Aún no hay recursos aquí.'}</p>}
         <div className="res-list">
           {shown.map((r) => (
             <div key={r.id} className="res-card">
               <button className="res-open" onClick={() => openResource(r)} title="Abrir">
                 <span className="res-ico">{icon(r)}</span>
-                <span><b>{r.title}</b><small className="hint">{r.url ? host(r.url) : `${r.fileName ?? ''} · ${prettySize(r.size)}`}{!folder && ` · ${r.folder}`}</small></span>
+                <span><b>{r.title}</b><small className="hint">{r.url ? host(r.url) : `${r.fileName ?? ''} · ${prettySize(r.size)}`}{(!folder || !!q.trim()) && ` · ${folderLabel(r.folder)}`}</small></span>
               </button>
               {r.notes && <small className="pre">{r.notes}</small>}
-              <div className="row">{(r.tags ?? []).map((t) => <span key={t} className="chip small">#{t}</span>)}<span className="spacer" />
+              <div className="row wrap">{(r.tags ?? []).map((t) => <span key={t} className="chip small">#{t}</span>)}<span className="spacer" />
                 {sessionsUsing(doc, r).length > 0 && <small className="hint">en {sessionsUsing(doc, r).length} sesión(es)</small>}
                 <button className="small" onClick={() => setEdit(r)}>Editar</button></div>
             </div>
@@ -102,7 +115,7 @@ export function ResourcesView() {
         </div>
       </section>
       {edit && <ResourceEditor doc={doc} r={edit} folders={folders} onClose={() => setEdit(null)} />}
-      {newFolder && <PromptModal title="Carpeta nueva" label="Nombre" onOk={(v) => { const n = v.trim(); if (n) { setExtraFolders([...extraFolders, n]); setFolder(n); } }} onClose={() => setNewFolder(false)} />}
+      {newFolder !== null && <PromptModal title={newFolder ? `Carpeta dentro de «${folderLabel(newFolder)}»` : 'Carpeta nueva'} label="Nombre" onOk={(v) => { const n = v.trim() && cleanFolder(`${newFolder}/${v}`); if (n) { setExtraFolders([...extraFolders, n]); setFolder(n); } }} onClose={() => setNewFolder(null)} />}
     </div>
   );
 }
@@ -118,7 +131,7 @@ function ResourceEditor({ doc, r, folders, onClose }: { doc: Doc; r: Draft; fold
       if (!url) return notify('Eso no parece un enlace. Copia la dirección completa, por ejemplo https://wordwall.net/…');
     }
     const t = parseTags(tags);
-    saveResource({ ...d, url, title: d.title.trim() || host(url) || d.fileName || 'Recurso', tags: t.length ? t : undefined, notes: d.notes?.trim() || undefined });
+    saveResource({ ...d, folder: cleanFolder(d.folder), url, title: d.title.trim() || host(url) || d.fileName || 'Recurso', tags: t.length ? t : undefined, notes: d.notes?.trim() || undefined });
     onClose();
   };
   const uses = exists ? sessionsUsing(doc, doc.resources[r.id]).length : 0;
@@ -135,7 +148,7 @@ function ResourceEditor({ doc, r, folders, onClose }: { doc: Doc; r: Draft; fold
       {d.fileId && <p className="hint">Archivo: {d.fileName} · {prettySize(d.size)}</p>}
       <label className="field"><span>Título</span><input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Wordwall de las tablas, Ficha de comprensión…" /></label>
       <div className="row wrap">
-        <label className="field"><span>Carpeta</span><input list="res-folders" value={d.folder} onChange={(e) => setD({ ...d, folder: e.target.value })} /></label>
+        <label className="field"><span>Carpeta (con «/», una dentro de otra)</span><input list="res-folders" value={d.folder} onChange={(e) => setD({ ...d, folder: e.target.value })} /></label>
         <datalist id="res-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
         <label className="field"><span>Asignatura (opcional)</span><input value={d.subject ?? ''} onChange={(e) => setD({ ...d, subject: e.target.value || undefined })} /></label>
       </div>
@@ -155,7 +168,7 @@ export function ResourcePicker({ onPick, onClose }: { onPick: (r: Resource) => v
       <input type="search" autoFocus placeholder="🔍 Buscar…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%' }} />
       {!list.length && <p className="hint">{q ? 'No hay nada con esas palabras.' : 'La biblioteca está vacía. Añade recursos en «📎 Recursos» del menú.'}</p>}
       <ul className="plain pick-list">
-        {list.map((r) => <li key={r.id}><button onClick={() => { onPick(r); onClose(); }}>{icon(r)} <b>{r.title}</b> <small className="hint">· {r.folder}</small></button></li>)}
+        {list.map((r) => <li key={r.id}><button onClick={() => { onPick(r); onClose(); }}>{icon(r)} <b>{r.title}</b> <small className="hint">· {folderLabel(r.folder)}</small></button></li>)}
       </ul>
     </Modal>
   );
