@@ -220,6 +220,7 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
 - 30-12-2026: **«✨ Proponer mi semana»** en Mi día › Yo (reglas fijas en `src/model/planSemana.ts`, sin Claude): días que puede, cuántos de gym y de correr, rota las rutinas, sube el peso si salieron todas las repeticiones, series y carrera larga que avanzan poco a poco y semana suave cada cuatro o si se recupera mal. Aviso el domingo a las 19:00 desde la app nativa. El entrenador (Claude) queda plegado al final. Todas las tarjetas de «Mi día» se pliegan tocando el título.
 - El maestro dejará Claude de pago hacia finales de enero de 2027: antes, guardar en Garmin (con Daash, si lo conecta) sus rutinas y las series con los mismos nombres que usa la propuesta (6 × 400 m, 5 × 600 m, 4 × 800 m, 4 × 1 km, 5 × 1 km).
 - **30-12-2026: separar «Mi día» en su propia app (aprobado, con dos APK).**
+  **Publicada el 30-12-2026** en https://gabrielon8.github.io/mi-dia/ (repositorio `mi-dia`, rama `main`; la rama `mi-dia-app` ya no se usa). Pendientes los pasos 3 a 5.
   Hecho: la app nueva está en la rama `mi-dia-app` de este repositorio (historial propio, solo código) y el segundo APK sale de
   `cuaderno-apk` («Crear app nativa», Qué app = `midia`). Falta: 1) el maestro crea el repositorio público `gabrielon8/mi-dia`;
   2) subir allí la rama como `main` y activar GitHub Pages (fuente «GitHub Actions»); 3) él conecta Drive y pulsa «Traer mis datos»;

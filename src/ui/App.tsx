@@ -353,6 +353,7 @@ export function App() {
       <div className="main">
         <nav className={menu ? 'side open' : 'side'}>
           {hasMiDia(doc) && <button className={v.k === 'midia' ? 'on' : ''} onClick={() => setView({ k: 'midia' })}>☀️ Mi día</button>}
+          {hasMiDia(doc) && <a className="btn" href="https://gabrielon8.github.io/mi-dia/" target="_blank" rel="noopener noreferrer" title="La app aparte, en otra pestaña">☀️ Mi día, app nueva ↗</a>}
           <button onClick={() => setView({ k: 'home' })}>🏠 Inicio</button>
           {groups.map((g) => (
             <div key={g.id} className="side-group">
