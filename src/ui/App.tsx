@@ -26,9 +26,6 @@ import { RequestsModal } from './Requests';
 import { Modal, PromptModal } from './Modal';
 import { TodoBoard, TodoChip } from './Todos';
 import { pendingTodos, toggleTodo } from '../model/todos';
-import { MiDia } from './MiDia';
-import { garminAuto } from '../sync/garmin';
-import { hasMiDia } from '../model/midia';
 import { NotesView } from './Notes';
 import { ResourcesView } from './Resources';
 import { ChecklistsView } from './Checklists';
@@ -80,7 +77,6 @@ type View =
   | { k: 'close'; date?: string }
   | { k: 'calendar'; eventId?: string }
   | { k: 'todos' }
-  | { k: 'midia' }
   | { k: 'prints' }
   | { k: 'notes' }
   | { k: 'resources' }
@@ -122,8 +118,6 @@ export function App() {
   }, [doc]);
   // Avisos propios del móvil (app nativa 2.3+): si se ha elegido, la app programa los avisos de los próximos días.
   // El widget ha pedido dictar.
-  const [listen, setListen] = useState(false);
-  const [planWeek, setPlanWeek] = useState(false); // el aviso del domingo
   const via = alertsVia(doc);
   useEffect(() => {
     if (!nativeCanNotify()) return;
@@ -144,12 +138,7 @@ export function App() {
   useEffect(() => {
     if (!isNativeApp()) return;
     const openTo = (o: string) => {
-      if (o === 'midia') setView({ k: 'midia' });
-      else if (o === 'semana') { setView({ k: 'midia' }); setPlanWeek(true); }
-      else if (o === 'dictar') { setView({ k: 'midia' }); setListen(true); }
-      // El icono «Cuaderno» sale de «Mi día» y vuelve al cole.
-      else if (o === 'cuaderno') setViewRaw((cur) => (cur.k === 'midia' ? { k: 'home' } : cur));
-      else if (o.startsWith('lista:')) setView({ k: 'group', groupId: o.slice(6), tab: 'attendance', date: today() });
+      if (o.startsWith('lista:')) setView({ k: 'group', groupId: o.slice(6), tab: 'attendance', date: today() });
       else if (o.startsWith('nb:')) setView({ k: 'notebook', notebookId: o.slice(3) });
       else if (o === 'tareas') setView({ k: 'todos' });
       else if (o === 'planificador') setView({ k: 'planner' });
@@ -164,7 +153,6 @@ export function App() {
       // Lo tachado en el widget «Tareas» se marca como hecho aquí.
       for (const id of await nativeTakeDone()) { const t = getDoc().todos[id]; if (t && !t._del && !t.done) toggleTodo(id, today()); }
       const o = await nativeTakeLaunch(); if (o) openTo(o);
-      garminAuto(today());
     };
     const offN = nativeNotifySetup(openTo);
     go();
@@ -287,9 +275,6 @@ export function App() {
   } else if (v.k === 'notes') {
     title = 'Anotaciones';
     body = <NotesView />;
-  } else if (v.k === 'midia' && hasMiDia(doc)) {
-    title = '☀️ Mi día';
-    body = <div className="panel panel-wide"><MiDia doc={doc} listen={listen} onListened={() => setListen(false)} plan={planWeek} onPlanned={() => setPlanWeek(false)} /></div>;
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
     body = <div className="pv-textos"><PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} /></div>;
@@ -345,15 +330,13 @@ export function App() {
         <span className="spacer" />
         <SanctionChip doc={doc} />
         <PrivacyButton />
-        {v.k !== 'midia' && <TodoChip doc={doc} onOpen={() => setView({ k: 'todos' })} />}
+        <TodoChip doc={doc} onOpen={() => setView({ k: 'todos' })} />
         <SyncBadge onOpen={() => setView({ k: 'backups' })} />
         <button className="icon" disabled={!canUndo} title={`Deshacer ${undoLabel}`} onClick={undo}>↶</button>
         <button className="icon" disabled={!canRedo} title={`Rehacer ${redoLabel}`} onClick={redo}>↷</button>
       </header>
       <div className="main">
         <nav className={menu ? 'side open' : 'side'}>
-          {hasMiDia(doc) && <button className={v.k === 'midia' ? 'on' : ''} onClick={() => setView({ k: 'midia' })}>☀️ Mi día</button>}
-          {hasMiDia(doc) && <a className="btn" href="https://gabrielon8.github.io/mi-dia/" target="_blank" rel="noopener noreferrer" title="La app aparte, en otra pestaña">☀️ Mi día, app nueva ↗</a>}
           <button onClick={() => setView({ k: 'home' })}>🏠 Inicio</button>
           {groups.map((g) => (
             <div key={g.id} className="side-group">

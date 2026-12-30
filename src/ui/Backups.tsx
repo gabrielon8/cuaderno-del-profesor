@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { exportDoc, listLocalBackups, mergeIn, replaceAll } from '../model/store';
 import type { Doc } from '../model/types';
 import { ask } from './dialogs';
+import { personalCount, removePersonal } from '../model/separar';
 import { DrivePanel } from '../sync/DrivePanel';
 import { ClaudeGuideButton, PasteOrdersButton } from './PasteOrders';
 import { ProfileModal } from './Welcome';
@@ -42,6 +43,16 @@ export function Backups() {
       <h3>✦ Claude</h3>
       <p className="hint">Para apuntar cosas hablando con Claude en el chat (también con Claude gratis): copia las instrucciones, pégalas al empezar el chat y luego pega aquí el bloque que te dé.</p>
       <div className="toolbar"><ClaudeGuideButton doc={exportDoc()} /><PasteOrdersButton /></div>
+      {personalCount(exportDoc()) > 0 && <>
+        <h3>☀️ Quitar lo personal de este Cuaderno</h3>
+        <p className="hint">«Mi día» es ya una app aparte. Aquí quedan {personalCount(exportDoc())} cosas tuyas (entrenos, salud, citas, recados, compra o gastos). <b>Antes, abre «Mi día» y comprueba que las tienes</b> (si has apuntado algo aquí hace poco, pulsa allí «Traer desde Drive»). Se guardará una copia en Descargas y tus citas seguirán en Google Calendar.</p>
+        <div className="toolbar"><button className="danger" onClick={async () => {
+          if (!(await ask('¿Ya tienes tus cosas en «Mi día»? Se van a quitar de este Cuaderno.'))) return;
+          downloadJson(exportDoc(), `cuaderno-antes-de-separar-${new Date().toISOString().slice(0, 10)}.json`);
+          setMsg(`Quitadas ${removePersonal()} cosas personales. Ahora sincroniza con Drive.`);
+          try { localStorage.removeItem('cuaderno.garmin'); } catch { /* sin almacenamiento */ }
+        }}>Quitar lo personal</button></div>
+      </>}
       <h3>Archivo del cuaderno</h3>
       <div className="toolbar">
         <button className="primary" onClick={() => downloadJson(exportDoc(), `cuaderno-${new Date().toISOString().slice(0, 10)}.json`)}>

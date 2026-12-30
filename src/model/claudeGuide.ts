@@ -1,5 +1,4 @@
 import { childrenOf, live } from './grading';
-import { hasMiDia } from './midia';
 import type { Doc, Node } from './types';
 
 /**
@@ -26,14 +25,6 @@ const ORDERS = `ÓRDENES QUE ENTIENDE LA APP (dentro de "acciones"; fechas AAAA-
 - tarea: {"tipo":"tarea","texto":"Fotocopias mañana a las 8 !"} («!» = importante).
   Con fecha límite: {"tipo":"tarea","texto":"Enviar informe","fecha":"2027-01-15"}.
 - Si la orden sale de un correo que te ha pegado el maestro (con su «Id del correo»), pon en cada orden "correo":"<ese id>": así no se duplica si la app ya lo había hecho.
-- Cosas personales (no del cole): añade "personal":true a una tarea o a un evento.
-- entreno: {"tipo":"entreno","fecha":"…","deporte":"gym|series|carrera|carrera larga|boxeo|comba|bici|abierto|descanso","titulo":"Full body A","detalle":"…"}. Hecho: añade "hecho":true (si ese día había uno «abierto», lo rellena). Quitar: "borrar":true. Pasar a otro día: "mover":"AAAA-MM-DD" (con "cambiar":true, los de ese día se vienen a este).
-- rutina de gym (entera, un ejercicio por elemento): {"tipo":"rutina","nombre":"Full body A","ejercicios":["Jalón neutro 2x6-8 RIR1"]}. Objetivo de 5 km: {"tipo":"objetivo","cinco":"25:00"}. Mensaje del entrenador en la app: {"tipo":"entrenador","texto":"…"}.
-- para no olvidar: {"tipo":"dato","titulo":"Revisión del taller","categoria":"coche|salud|casa|papeles|deporte|otros","fecha":"…","km":45000,"proxima":"…","nota":"…"}.
-- compra: {"tipo":"compra","cosas":["patatas","leche"]}.
-- gasto: {"tipo":"gasto","importe":12.5,"concepto":"café","fecha":"…"}.
-- cumple: {"tipo":"cumple","nombre":"Mamá","fecha":"2027-03-14"}.
-- tope de gasto al mes: {"tipo":"tope","seccion":"Comer fuera","importe":150}.
 - evento del calendario: {"tipo":"evento","titulo":"…","fecha":"…","inicio":"16:00","fin":"16:30","clase":"tutoria|examen|reunion|salida|formacion|otro","grupo":"…","alumno":"…","nota":"…"}.
 - apunte (📒 Anotaciones del maestro): {"tipo":"apunte","carpeta":"Reuniones de ciclo","titulo":"…","texto":"…","fecha":"…","grupo":"…","alumnos":["…"]}.
 - castigo: {"tipo":"castigo","grupo":"…","alumnos":["…"],"que":"Sin recreo","motivo":"…","fecha":"…","dias":1}; cumplido: {"tipo":"castigo","grupo":"…","alumnos":["…"],"fecha":"hoy","cumplido":true}.
@@ -75,9 +66,7 @@ export function claudeGuide(doc: Doc, opts: { students: boolean; columns: boolea
   const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   const wd = dias[new Date(`${today}T12:00:00`).getDay()];
   const period = PERIODS(today);
-  // Las órdenes de «Mi día» solo van en las instrucciones de quien lo usa.
-  const orders = hasMiDia(doc) ? ORDERS : ORDERS.replace(/\n- Cosas personales[\s\S]*?(?=\n- evento del calendario)/, '');
-  const lines: string[] = [RULES, '', `HOY ES ${wd} ${today} (trimestre ${period}).`, '', orders, '', 'MIS GRUPOS:'];
+  const lines: string[] = [RULES, '', `HOY ES ${wd} ${today} (trimestre ${period}).`, '', ORDERS, '', 'MIS GRUPOS:'];
   const groups = live(doc.groups).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   for (const g of groups) {
     const nbs = live(doc.notebooks).filter((n) => n.groupId === g.id).sort((a, b) => a.subject.localeCompare(b.subject, 'es'));

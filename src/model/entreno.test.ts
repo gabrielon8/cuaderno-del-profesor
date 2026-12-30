@@ -1,13 +1,12 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyAcciones } from './claudeActions';
-import { coachNote, coachText, links, parseLift, recordOn, running, strength, sundaySummary, trainedDays, weekStreak } from './entreno';
+import { links, parseLift, recordOn, running, strength, sundaySummary, trainedDays, weekStreak } from './entreno';
 import { fetchHealth, saveHealth } from './health';
-import { saveWorkout, workoutsOn } from './midia';
+import { saveWorkout } from './midia';
 import { addDays } from './planner';
-import { routines, setWeight } from './rutinas';
+import { setWeight } from './rutinas';
 import { __reset, getDoc } from './store';
-import { addMark, goal5k } from './vida';
+import { addMark } from './vida';
 
 const T = '2027-01-15'; // viernes
 const run = (id: number, extra = {}) => ({ id: String(id), type: 'running', start: '18:00', min: 35, km: 5.2, ...extra });
@@ -57,25 +56,6 @@ describe('Mi día › Yo: entrenar', () => {
     expect(s).toMatchObject({ from: '2027-01-11', done: 1, planned: true });
     expect(s.best).toContain('🏆 Récord en Prensa: 105 kg × 8');
     expect(sundaySummary(getDoc(), '2027-01-18')!.from).toBe('2027-01-11');
-  });
-  it('el entrenador: texto sin nada del cole y órdenes que entiende la app', () => {
-    saveWorkout({ date: '2027-01-18', sport: 'gym', title: 'Full body A', done: true });
-    const r = applyAcciones([
-      { tipo: 'rutina', nombre: 'Full body A', ejercicios: ['Prensa 3x8 RIR1', 'Remo 3x10'] },
-      { tipo: 'objetivo', cinco: '27:30' }, { tipo: 'entrenador', texto: 'Semana suave.', fecha: T },
-      { tipo: 'entreno', fecha: '2027-01-18', deporte: 'gym', titulo: 'Full body A' },
-      { tipo: 'entreno', fecha: '2027-01-19', deporte: 'series', titulo: 'Series 4 × 1 km', detalle: 'Calentar\n4 × 1 km' },
-    ], 'k');
-    expect(r.problemas).toEqual([]);
-    expect(routines(getDoc())[0].ex).toHaveLength(2);
-    expect(goal5k(getDoc())).toBe(1650);
-    expect(coachNote(getDoc())!.text).toBe('Semana suave.');
-    expect(workoutsOn(getDoc(), '2027-01-18')).toMatchObject([{ done: true }]); // lo hecho sigue hecho
-    saveHealth([{ date: T, sleep: 431, acts: [run(1, { hr: 151 })] }], T);
-    const t = coachText(getDoc(), T, true);
-    expect(t).toContain('5 km en 27:30'); expect(t).toContain('Series 4 × 1 km (Calentar; 4 × 1 km)'); expect(t).toContain('Prensa 3x8 RIR1'); expect(t).toContain('Sueño: 7 h 11');
-    const bare = coachText(getDoc(), T, false);
-    expect(bare).not.toContain('Sueño'); expect(bare).not.toContain('151');
   });
   it('la primera vez pide un año de entrenos y 8 semanas de lo demás', async () => {
     const urls: string[] = [];

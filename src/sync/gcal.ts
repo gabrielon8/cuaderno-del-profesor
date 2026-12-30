@@ -10,7 +10,6 @@ import { alertsVia } from '../model/phoneAlerts';
 import { useSyncExternalStore } from 'react';
 import { fromGoogle, gcalIdFor, localIdFor, sameEvent, toGoogle, type GEvent, isTaskEvent } from '../model/calendar';
 import { getDoc, mergeIn } from '../model/store';
-import { hasMiDia } from '../model/midia';
 import { emptyDoc, type CalEvent } from '../model/types';
 
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -145,7 +144,9 @@ export async function syncCalendarOnce(api: CalendarApi, meta: CalMeta = loadCal
     // Si en la app se cambió después que en Google, gana la app (se sube en el paso 2).
     if (local && local._ts > gUpdated && synced[id] !== local._ts) continue;
     // Mientras Google tenga los eventos sin aviso (o al volver a Google Calendar), el aviso que vale es el del cuaderno.
-    const data = fromGoogle(g, local && !local._del ? local : undefined, undefined, silent || !!meta.silent, hasMiDia(doc));
+    const data = fromGoogle(g, local && !local._del ? local : undefined, undefined, silent || !!meta.silent, false);
+    // Las citas personales son de «Mi día»: aquí no entran (ni se tocan en Google).
+    if (data?.personal && (!local || local._del)) continue;
     if (!data) {
       if (local && !local._del) {
         incoming.events[id] = { ...local, _del: true, _ts: ts, _dev: 'gcal' };

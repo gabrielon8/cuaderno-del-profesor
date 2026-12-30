@@ -291,6 +291,11 @@ function putNotas(list: Student[], notebookId: string, col: Node, notas: AccionN
 
 function one(a: Accion, out: Informe, key: string) {
   const doc = getDoc();
+  // Lo personal va en la app «Mi día», no aquí.
+  if (['entreno', 'rutina', 'objetivo', 'entrenador', 'dato', 'compra', 'gasto', 'cumple', 'marca', 'tope', 'menu'].includes(a.tipo) || (a as { personal?: boolean }).personal) {
+    out.problemas.push(`«${a.tipo}» es personal: pégalo en la app «Mi día».`);
+    return;
+  }
   switch (a.tipo) {
     case 'asistencia': {
       const gs = groupStudents(doc, a.grupo, out); if (!gs) return;

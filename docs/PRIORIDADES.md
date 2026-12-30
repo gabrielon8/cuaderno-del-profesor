@@ -227,3 +227,5 @@ Leyenda: ✅ lo uso · 🟡 lo uso poco o a medias · ⬜ existe, pero no lo uso
   4) cliente OAuth de Android para `io.github.gabrielon8.midia` (misma huella SHA-1) e instalar `MiDia.apk`;
   5) **solo con su visto bueno expreso** y tras usarla unos días: quitar «Mi día» del Cuaderno, sus datos personales y sus widgets
   (antes, avisarle de que las copias antiguas los siguen llevando). Mientras tanto, «Google Tasks» desactivado en Mi día.
+- **31-12-2026: separación hecha.** El Cuaderno ya no tiene «Mi día» (pantallas, avisos, Garmin, órdenes personales ni sus
+  widgets). Lo personal que quedaba en los datos lo borra el maestro en «Copias y datos › Quitar lo personal».

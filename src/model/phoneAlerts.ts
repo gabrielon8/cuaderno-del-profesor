@@ -1,14 +1,9 @@
 import { eventStartMs, isTaskEvent } from './calendar';
 import { CLASS_TODO, classReportPending, dayClasses } from './classReport';
 import { live } from './grading';
-import { euros, workoutsOn } from './midia';
-import { planPrefs } from './planSemana';
-import { addDays, weekday } from './planner';
-import { routines } from './rutinas';
-import { datos } from './datos';
+import { addDays } from './planner';
 import { printSettings } from './prints';
 import { todoEventId } from './todos';
-import { birthdays, fixedExpenses } from './vida';
 import { getDoc, transact } from './store';
 import type { Doc } from './types';
 
@@ -62,10 +57,8 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
       });
     }
   }
-  // «Mi día»: cumpleaños y gastos fijos. No son eventos del calendario.
   const at10 = (date: string, h: string) => Date.parse(`${date}T${h}:00`);
   const today = new Date(now - new Date(now).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  const mine = (key: string, when: number, title: string, body: string) => { if (when > now && when <= until) out.push({ id: hashId(`${key}|${when}|${title}`), at: when, title, body, open: 'midia' }); };
   // «Cerrar el día»: un aviso cada día con clases, aunque no se abra la app entre uno y otro.
   const pr = printSettings(doc), td = doc.todos[CLASS_TODO];
   if (pr.clases !== false) for (let i = 0; i <= days; i++) {
@@ -73,26 +66,6 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
     if (at <= now || at > until || !dayClasses(doc, d).length || (td && !td._del && td.done && td.due === d) || !classReportPending(doc, d)) continue;
     out.push({ id: hashId(`cerrar|${at}`), at, title: '🏁 Cerrar el día', body: 'Lista, qué se hizo en cada clase y deberes. Dos minutos.', open: `cerrar:${d}` });
   }
-  for (const b of birthdays(doc, today)) {
-    mine(b.id, at10(addDays(b.date, -1), '19:00'), `🎂 Mañana es el cumple de ${b.name}`, '¿Regalo, mensaje, llamada?');
-    mine(b.id, at10(b.date, '09:00'), `🎂 Hoy es el cumple de ${b.name}`, 'Felicítale.');
-  }
-  for (const x of datos(doc)) {
-    if (!x.next) continue;
-    mine(x.id, at10(addDays(x.next, -30), '10:05'), `🔖 En un mes: ${x.title}`, 'Ve pidiendo cita si hace falta.');
-    mine(x.id, at10(addDays(x.next, -7), '10:05'), `🔖 En una semana: ${x.title}`, 'Que no se pase.');
-    mine(x.id, at10(x.next, '09:05'), `🔖 Hoy toca: ${x.title}`, x.note ?? '');
-  }
-  // El domingo: preparar la semana de entrenos, si aún no está puesta.
-  const pp = planPrefs(doc);
-  if (pp.notify && routines(doc).length) for (let i = 0; i <= days; i++) {
-    const d = addDays(today, i);
-    if (weekday(d) !== 7 || Array.from({ length: 7 }, (_, j) => workoutsOn(doc, addDays(d, j + 1))).some((l) => l.some((w) => w.sport !== 'descanso'))) continue;
-    const when = at10(d, pp.at);
-    if (when > now && when <= until) out.push({ id: hashId(`semana|${when}`), at: when, title: '✨ ¿Preparamos tu semana de entrenos?', body: 'Mira la propuesta, cámbiala si quieres y ponla.', open: 'semana' });
-  }
-  for (const f of fixedExpenses(doc, today)) mine(`fijo_${f.key}`, at10(addDays(f.next, -1), '10:00'), `💶 Mañana cobran ${euros(f.amount)}`, f.text);
-  // Solo si usas «Mi día».
   return out.sort((a, b) => a.at - b.at).slice(0, max);
 }
 

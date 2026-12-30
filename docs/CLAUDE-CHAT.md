@@ -64,21 +64,9 @@ Si se añade una orden nueva, añádela también en `claudeGuide.ts`.
 - `familia`: la misma tabla que devuelve Claude a partir de una foto (Alumnos › «👪 Datos de familias»). Una fila por persona
   de contacto. Los contactos con el mismo nombre y parentesco se actualizan; los demás se añaden.
 - `tarea`: el texto se entiende igual que al escribirlo en la app («mañana», «el lunes», «a las 9», «!»). Para **cambiar** una que ya existe: `"cambiar": "<id de la tarea en cuaderno.json>"` con el `texto` y la `fecha` nuevos.
-- **«Mi día» (lo personal del maestro):** `"personal": true` en `tarea` o `evento` lo deja fuera del cole.
-  - `entreno`: `{ "tipo": "entreno", "fecha": "AAAA-MM-DD", "deporte": "gym", "titulo": "Full body A", "detalle": "…" }`.
-    `deporte`: gym, series, carrera, carrera larga, boxeo, comba, bici, abierto, descanso u otro. Hay uno por día y deporte (se actualiza). `"hecho": true` lo marca; `"borrar": true` lo quita.
-    `"mover": "AAAA-MM-DD"` lo pasa a otro día (con `"cambiar": true`, lo que hubiera ese día sin hacer se viene a este).
-    **`abierto`** = «ese día haré algo, ya veremos qué»: al mirar Garmin, manda lo que hizo de verdad con `"hecho": true` y rellena el abierto.
-  - `rutina`: `{ "tipo": "rutina", "nombre": "Full body A", "ejercicios": ["Jalón neutro 2x6-8 RIR1", "Prensa 3x7-9 RIR1"] }`. Pone la rutina **entera** (todos los ejercicios, uno por elemento); `"borrar": true` la quita.
-  - `objetivo`: `{ "tipo": "objetivo", "cinco": "25:00" }`, el tiempo que quiere en 5 km.
-  - `entrenador`: `{ "tipo": "entrenador", "texto": "…" }`: el mensaje que se ve en Mi día › Yo › «Mi entrenador» (sustituye al anterior; vacío lo quita).
-  - `dato` («🔖 Para no olvidar»): `{ "tipo": "dato", "titulo": "Revisión del taller", "categoria": "coche", "fecha": "…", "km": 45000, "proxima": "…", "proximosKm": 60000, "nota": "…" }`. `categoria`: coche, salud, casa, papeles, deporte u otros. Con el mismo título es «lo ha vuelto a hacer».
-  - `compra`: `{ "tipo": "compra", "cosas": ["patatas", "leche"] }`.
-  - `gasto`: `{ "tipo": "gasto", "importe": 12.5, "concepto": "café", "fecha": "AAAA-MM-DD" }`.
-  - `cumple` (`nombre`, `fecha`) y `tope` (`seccion`, `importe` al mes; 0 lo quita).
-  - Cuando el maestro pida «mira mi semana», se leen sus actividades en `health` de cuaderno.json (lo trae la app con la API oficial; la app ya marca las hechas) y, solo si faltan, con el conector de Garmin, se marcan las hechas (también las que no estaban previstas, con distancia y tiempo en `titulo`; si hay dos del mismo deporte en un día, juntas en una) y se proponen los entrenos que tocan; se cargan con `entreno` cuando los acepte.
-- **El entrenador (chat aparte):** en Mi día › Yo › «📋 Mis datos para el entrenador» se copia el texto con sus normas y sus datos. Si el chat llega a Drive, lee de cuaderno.json
-  solo `workouts`, `health` y, de `settings`, `rutina_*`, `peso_*`, `marca5k_*`, `habito_*`, `objetivo-5k` y `entrenador` (nada del cole); enseña el plan y, con su sí, lo deja como archivo de órdenes. Si no llega, el maestro pega el bloque en «✦ Pegar su plan».
+- **Lo personal ya no va aquí.** Entrenos, salud, citas y recados propios, compra y gastos son de la app «Mi día»
+  (repositorio `mi-dia`, carpeta de Drive «Mi día – Claude»). El Cuaderno rechaza esas órdenes. Los entrenos los lleva
+  el chat «personal trainer».
 - `restaurar`: recupera tareas borradas por error: `{ "tipo": "restaurar", "tareas": ["<id>", …] }` (ids de cuaderno.json). Vuelven sin hacer.
 - `apoyos`: lo que recibe cada alumno, para las actas y los informes: `{ "tipo": "apoyos", "grupo": "3.º", "alumnos": ["Sonia", "Carlos"], "comp": true }`. Campos (true o false; solo se cambian los que vienen): `acnee`, `dea`, `refLengua`, `refMate`, `comp` (compensatoria) y `absentismo` (protocolo abierto).
 - `evento`: `clase` es `tutoria`, `examen`, `reunion`, `salida`, `formacion` u `otro`.

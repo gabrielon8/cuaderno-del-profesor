@@ -2,8 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { saveHealth } from './health';
 import { saveWorkout, workoutsOn } from './midia';
-import { localAlerts } from './phoneAlerts';
-import { acceptPlan, DEFAULT_PREFS, nextWeight, planTarget, proposeWeek, savePlanPrefs } from './planSemana';
+import { acceptPlan, DEFAULT_PREFS, nextWeight, proposeWeek } from './planSemana';
 import { addDays, weekday } from './planner';
 import { parseExercises, saveRoutine, setWeight } from './rutinas';
 import { __reset, getDoc, undo } from './store';
@@ -57,13 +56,5 @@ describe('Proponer mi semana', () => {
     expect(plan().soft).toContain('tres semanas'); expect(plan().items.filter((x) => x.sport === 'gym')).toHaveLength(2);
     __reset(); saveHealth(Array.from({ length: 7 }, (_, i) => ({ date: addDays(SUN, -i), sleep: 330, hrv: 35, hrvLow: 42 })), SUN);
     expect(plan().soft).toContain('dormido poco');
-  });
-  it('avisa el domingo a la hora elegida, solo si falta por preparar', () => {
-    const at = (d: string) => localAlerts(getDoc(), Date.parse(`${d}T10:00:00`)).filter((a) => a.open === 'semana').map((a) => new Date(a.at).toTimeString().slice(0, 5));
-    expect(at('2027-01-15')).toEqual(['19:00']);
-    savePlanPrefs({ ...DEFAULT_PREFS, at: '20:30' }); expect(at('2027-01-15')).toEqual(['20:30']);
-    acceptPlan(plan().items); expect(at('2027-01-15')).toEqual([]);
-    savePlanPrefs({ ...DEFAULT_PREFS, notify: false }); expect(at('2027-01-22')).toEqual([]);
-    expect(planTarget('2027-01-11', SUN)).toBe(NEXT); expect(planTarget('2027-01-11', '2027-01-13')).toBe('2027-01-11'); expect(planTarget('2027-01-25', SUN)).toBe('2027-01-25');
   });
 });
