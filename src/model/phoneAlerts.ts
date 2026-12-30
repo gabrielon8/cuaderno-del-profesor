@@ -1,8 +1,10 @@
 import { eventStartMs, isTaskEvent } from './calendar';
 import { CLASS_TODO, classReportPending, dayClasses } from './classReport';
 import { live } from './grading';
-import { euros } from './midia';
-import { addDays } from './planner';
+import { euros, workoutsOn } from './midia';
+import { planPrefs } from './planSemana';
+import { addDays, weekday } from './planner';
+import { routines } from './rutinas';
 import { datos } from './datos';
 import { printSettings } from './prints';
 import { todoEventId } from './todos';
@@ -80,6 +82,14 @@ export function localAlerts(doc: Doc, now: number, days = 8, max = 60, tasksOnly
     mine(x.id, at10(addDays(x.next, -30), '10:05'), `🔖 En un mes: ${x.title}`, 'Ve pidiendo cita si hace falta.');
     mine(x.id, at10(addDays(x.next, -7), '10:05'), `🔖 En una semana: ${x.title}`, 'Que no se pase.');
     mine(x.id, at10(x.next, '09:05'), `🔖 Hoy toca: ${x.title}`, x.note ?? '');
+  }
+  // El domingo: preparar la semana de entrenos, si aún no está puesta.
+  const pp = planPrefs(doc);
+  if (pp.notify && routines(doc).length) for (let i = 0; i <= days; i++) {
+    const d = addDays(today, i);
+    if (weekday(d) !== 7 || Array.from({ length: 7 }, (_, j) => workoutsOn(doc, addDays(d, j + 1))).some((l) => l.some((w) => w.sport !== 'descanso'))) continue;
+    const when = at10(d, pp.at);
+    if (when > now && when <= until) out.push({ id: hashId(`semana|${when}`), at: when, title: '✨ ¿Preparamos tu semana de entrenos?', body: 'Mira la propuesta, cámbiala si quieres y ponla.', open: 'semana' });
   }
   for (const f of fixedExpenses(doc, today)) mine(`fijo_${f.key}`, at10(addDays(f.next, -1), '10:00'), `💶 Mañana cobran ${euros(f.amount)}`, f.text);
   // Solo si usas «Mi día».

@@ -7,6 +7,7 @@ import { addExpense, euros, monthExpenses, parseExpense, removeExpense, total } 
 import type { Doc } from '../model/types';
 import { budgets, fixedExpenses, setBudget } from '../model/vida';
 import { today } from './Attendance';
+import { Fold } from './Fold';
 import { Modal } from './Modal';
 
 const shift = (month: string, n: number) => { const d = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -76,8 +77,7 @@ export function Gastos({ doc }: { doc: Doc }) {
   };
 
   return (
-    <section className="card midia-money c-money">
-      <h3>💶 Gastos <small>{euros(sum)}</small></h3>
+    <Fold id="gastos" className="midia-money c-money" title={<>💶 Gastos <small>{euros(sum)}</small></>}>
       <div className="seg">
         {(['mes', 'año', 'todo'] as const).map((p) => <button key={p} className={period === p ? 'on' : ''} onClick={() => setPeriod(p)}>{p === 'mes' ? 'Mes' : p === 'año' ? 'Año' : 'Todo'}</button>)}
       </div>
@@ -145,6 +145,6 @@ export function Gastos({ doc }: { doc: Doc }) {
           ) : <p>En este archivo no veo ningún gasto (importes en negativo o columna de cargos).</p>}
         </Modal>
       )}
-    </section>
+    </Fold>
   );
 }

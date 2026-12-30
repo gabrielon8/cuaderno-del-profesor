@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Doc } from '../model/types';
 import { addBirthday, addHabit, birthdays, dayRings, habitProgress, habits, isTraining, timesOn, setTimes, type Period, removeBirthday, removeHabit, streak } from '../model/vida';
+import { Fold } from './Fold';
 import { today } from './Attendance';
 
 const short = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
@@ -48,8 +49,7 @@ export function Objetivos({ doc }: { doc: Doc }) {
   const add = (n: string, p: Period, x: number) => { addHabit(n, p, x); setName(''); setAdding(false); };
   const ideas = IDEAS.filter(([n]) => !list.some((h) => h.name.toLowerCase() === n.toLowerCase()));
   return (
-    <section className="card c-habit">
-      <h3>🎯 Objetivos</h3>
+    <Fold id="objetivos" className="c-habit" title="🎯 Objetivos">
       {list.map((h) => {
         const p = habitProgress(doc, h, t);
         const today_ = timesOn(doc, h, t);
@@ -91,7 +91,7 @@ export function Objetivos({ doc }: { doc: Doc }) {
           <button onClick={() => name.trim() && add(name, per, Number(times))}>Añadir</button>
         </div>
       </>}
-    </section>
+    </Fold>
   );
 }
 
@@ -102,8 +102,7 @@ export function Cumples({ doc }: { doc: Doc }) {
   const list = birthdays(doc, t);
   const save = () => { if (name.trim() && date) { addBirthday(name, date); setName(''); setDate(''); } };
   return (
-    <section className="card c-bday">
-      <h3>🎂 Cumpleaños</h3>
+    <Fold id="cumples" className="c-bday" title="🎂 Cumpleaños">
       {list.slice(0, 5).map((b) => (
         <div key={b.id} className="midia-row">
           <span className="when">{short(b.date)}</span>
@@ -116,6 +115,6 @@ export function Cumples({ doc }: { doc: Doc }) {
         <input type="date" value={date} aria-label="Fecha del cumpleaños" onChange={(e) => setDate(e.target.value)} />
         <button onClick={save}>Añadir</button>
       </div>
-    </section>
+    </Fold>
   );
 }

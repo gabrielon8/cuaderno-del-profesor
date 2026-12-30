@@ -7,6 +7,7 @@ import type { Doc, Health } from '../model/types';
 import { garminLast, garminOff, garminOn, garminReady, garminUpdate } from '../sync/garmin';
 import { today } from './Attendance';
 import { Coach, Links, Records, SundayCard, TrainToday, WeekCard, YearGrid, type EditWorkout } from './Entreno';
+import { Fold, foldAll } from './Fold';
 import { Musculos } from './Musculos';
 import { Rutinas } from './Rutinas';
 import { ask } from './dialogs';
@@ -23,7 +24,7 @@ const shortDay = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'sh
 const letter = (d: string) => ['D', 'L', 'M', 'X', 'J', 'V', 'S'][at(d).getDay()];
 
 /** Mi día › «Yo»: cómo está hoy, qué le toca, su semana, sus récords y cómo se recupera. Los entrenos funcionan también sin reloj. */
-export function Yo({ doc, onEdit, onMsg }: { doc: Doc; onEdit: EditWorkout; onMsg: (m: string) => void }) {
+export function Yo({ doc, onEdit, onMsg, onPlan }: { doc: Doc; onEdit: EditWorkout; onMsg: (m: string) => void; onPlan: (from: string) => void }) {
   const hidden = usePrivacy();
   const t = today();
   const [conf, setConf] = useState(false);
@@ -39,14 +40,13 @@ export function Yo({ doc, onEdit, onMsg }: { doc: Doc; onEdit: EditWorkout; onMs
   const last = garminLast() ?? Math.max(0, ...days.slice(-3).map((d) => d.at ?? 0));
   const setup = <Setup busy={busy} onKey={update} onOff={async () => { if (await ask('¿Desconectar Garmin de este móvil? Lo que ya se ha traído se queda en tu cuaderno.')) { garminOff(); setConf(false); setMsg('Garmin desconectado.'); } }} />;
   const training = <>
-    <SundayCard doc={doc} date={t} onMsg={onMsg} />
+    <SundayCard doc={doc} date={t} onPlan={onPlan} />
     <div className="wide"><TrainToday doc={doc} date={t} onEdit={onEdit} /></div>
-    <WeekCard doc={doc} date={t} onEdit={onEdit} onMsg={onMsg} />
-    <Coach doc={doc} date={t} />
+    <WeekCard doc={doc} date={t} onEdit={onEdit} onMsg={onMsg} onPlan={onPlan} />
     <Musculos doc={doc} date={t} />
     <Records doc={doc} date={t} />
   </>;
-  if (!days.length) return <div className="yo">{msg && <p className="midia-msg" role="status">{msg}</p>}<Jump /><div className="yo-grid">{training}<YearGrid doc={doc} date={t} /><Rutinas doc={doc} /><div className="wide">{setup}</div></div></div>;
+  if (!days.length) return <div className="yo">{msg && <p className="midia-msg" role="status">{msg}</p>}<Jump /><div className="yo-grid">{training}<YearGrid doc={doc} date={t} /><Rutinas doc={doc} /><Coach doc={doc} date={t} /><div className="wide">{setup}</div></div></div>;
   return (
     <div className="yo">
       <Hero doc={doc} days={days} date={t} />
@@ -64,8 +64,9 @@ export function Yo({ doc, onEdit, onMsg }: { doc: Doc; onEdit: EditWorkout; onMs
         <Recovery days={days} date={t} />
         <YearGrid doc={doc} date={t} />
         <Links doc={doc} date={t} />
-        <details className="card yo-fold wide"><summary>📈 Tendencias</summary><Trend days={days} date={t} /></details>
+        <Trend days={days} date={t} />
         <Rutinas doc={doc} />
+        <Coach doc={doc} date={t} />
       </div>
       <p className="hint">Orientativo, sacado de tu reloj con reglas sencillas. No es un consejo médico.</p>
     </div>
@@ -73,10 +74,12 @@ export function Yo({ doc, onEdit, onMsg }: { doc: Doc; onEdit: EditWorkout; onMs
 }
 
 /** Atajos a cada apartado: en el móvil la pestaña es larga. */
-const JUMPS: [string, string][] = [['🏅 Semana', '.midia-week'], ['🧑‍🏫 Entrenador', '.yo-coach'], ['💪 Músculos', '.yo-mus'], ['🏆 Récords', '.yo-records'], ['😴 Sueño', '.yo-sleep'], ['📅 Año', '.yo-year']];
+const JUMPS: [string, string][] = [['🏅 Semana', 'semana'], ['💪 Músculos', 'musculos'], ['🏆 Récords', 'records'], ['😴 Sueño', 'sueno'], ['📅 Año', 'ano']];
 function Jump() {
-  return <nav className="yo-jump" aria-label="Ir a un apartado">{JUMPS.map(([label, to]) => (
-    <button key={to} className="chip" onClick={() => document.querySelector(`.yo ${to}`)?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{label}</button>))}</nav>;
+  const go = (id: string) => { foldAll(false, id); setTimeout(() => document.querySelector(`.yo [data-fold="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
+  return <nav className="yo-jump" aria-label="Ir a un apartado">
+    <button className="chip" onClick={() => foldAll(true)}>▸ Plegar todo</button><button className="chip" onClick={() => foldAll(false)}>▾ Abrir todo</button>
+    {JUMPS.map(([label, id]) => <button key={id} className="chip" onClick={() => go(id)}>{label}</button>)}</nav>;
 }
 
 function Setup({ busy, onKey, onOff }: { busy: boolean; onKey: (k: string) => void; onOff: () => void }) {
@@ -122,8 +125,10 @@ function Hero({ doc, days, date }: { doc: Doc; days: Health[]; date: string }) {
   );
 }
 
-function Tile({ title, color, wide, id = '', children }: { title: string; color: string; wide?: boolean; id?: string; children: ReactNode }) {
-  return <section className={`card yo-tile ${wide ? 'wide' : ''} ${id}`}><h3><i style={{ background: color }} />{title}</h3>{children}</section>;
+function Tile({ title, color, wide, fold, closed, children }: { title: string; color: string; wide?: boolean; fold?: string; closed?: boolean; children: ReactNode }) {
+  const cls = `yo-tile${wide ? ' wide' : ''}`;
+  if (fold) return <Fold id={fold} className={cls} color={color} title={title} closed={closed}>{children}</Fold>;
+  return <section className={`card ${cls}`}><h3><i style={{ background: color }} />{title}</h3>{children}</section>;
 }
 const lastOf = (days: Health[], date: string, k: keyof Health) => days.filter((d) => d.date >= addDays(date, -2) && d.date <= date && d[k] !== undefined).at(-1);
 const when = (d: string, date: string) => (d === date ? '' : d === addDays(date, -1) ? ' · ayer' : ` · ${shortDay(d)}`);
@@ -153,7 +158,7 @@ function Sleep({ days, date }: { days: Health[]; date: string }) {
   if (!d) return null;
   const total = STAGES.reduce((n, [k]) => n + (d[k] ?? 0), 0);
   return (
-    <Tile title={`😴 Sueño${when(d.date, date)}`} color={C.sleep} wide id="yo-sleep">
+    <Tile title={`😴 Sueño${when(d.date, date)}`} color={C.sleep} wide fold="sueno">
       <div className="yo-two"><div>
         <p className="yo-num">{hm(d.sleep!)}{d.score && <span className="yo-pill">Nota {d.score}</span>}</p>
         <small>{d.bed && d.wake ? `De ${d.bed} a ${d.wake}` : ''}{d.need ? ` · Necesitabas ${hm(d.need)}` : ''}</small>
@@ -224,14 +229,15 @@ function Recovery({ days, date }: { days: Health[]; date: string }) {
   const cells = [cell('hrv', '💓'), cell('rhr', '❤️'), cell('stress', '🌊'), cell('steps', '👟')].filter(Boolean);
   if (!cells.length) return null;
   return (
-    <details className="card yo-fold wide"><summary>🔋 Recuperación<span className="yo-recov">{cells}</span><small className="yo-more">Ver las gráficas</small></summary>
+    <Tile title="🔋 Recuperación" color={C.hrv} wide fold="recuperacion"><div className="yo-recov">{cells}</div>
+      <details className="yo-fold"><summary>Ver las gráficas</summary>
       <div className="yo-grid">
         <Hrv days={days} date={date} />
         <Small days={days} date={date} k="rhr" icon="❤️" up="más alto que lo tuyo" down="más bajo que lo tuyo" />
         <Small days={days} date={date} k="stress" icon="🌊" up="más que lo tuyo" down="menos que lo tuyo" />
         <Steps days={days} date={date} />
       </div>
-    </details>
+    </details></Tile>
   );
 }
 
@@ -261,7 +267,7 @@ function Trend({ days, date }: { days: Health[]; date: string }) {
   };
   const p = sel !== null ? s[sel] : null;
   return (
-    <Tile title="📈 Tendencias" color={C[k]} wide>
+    <Tile title="📈 Tendencias" color={C[k]} wide fold="tendencias" closed>
       <div className="midia-chips">
         {(Object.keys(M) as Metric[]).map((x) => <button key={x} className={x === k ? 'chip on' : 'chip'} aria-pressed={x === k} onClick={() => { setK(x); setSel(null); }}>{M[x].label}</button>)}
         <select aria-label="Cuántos días" value={n} onChange={(e) => { setN(Number(e.target.value)); setSel(null); }}><option value={14}>14 días</option><option value={30}>30 días</option><option value={56}>8 semanas</option></select>

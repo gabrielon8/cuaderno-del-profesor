@@ -3,6 +3,7 @@ import { catInfo, DATO_CATS, datos, IDEAS, removeDato, saveDato, type Dato, type
 import type { Doc } from '../model/types';
 import { today } from './Attendance';
 import { ask } from './dialogs';
+import { Fold } from './Fold';
 import { Modal } from './Modal';
 
 const dmy = (d: string) => d.split('-').reverse().join('/');
@@ -15,8 +16,7 @@ export function Datos({ doc }: { doc: Doc }) {
   const [edit, setEdit] = useState<Partial<Dato> | null>(null);
   const list = datos(doc);
   return (
-    <section className="card c-bday">
-      <h3>🔖 Para no olvidar</h3>
+    <Fold id="datos" className="c-bday" title="🔖 Para no olvidar">
       {!list.length && <p className="hint">La revisión del coche, el dentista, cuándo caduca el pasaporte, a quién dejaste algo…</p>}
       {list.map((x) => {
         const left = x.next ? daysTo(x.next, t) : null;
@@ -31,7 +31,7 @@ export function Datos({ doc }: { doc: Doc }) {
       })}
       <button className="link" onClick={() => setEdit({})}>+ Apuntar algo</button>
       {edit && <DatoEditor d={edit} onClose={() => setEdit(null)} />}
-    </section>
+    </Fold>
   );
 }
 

@@ -6,6 +6,8 @@ import {
 } from '../model/rutinas';
 import type { Doc } from '../model/types';
 import { liftText, recordOn } from '../model/entreno';
+import { nextWeight } from '../model/planSemana';
+import { Fold } from './Fold';
 import { Modal } from './Modal';
 
 const short = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
@@ -78,6 +80,7 @@ export function RoutineSheet({ doc, routine, date }: { doc: Doc; routine: Routin
       {exercisesOn(doc, routine, date).map((e) => {
         const last = lastWeight(doc, e.n, date);
         const sets = setsOn(doc, date, e.n);
+        const next = nextWeight(doc, e, date);
         const record = sets.length ? recordOn(doc, date, e.n) : null;
         const count = Math.max(e.series, sets.length, extra[e.orig] ?? 0);
         return (
@@ -85,6 +88,7 @@ export function RoutineSheet({ doc, routine, date }: { doc: Doc; routine: Routin
             <span>
               <b>{e.n}</b>
               <small>{goal(e)}{last ? ` · última ${short(last.date)}: ${last.text.split('·').map((x) => x.trim()).filter(Boolean).join(' · ')}` : ''}</small>
+              {next && !sets.length && <span className={next.up ? 'yo-up' : 'yo-same'}>{next.up ? `📈 Hoy, sube a ${next.kg.toLocaleString('es-ES')} kg` : `Hoy, repite ${next.kg.toLocaleString('es-ES')} kg`}</span>}
               {record && <span className="yo-record" role="status">🏆 ¡Récord! {liftText(record)}</span>}
               <span className="midia-ex-tools">
                 <button className="link" onClick={() => startRest(e.n)}>⏱ Descanso</button>
@@ -148,8 +152,7 @@ export function RoutineBox({ doc, routine, date, done }: { doc: Doc; routine: Ro
 export function Rutinas({ doc }: { doc: Doc }) {
   const [edit, setEdit] = useState<{ id?: string; name: string; text: string } | null>(null);
   return (
-    <section className="card c-train wide">
-      <h3>🏋️ Mis rutinas</h3>
+    <Fold id="rutinas" className="c-train wide" title="🏋️ Mis rutinas">
       {routines(doc).map((r) => (
         <button key={r.id} className="midia-row as-btn" onClick={() => setEdit({ id: r.id, name: r.name, text: exercisesText(r.ex) })}>
           <span className="grow">{r.name}</span><small>{r.ex.length} ejercicios</small>
@@ -173,6 +176,6 @@ export function Rutinas({ doc }: { doc: Doc }) {
           <label>Un ejercicio por línea <textarea rows={10} value={edit.text} placeholder={'Jalón neutro 2x6-8 RIR1\nPrensa 2x7-9 RIR1'} onChange={(e) => setEdit({ ...edit, text: e.target.value })} /></label>
         </Modal>
       )}
-    </section>
+    </Fold>
   );
 }

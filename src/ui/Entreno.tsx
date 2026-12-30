@@ -4,11 +4,13 @@ import {
 } from '../model/entreno';
 import { actIcon, actLabel, actText, dec, healthDays, hm, lastVo2, sportOfAct, weekOf } from '../model/health';
 import { copyWeek, monday, saveWorkout, sportInfo, startRoutine, workoutsOn, workoutText } from '../model/midia';
+import { planTarget } from '../model/planSemana';
 import { exSetText } from '../model/musculos';
 import { addDays } from '../model/planner';
 import { progress, routineFor, routines } from '../model/rutinas';
 import type { Doc, HealthAct, Sport, Workout } from '../model/types';
 import { addMark, parseRaceTime, raceTime, setGoal5k } from '../model/vida';
+import { Fold } from './Fold';
 import { Modal } from './Modal';
 import { PasteOrdersButton } from './PasteOrders';
 import { RoutineBox } from './Rutinas';
@@ -24,8 +26,7 @@ export function TrainToday({ doc, date, onEdit }: { doc: Doc; date: string; onEd
   const list = workoutsOn(doc, date);
   const startable = list.some((w) => routineFor(doc, w)) ? [] : routines(doc);
   return (
-    <section className="card c-train">
-      <h3>Entreno de hoy</h3>
+    <Fold id="hoy" className="c-train" title="🎽 Entreno de hoy">
       {!list.length && <p className="hint">Nada apuntado.</p>}
       {list.map((w) => (
         <div key={w.id} className="midia-train">
@@ -43,7 +44,7 @@ export function TrainToday({ doc, date, onEdit }: { doc: Doc; date: string; onEd
         <div className="midia-chips">{startable.map((r) => <button key={r.id} className="chip" onClick={() => startRoutine(r.name, date)}>▶ {r.name}</button>)}</div>
       </>}
       <button className="link" onClick={() => onEdit({ date, sport: 'gym' })}>+ Añadir entreno</button>
-    </section>
+    </Fold>
   );
 }
 
@@ -61,21 +62,22 @@ function pair(ws: Workout[], acts: HealthAct[]) {
 }
 const actLine = (a: HealthAct) => [actText(a), a.hr ? `❤️ ${a.hr}` : '', a.km && sportOfAct(a.type) === 'carrera' ? `${raceTime(Math.round((a.min * 60) / a.km))} min/km` : ''].filter(Boolean).join(' · ');
 
-export function WeekCard({ doc, date, onEdit, onMsg }: { doc: Doc; date: string; onEdit: EditWorkout; onMsg: (m: string) => void }) {
+export function WeekCard({ doc, date, onEdit, onMsg, onPlan }: { doc: Doc; date: string; onEdit: EditWorkout; onMsg: (m: string) => void; onPlan: (from: string) => void }) {
   const [from, setFrom] = useState(() => monday(date));
-  const w = weekOf(doc, from), prev = weekOf(doc, addDays(from, -7)), vo2 = lastVo2(doc), now = from === monday(date);
+  const w = weekOf(doc, from), prev = weekOf(doc, addDays(from, -7)), vo2 = lastVo2(doc), now = from === monday(date), note = coachNote(doc);
   const plan = w.days.flatMap((d) => workoutsOn(doc, d.date)).filter((x) => x.sport !== 'descanso');
   // Con la semana a medias se compara con los mismos días de la anterior.
   const upTo = now ? w.days.findIndex((d) => d.date === date) + 1 : 7, prevMin = prev.days.slice(0, upTo).reduce((n, d) => n + d.min, 0), diff = w.min - prevMin;
   const max = Math.max(60, ...w.days.map((d) => d.min)), watch = w.min > 0 || prevMin > 0;
   return (
-    <section className="card yo-tile wide">
-      <h3><i style={{ background: '#2f6f5e' }} />🏅 {now ? 'Tu semana' : `Semana del ${dayText(from)}`}</h3>
+    <Fold id="semana" className="yo-tile wide" color="#2f6f5e" title={`🏅 ${now ? 'Tu semana' : `Semana del ${dayText(from)}`}`}>
+      {note && <blockquote className="yo-note">🧑‍🏫 {note.text}</blockquote>}
       <div className="yo-weekbar">
         <button aria-label="Semana anterior" onClick={() => setFrom(addDays(from, -7))}>◀</button>
         <b>{short(from)} – {short(addDays(from, 6))}</b>
         <button aria-label="Semana siguiente" onClick={() => setFrom(addDays(from, 7))}>▶</button>
         {!now && <button onClick={() => setFrom(monday(date))}>Esta semana</button>}
+        <button className="primary" onClick={() => onPlan(planTarget(from, date))}>✨ Proponer mi semana</button>
         <button onClick={() => { const n = copyWeek(from); onMsg(n ? `Copiados ${n} entrenos de la semana anterior.` : 'No había nada que copiar en los días vacíos.'); }}>Repetir la anterior</button>
       </div>
       <div className="yo-stats">
@@ -118,26 +120,26 @@ export function WeekCard({ doc, date, onEdit, onMsg }: { doc: Doc; date: string;
             </div>);
         })}
       </div>
-    </section>
+    </Fold>
   );
 }
 
 // ---------- Resumen del domingo ----------
 
-export function SundayCard({ doc, date, onMsg }: { doc: Doc; date: string; onMsg: (m: string) => void }) {
+export function SundayCard({ doc, date, onPlan }: { doc: Doc; date: string; onPlan: (from: string) => void }) {
   const s = sundaySummary(doc, date);
   if (!s || (!s.done && !s.planned)) return null;
   const diff = s.min - s.prevMin;
   return (
-    <section className="card yo-tile wide yo-sunday">
-      <h3>🗓️ {date === addDays(s.from, 6) ? 'Así ha ido tu semana' : 'Así fue la semana pasada'}</h3>
+    <Fold id="domingo" className="yo-tile wide yo-sunday" title={`🗓️ ${date === addDays(s.from, 6) ? 'Así ha ido tu semana' : 'Así fue la semana pasada'}`}>
       <p><b>{s.done} {s.done === 1 ? 'día' : 'días'} de entreno, {hm(s.min)}</b>{s.prevMin > 0 && diff !== 0 && ` · ${hm(Math.abs(diff))} ${diff > 0 ? 'más' : 'menos'} que la anterior`}</p>
       {s.best.length > 0 && <ul>{s.best.slice(0, 6).map((b) => <li key={b}>{b}</li>)}</ul>}
       <h4>{date === addDays(s.from, 6) ? 'La que viene' : 'Esta semana'}</h4>
       {s.planned
         ? <p>{s.next.filter((d) => d.items.length).map((d) => `${dayName(d.date)}: ${d.items.map((x) => `${sportInfo(x.sport).icon} ${workoutText(x).extra || workoutText(x).label}`).join(' y ')}`).join(' · ')}</p>
-        : <p>Aún sin plan. <button onClick={() => { const n = copyWeek(s.next[0].date); onMsg(n ? `Copiados ${n} entrenos.` : 'No había nada que copiar.'); }}>Repetir la de antes</button></p>}
-    </section>
+        : <p>Aún sin plan.</p>}
+      <button className={s.planned ? '' : 'primary'} onClick={() => onPlan(monday(s.next[0].date))}>✨ {s.planned ? 'Completar la semana' : 'Proponer mi semana'}</button>
+    </Fold>
   );
 }
 
@@ -154,8 +156,7 @@ export function Coach({ doc, date }: { doc: Doc; date: string }) {
     catch { setMsg('No se ha podido copiar solo: selecciona el texto de abajo y cópialo.'); }
   };
   return (
-    <section className="card yo-tile wide yo-coach">
-      <h3><i style={{ background: '#1f4e79' }} />🧑‍🏫 Mi entrenador</h3>
+    <Fold id="entrenador" closed className="yo-tile wide yo-coach" color="#1f4e79" title="🧑‍🏫 Preguntar a un entrenador (Claude)">
       {note ? <blockquote>{note.text}<small>{dayText(note.date)} · <button className="link" onClick={() => setCoachNote('', date)}>Quitar</button></small></blockquote>
         : <p className="hint">Habla con Claude como con un entrenador: copia tus datos, pídele el plan y pega aquí lo que te dé.</p>}
       <div className="midia-chips"><button className="primary" onClick={() => { setMsg(''); setOpen(true); }}>📋 Mis datos para el entrenador</button><PasteOrdersButton label="✦ Pegar su plan" /></div>
@@ -169,7 +170,7 @@ export function Coach({ doc, date }: { doc: Doc; date: string }) {
           <textarea readOnly rows={12} value={text} style={{ width: '100%', fontSize: 12 }} aria-label="Texto para el entrenador" />
           <p className="hint">No lleva nada del cole.</p>
         </Modal>)}
-    </section>
+    </Fold>
   );
 }
 
@@ -203,8 +204,7 @@ export function Records({ doc, date }: { doc: Doc; date: string }) {
   const save = () => { const s = parseRaceTime(form!.text); if (!s) return; if (form!.kind === 'marca') addMark(date, s); else setGoal5k(s); setForm(null); };
   const left = r.goal && r.best5 ? r.best5.secs - r.goal : undefined;
   return (
-    <section className="card yo-tile wide yo-records">
-      <h3><i style={{ background: '#2f6f5e' }} />🏆 Récords</h3>
+    <Fold id="records" className="yo-tile wide yo-records" color="#2f6f5e" title="🏆 Récords">
       <div className="yo-two"><div>
         <h4>🏃 Corriendo</h4>
         <div className="yo-stats">
@@ -232,7 +232,7 @@ export function Records({ doc, date }: { doc: Doc; date: string }) {
           {pick.days.length > 1 ? <Spark big pts={pick.days.map((d) => ({ date: d.date, v: d.kg, text: liftText(d) }))} label={`Kilos en ${pick.name}`} /> : <p className="hint">Con otro día apuntado verás aquí la línea.</p>}
           {progress(doc, pick.name).reverse().slice(0, 10).map((p) => <div key={p.date} className="midia-row"><span className="when">{short(p.date)}</span><span className="grow">{p.text}</span></div>)}
         </Modal>)}
-    </section>
+    </Fold>
   );
 }
 
@@ -256,8 +256,7 @@ export function YearGrid({ doc, date }: { doc: Doc; date: string }) {
   const acts = sel ? (healthDays(doc).find((d) => d.date === sel)?.acts ?? []).filter((a) => a.type !== 'walking') : [];
   const ws = sel ? workoutsOn(doc, sel).filter((w) => w.done) : [];
   return (
-    <section className="card yo-tile wide yo-year">
-      <h3><i style={{ background: '#2f6f5e' }} />📅 Tu año</h3>
+    <Fold id="ano" className="yo-tile wide yo-year" color="#2f6f5e" title="📅 Tu año">
       <div className="yo-stats">
         <div><b>{n}</b><small>días de entreno en 12 meses</small></div>
         <div><b>🔥 {st.now}</b><small>{st.now === 1 ? 'semana seguida' : 'semanas seguidas'}</small></div>
@@ -267,7 +266,7 @@ export function YearGrid({ doc, date }: { doc: Doc; date: string }) {
       <p className="yo-read">{sel ? <><b>{dayText(sel)}</b>: {acts.length ? acts.map((a) => `${actIcon(a.type)} ${actLabel(a)} ${actText(a)}`).join(' · ') : ws.length ? ws.map((w) => `${sportInfo(w.sport).icon} ${workoutText(w).extra || workoutText(w).label}`).join(' · ') : 'sin entreno'}</> : 'Toca un día para ver qué hiciste.'}</p>
       <ul className="yo-legend">{LEVELS.map((c, i) => <li key={c}><i style={{ background: c }} />{LEVEL_TEXT[i]}</li>)}</ul>
       <small className="yo-read">La racha cuenta semanas con {STREAK_DAYS} días o más de entreno.</small>
-    </section>
+    </Fold>
   );
 }
 
@@ -276,8 +275,7 @@ export function YearGrid({ doc, date }: { doc: Doc; date: string }) {
 export function Links({ doc, date }: { doc: Doc; date: string }) {
   const r = links(doc, date);
   return (
-    <section className="card yo-tile wide yo-links">
-      <h3><i style={{ background: '#1f8a70' }} />💡 Qué te sienta bien</h3>
+    <Fold id="sienta" className="yo-tile wide yo-links" color="#1f8a70" title="💡 Qué te sienta bien">
       {!r.found.length && <p className="hint">{!r.ready ? 'Todavía hay pocos días para comparar. En unas semanas saldrá solo.' : 'De momento no se ve ninguna diferencia clara entre unos días y otros.'}</p>}
       <div className="yo-linkgrid">{r.found.slice(0, 4).map((l) => {
         const max = Math.max(l.a.v, l.b.v);
@@ -286,6 +284,6 @@ export function Links({ doc, date }: { doc: Doc; date: string }) {
           <small>{l.a.n} días frente a {l.b.n}</small></div>;
       })}</div>
       {r.found.length > 0 && <small className="yo-read">Es lo que coincide en tus últimos 3 meses. No prueba que una cosa cause la otra.</small>}
-    </section>
+    </Fold>
   );
 }

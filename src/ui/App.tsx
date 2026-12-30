@@ -123,6 +123,7 @@ export function App() {
   // Avisos propios del móvil (app nativa 2.3+): si se ha elegido, la app programa los avisos de los próximos días.
   // El widget ha pedido dictar.
   const [listen, setListen] = useState(false);
+  const [planWeek, setPlanWeek] = useState(false); // el aviso del domingo
   const via = alertsVia(doc);
   useEffect(() => {
     if (!nativeCanNotify()) return;
@@ -144,6 +145,7 @@ export function App() {
     if (!isNativeApp()) return;
     const openTo = (o: string) => {
       if (o === 'midia') setView({ k: 'midia' });
+      else if (o === 'semana') { setView({ k: 'midia' }); setPlanWeek(true); }
       else if (o === 'dictar') { setView({ k: 'midia' }); setListen(true); }
       // El icono «Cuaderno» sale de «Mi día» y vuelve al cole.
       else if (o === 'cuaderno') setViewRaw((cur) => (cur.k === 'midia' ? { k: 'home' } : cur));
@@ -287,7 +289,7 @@ export function App() {
     body = <NotesView />;
   } else if (v.k === 'midia' && hasMiDia(doc)) {
     title = '☀️ Mi día';
-    body = <div className="panel panel-wide"><MiDia doc={doc} listen={listen} onListened={() => setListen(false)} /></div>;
+    body = <div className="panel panel-wide"><MiDia doc={doc} listen={listen} onListened={() => setListen(false)} plan={planWeek} onPlanned={() => setPlanWeek(false)} /></div>;
   } else if (v.k === 'prints') {
     title = '🖨 Imprimir';
     body = <div className="pv-textos"><PrintsView doc={doc} onOpenGroup={(groupId) => setView({ k: 'group', groupId, tab: 'junta' })} /></div>;

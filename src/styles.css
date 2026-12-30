@@ -871,6 +871,19 @@ table.list > tbody > tr:nth-child(even) > td, table.list > tbody > tr:nth-child(
 .yo-table td { padding: 3px 16px 3px 0; }
 /* Todo lo de entrenar, dentro de «Yo» */
 .yo-grid > .wide { grid-column: 1 / -1; }
+.fold-h { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; cursor: pointer; min-height: 28px; }
+.fold-h:focus-visible { outline: 2px solid #1f4e79; outline-offset: 2px; border-radius: 4px; }
+.fold-h span { flex: 1; } .fold-h > b { transition: transform .15s; color: #5b6773; font-size: 16px; }
+.shut .fold-h > b { transform: rotate(-90deg); }
+.card.shut > h3 { margin-bottom: 0; } .midia-grid .card.shut > h3 { margin-bottom: -12px; border-radius: 8px; }
+.c-train.wide h3, .yo .c-train h3 { display: flex; }
+.yo-note { margin: 0 0 10px; padding: 8px 12px; background: #eaf1f8; border-radius: 10px; white-space: pre-line; }
+.yo-up, .yo-same { display: block; font-size: 13px; margin: 2px 0; color: #5b6773; } .yo-up { color: #1b5747; font-weight: 700; }
+.plan-prefs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.plan-prefs .chip { min-width: 38px; } .plan-prefs .chip.on { background: #1f4e79; color: #fff; } .plan-prefs label { display: flex; align-items: center; gap: 6px; margin: 0; } .plan-prefs select, .plan-row select { width: auto; }
+.plan-row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
+.plan-row .grow { flex: 1; min-width: 0; } .plan-row small { display: block; white-space: pre-line; color: #5b6773; }
+.plan-bell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .plan-bell input { width: auto; }
 .yo-records .yo-two { align-items: start; }
 .yo-jump { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; } .yo-jump .chip { white-space: nowrap; flex: none; }
 .yo-weekbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }

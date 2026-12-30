@@ -3,6 +3,7 @@ import { saveEvent } from '../model/calendar';
 import { itemsBetween, monthGrid } from '../model/mescal';
 import { parseTodo } from '../model/todos';
 import type { CalEvent, Doc } from '../model/types';
+import { Fold } from './Fold';
 import { today } from './Attendance';
 
 const at = (d: string) => new Date(`${d}T12:00:00`);
@@ -30,8 +31,7 @@ export function MesCal({ doc, onEvent }: { doc: Doc; onEvent: (e: CalEvent) => v
   };
   const list = items[day] ?? [];
   return (
-    <section className="card midia-cal c-agenda">
-      <h3>📅 Mi calendario</h3>
+    <Fold id="calendario" className="midia-cal c-agenda" title="📅 Mi calendario">
       <div className="toolbar">
         <button aria-label="Mes anterior" onClick={() => move(-1)}>◀</button>
         <b>{at(`${month}-01`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</b>
@@ -62,6 +62,6 @@ export function MesCal({ doc, onEvent }: { doc: Doc; onEvent: (e: CalEvent) => v
         <button onClick={add}>Añadir</button>
       </div>
       <p className="hint">Se guardan también en tu Google Calendar.</p>
-    </section>
+    </Fold>
   );
 }

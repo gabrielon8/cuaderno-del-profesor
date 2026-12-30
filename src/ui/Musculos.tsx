@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { dec } from '../model/health';
 import { MUSCLES, muscleLevel, muscleMap, type Muscle } from '../model/musculos';
 import type { Doc } from '../model/types';
+import { Fold } from './Fold';
 
 // Medio cuerpo (el lado izquierdo del dibujo); el otro es el mismo, en espejo.
 const BODY = 'M50 27L44.500 27C44.500 32 44 35 42 37C37 40 30 41 25.500 44C19.500 47 17 54 17 62C16.500 72 13.500 81 11.500 91C9.500 101 7 109 5.500 116C4.500 123 9 126 12 121C15.500 112 20 103 23 94C25.500 86 27 78 28 71C28.500 81 31 90 31.500 98C29 107 27.500 116 27.500 126C27.500 142 30 153 31.500 163C30 176 32.500 192 34.500 205L30.500 212C31 215 43 215 44 212L43.500 204C46 190 47 176 45.500 163C48 150 49.500 138 50 125Z';
@@ -49,9 +50,8 @@ export function Musculos({ doc, date }: { doc: Doc; date: string }) {
   const top = all.filter((m) => map.by[m].sets).sort((a, b) => map.by[b].sets - map.by[a].sets), max = top.length ? map.by[top[0]].sets : 1;
   const on = (m: Muscle) => setPick(pick === m ? null : m), p = pick && map.by[pick];
   return (
-    <section className="card yo-tile wide yo-mus">
-      <h3><i style={{ background: '#b5402a' }} />💪 Músculos
-        <select aria-label="Cuántos días" value={n} onChange={(e) => setN(Number(e.target.value))}><option value={7}>7 días</option><option value={28}>4 semanas</option></select></h3>
+    <Fold id="musculos" className="yo-tile wide yo-mus" color="#b5402a" title="💪 Músculos"
+      extra={<select aria-label="Cuántos días" value={n} onChange={(e) => setN(Number(e.target.value))}><option value={7}>7 días</option><option value={28}>4 semanas</option></select>}>
       {map.forgotten && <p className="yo-forgot">👀 {map.forgotten}</p>}
       <div className="yo-body">
         <div className="figs"><Body title="Delante" parts={FRONT} level={level} pick={pick} onPick={on} /><Body title="Detrás" parts={BACK} level={level} pick={pick} onPick={on} /></div>
@@ -68,6 +68,6 @@ export function Musculos({ doc, date }: { doc: Doc; date: string }) {
       </div>
       <ul className="yo-legend"><li><i className="l1" />Solo cardio</li><li><i className="l2" />Poco (menos de 5)</li><li><i className="l3" />Bien (5 a 9)</li><li><i className="l4" />Mucho (10 o más)</li></ul>
       <small>Series a la semana. Si un músculo solo ayuda en un ejercicio, cuenta media serie. El cardio es aproximado.</small>
-    </section>
+    </Fold>
   );
 }

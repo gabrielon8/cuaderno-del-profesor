@@ -18,6 +18,7 @@ import { TrainToday } from './Entreno';
 import { RestBar } from './Rutinas';
 import { Cumples, Objetivos, Panel } from './Vida';
 import { birthdays } from '../model/vida';
+import { Fold } from './Fold';
 import { Modal } from './Modal';
 
 const at = (d: string) => new Date(`${d}T12:00:00`);
@@ -26,6 +27,8 @@ const dayNum = (d: string) => at(d).getDate();
 const long = (d: string) => at(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
 import { Datos } from './Datos';
+import { planTarget } from '../model/planSemana';
+import { PlanSemana } from './PlanSemana';
 import { Yo } from './Yo';
 
 type Tab = 'hoy' | 'yo' | 'vida' | 'dinero';
@@ -33,8 +36,8 @@ const TABS: [Tab, string][] = [['hoy', 'Hoy'], ['yo', 'Yo'], ['vida', 'Vida'], [
 
 type Edit = { w: Partial<Workout> & { date: string } } | { m: Workout } | { t: Todo } | { e: CalEvent } | null;
 
-export function MiDia({ doc, listen, onListened }: {
-  doc: Doc; listen?: boolean; onListened?: () => void;
+export function MiDia({ doc, listen, onListened, plan, onPlanned }: {
+  doc: Doc; plan?: boolean; onPlanned?: () => void; listen?: boolean; onListened?: () => void;
 }) {
   const t = today();
   const [edit, setEdit] = useState<Edit>(null);
@@ -68,6 +71,9 @@ export function MiDia({ doc, listen, onListened }: {
     } catch { setMsg('No puedo usar el micrófono aquí. Escríbelo o usa el 🎤 del teclado.'); }
     busy.current = false; setHearing(false);
   };
+  // El aviso del domingo abre la propuesta de la semana que viene.
+  const [planning, setPlanning] = useState<string | null>(null);
+  useEffect(() => { if (plan) { onPlanned?.(); pickTab('yo'); setPlanning(planTarget(monday(t), t)); } }, [plan]);
   // El botón 🎤 del widget abre la app escuchando.
   useEffect(() => { if (listen) { onListened?.(); hear(); } }, [listen]);
 
@@ -86,12 +92,11 @@ export function MiDia({ doc, listen, onListened }: {
       </nav>
 
       {tab === 'hoy' && <Panel doc={doc} />}
-      {tab === 'yo' && <Yo doc={doc} onEdit={(w) => setEdit({ w })} onMsg={setMsg} />}
+      {tab === 'yo' && <Yo doc={doc} onEdit={(w) => setEdit({ w })} onMsg={setMsg} onPlan={setPlanning} />}
 
       <div className="midia-grid">
         {tab === 'hoy' && <>
-        <section className="card c-agenda">
-          <h3>Tu agenda de hoy</h3>
+        <Fold id="agenda" className="c-agenda" title="🗓️ Tu agenda de hoy">
           {!agenda.length && <p className="hint">Sin citas.</p>}
           {agenda.map((e) => (
             <button key={e.id} className="midia-row as-btn" onClick={() => setEdit({ e })}>
@@ -104,9 +109,8 @@ export function MiDia({ doc, listen, onListened }: {
               <b className="when">{dayName(e.date)} {dayNum(e.date)}</b><span className="grow">{e.title}{e.start ? ` · ${e.start}` : ''}</span>
             </button>
           ))}
-        </section>
-        <section className="card c-todo">
-          <h3>Tareas y recados</h3>
+        </Fold>
+        <Fold id="recados" className="c-todo" title="✅ Tareas y recados">
           {!todos.length && <p className="hint">Nada pendiente.</p>}
           {todos.map((x) => (
             <div key={x.id} className="midia-row">
@@ -114,16 +118,15 @@ export function MiDia({ doc, listen, onListened }: {
               <button className="grow as-btn" onClick={() => setEdit({ t: x })}>{x.important ? '⭐ ' : ''}{x.text}{x.due ? <small> · {x.due === t ? 'hoy' : `${dayName(x.due)} ${dayNum(x.due)}`}</small> : null}</button>
             </div>
           ))}
-        </section>
-        <section className="card c-shop">
-          <h3>🛒 Compra <small>{shop.filter((x) => !x.done).length || ''}</small></h3>
+        </Fold>
+        <Fold id="compra" className="c-shop" title={<>🛒 Compra <small>{shop.filter((x) => !x.done).length || ''}</small></>}>
           <div className="midia-chips">
             {shop.map((x) => <button key={x.id} className={x.done ? 'chip done' : 'chip'} onClick={() => toggleShopping(x.id)}>{x.text}</button>)}
           </div>
           <input value={item} placeholder="Añadir (Intro)" onChange={(e) => setItem(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && item.trim()) { addShopping(item.split(',')); setItem(''); } }} />
           {shop.some((x) => x.done) && <button className="link" onClick={clearShopping}>Quitar lo ya comprado</button>}
-        </section>
+        </Fold>
         <TrainToday doc={doc} date={t} onEdit={(w) => setEdit({ w })} />
         </>}
         {tab === 'vida' && <>
@@ -137,6 +140,7 @@ export function MiDia({ doc, listen, onListened }: {
         </>}
       </div>
       <RestBar />
+      {planning && <PlanSemana doc={doc} from={planning} date={t} onMsg={setMsg} onClose={() => setPlanning(null)} />}
 
       {edit && 'w' in edit && <WorkoutEditor names={routines(doc).map((r) => r.name)} w={edit.w} exists={!!edit.w.id && live(doc.workouts).some((x) => x.id === edit.w.id)} onMove={() => setEdit({ m: edit.w as Workout })} onClose={() => setEdit(null)} />}
       {edit && 'm' in edit && <MoveWorkout doc={doc} w={edit.m} onMsg={setMsg} onClose={() => setEdit(null)} />}
